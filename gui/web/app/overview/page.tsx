@@ -68,8 +68,6 @@ const FILTER_STORAGE_KEY = "overview-filter";
 const FOCUS_STORAGE_KEY = "overview-focus";
 // フォーカスの縮尺。一日を高さを決めた一行にする。戻しても縮尺はこのまま
 const FOCUS_ZOOM = { unit: "row", count: 1 } as const;
-// フォーカスの出来事の一覧の最低の幅(px)。一覧は話の列の右の残りの幅を埋める
-const FOCUS_LIST_WIDTH = 320;
 // 話の列の筋の幅(px)
 const EPISODE_LANE_WIDTH = 160;
 // 出来事の列の筋の幅と、筋の左右の余白(px)。札は筋の幅から余白を引いた幅で、余白に親子を結ぶ線を通す
@@ -458,15 +456,26 @@ export default function OverviewPage() {
     () => (scale && !focus ? packEvents(events, scale, calendar) : { placed: [], lanes: 1 }),
     [events, scale, calendar, focus],
   );
-  // フォーカスの一覧。話の列に見えている日付の範囲に、始まりか終わりが入る出来事を時刻の順に並べる
+  // 真ん中の枠の話の期間(日)。枠を閉じていれば null
+  const panelDraft = episodePanel?.draft ?? null;
+  const period = useMemo(() => periodOf(panelDraft, calendar), [panelDraft, calendar]);
+  // フォーカスの一覧。真ん中の枠で話を書いているあいだはその期間に重なる出来事、
+  // ほかは話の列に見えている日付の範囲に始まりか終わりが入る出来事を、時刻の順に並べる
   const focusEvents = useMemo(() => {
     if (!focus || !scale) return [];
     const [from, to] = [scale.fromY(scrollTop), scale.fromY(scrollTop + box.viewport)];
     const inside = (day: number | null) => day !== null && day >= from && day <= to;
+    const overlaps = (event: OverviewEvent) => {
+      const start = dayOf(event.start, calendar);
+      if (start === null || !period) return false;
+      return start < period.to && (dayOf(event.end, calendar) ?? start) >= period.from;
+    };
     return events
-      .filter((event) => inside(dayOf(event.start, calendar)) || inside(dayOf(event.end, calendar)))
+      .filter((event) =>
+        period ? overlaps(event) : inside(dayOf(event.start, calendar)) || inside(dayOf(event.end, calendar)),
+      )
       .sort((a, b) => (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) || a.id - b.id);
-  }, [focus, scale, events, scrollTop, box.viewport, calendar]);
+  }, [focus, scale, events, scrollTop, box.viewport, calendar, period]);
   const ticks = useMemo(
     () => (scale ? axisTicksOf(scale, spans, view.squeeze, screen, box.viewport, calendar) : []),
     [scale, spans, view.squeeze, screen, box.viewport, calendar],
@@ -479,6 +488,8 @@ export default function OverviewPage() {
     );
     return pack(byTime, scale, calendar);
   }, [scale, episodes, calendar]);
+  // 話の列の幅。フォーカスでは左の三分の一の残りを埋め、空いた所を押して話を足しやすくする
+  const episodeWidth = Math.max(episodePack.lanes * EPISODE_LANE_WIDTH, focus ? box.rest : 0);
 
   /**
    * 見取り図とフォーカスを切り替える。フォーカスに入るときは縮尺を 1day(一日一行)に固定し、戻しても 1day のまま。
@@ -1088,8 +1099,7 @@ export default function OverviewPage() {
     </>
   );
 
-  // 左の枠の話の期間と、その期間に重なる出来事(絞り込みは出来事の点と同じ)
-  const period = periodOf(draft, calendar);
+  // 左の枠の話の期間に重なる出来事(絞り込みは出来事の点と同じ)
   const periodEvents = period
     ? events.filter((event) => {
         const start = dayOf(event.start, calendar);
@@ -1116,7 +1126,7 @@ export default function OverviewPage() {
   ];
 
   const renderEpisodes = () => (
-    <div className="timeline-track" style={{ width: episodePack.lanes * EPISODE_LANE_WIDTH, height: scale?.height }} onClick={onTrackClick}>
+    <div className="timeline-track" style={{ width: episodeWidth, height: scale?.height }} onClick={onTrackClick}>
       {episodePack.placed.map(({ episode, y, height, lane }) => {
         const preview = dragPreview("episode", episode.id, episode);
         const className = [
@@ -1157,17 +1167,19 @@ export default function OverviewPage() {
     </div>
   );
 
-  // フォーカスの一覧は、話の列の右の残りの幅を埋める
-  const focusWidth = Math.max(FOCUS_LIST_WIDTH, box.rest - episodePack.lanes * EPISODE_LANE_WIDTH);
-
   /**
-   * フォーカスの出来事の一覧。列の中で画面の高さに貼り付け、時間の軸とは別にスクロールする。
+   * フォーカスの出来事の一覧。右の三分の一に置き、時間の軸とは別にスクロールする。
    * 時刻・場所・名前・本文を上から順に出し、押すと出来事のモーダルを開く。AI が足した出来事は灰色にし、名前だけを出す
    */
   const renderFocusList = () => (
-    <div className="timeline-track" style={{ width: focusWidth, height: scale?.height }}>
-      <ol className="overview-focus-list" style={{ height: box.viewport }}>
-        {focusEvents.length === 0 && <li className="hint">{T.overview.noEventsOnScreen}</li>}
+    <aside className="overview-focus-pane">
+      <div className="overview-focus-head">
+        {period ? T.overview.focusEventsOn(focusEvents.length) : T.overview.events}
+      </div>
+      <ol className="overview-focus-list">
+        {focusEvents.length === 0 && (
+          <li className="hint">{period ? T.overview.noEventsInPeriod : T.overview.noEventsOnScreen}</li>
+        )}
         {focusEvents.map((event) => (
           <li
             key={event.id}
@@ -1192,7 +1204,7 @@ export default function OverviewPage() {
           </li>
         ))}
       </ol>
-    </div>
+    </aside>
   );
 
   const renderEvents = () => {
@@ -1361,8 +1373,8 @@ export default function OverviewPage() {
 
   const columns = [
     "var(--timeline-axis)",
-    `${episodePack.lanes * EPISODE_LANE_WIDTH}px`,
-    focus ? `${focusWidth}px` : `${eventPack.lanes * EVENT_LANE_WIDTH}px`,
+    `${episodeWidth}px`,
+    ...(focus ? [] : [`${eventPack.lanes * EVENT_LANE_WIDTH}px`]),
   ];
 
   /** 押した出来事のモーダル。ほかのモーダル(話・出来事のタイムライン)と同じく、時刻などを一行ずつ出し、名前と本文を直せる */
@@ -1441,9 +1453,17 @@ export default function OverviewPage() {
     </Modal>
   );
 
-  /** 左の枠。足す・直す話の欄と、その期間の出来事を出す。話を開いていなければ出さない */
+  /**
+   * 話を足す・直す枠。見取り図では左に置き、その期間の出来事も出す。フォーカスでは真ん中の三分の一に置き、
+   * 期間の出来事は右の一覧が受け持つ。話を開いていなければ、見取り図では出さず、フォーカスでは足し方の案内を出す
+   */
   const renderPanel = () => {
-    if (!episodePanel) return null;
+    if (!episodePanel)
+      return focus ? (
+        <aside className="overview-panel">
+          <div className="hint">{T.overview.focusPanelHint}</div>
+        </aside>
+      ) : null;
     return (
       <aside className="overview-panel">
         <section className="overview-panel-section">
@@ -1481,7 +1501,7 @@ export default function OverviewPage() {
             </button>
           </div>
         </section>
-        {period && (
+        {period && !focus && (
           <section className="overview-panel-section">
             <div className="overview-panel-head">
               <h2>{T.overview.eventsInPeriod(periodEvents.length)}</h2>
@@ -1605,8 +1625,8 @@ export default function OverviewPage() {
       ) : !data || !scope ? (
         !error && <div className="status info">{T.loading}</div>
       ) : (
-        <div className="overview-split">
-        {renderPanel()}
+        <div className={`overview-split ${focus ? "focus" : ""}`}>
+        {!focus && renderPanel()}
         <div
           className="timeline overview"
           style={{ "--timeline-head": `${box.head}px` } as CSSProperties}
@@ -1615,7 +1635,7 @@ export default function OverviewPage() {
             <div className="timeline-head" style={{ gridTemplateColumns: columns.join(" ") }}>
               <div className="timeline-corner" />
               <div className="timeline-label">{T.overview.episodes}</div>
-              <div className="timeline-label">{T.overview.events}</div>
+              {!focus && <div className="timeline-label">{T.overview.events}</div>}
             </div>
             <div className="timeline-body">
               <div className="timeline-lines">
@@ -1655,10 +1675,12 @@ export default function OverviewPage() {
                 ))}
               </div>
               <div className="timeline-col">{renderEpisodes()}</div>
-              <div className="timeline-col">{focus ? renderFocusList() : renderEvents()}</div>
+              {!focus && <div className="timeline-col">{renderEvents()}</div>}
             </div>
           </div>
         </div>
+        {focus && renderPanel()}
+        {focus && renderFocusList()}
         </div>
       )}
       {viewingNow && (
