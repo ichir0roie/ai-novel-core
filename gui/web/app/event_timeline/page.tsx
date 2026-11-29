@@ -12,13 +12,14 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import ImportanceField, { DEFAULT_IMPORTANCE } from "@/components/ImportanceField";
+import { DEFAULT_IMPORTANCE } from "@/components/ImportanceField";
+import EventFormFields, { type EventForm } from "@/components/EventFormFields";
 import Modal from "@/components/Modal";
 import NewEventModal from "@/components/NewEventModal";
-import OpenableText from "@/components/OpenableText";
 import { invalidateOptions, useOptions } from "@/components/ReferenceSelect";
 import StampInput from "@/components/StampInput";
 import TreeReferenceSelect from "@/components/TreeReferenceSelect";
+import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import {
   deleteEventWithChildren,
@@ -49,19 +50,16 @@ import {
   dragSteps,
   DRAG_THRESHOLD,
   FULL_STAMP,
-  GAP_PX,
   ITEM_GAP,
   ITEM_HEIGHT,
   roundHours,
   savedView,
   scaleOf,
   SCROLL_SETTLE_MS,
-  skipUnits,
   snapDay,
   spanDays,
   timeSpan,
   zoomed,
-  type Gap,
   type Scale,
   type View,
 } from "@/lib/timelineAxis";
@@ -107,7 +105,6 @@ type Drag = {
 type Change = { base: Item; days: number; parent?: number | null };
 
 // 押した出来事のモーダルで直せる欄
-type EventForm = { name: string; text: string; importance: number };
 
 function importanceOf(record: Rec): number {
   return typeof record.importance === "number" ? record.importance : DEFAULT_IMPORTANCE;
@@ -862,10 +859,6 @@ export default function EventTimelinePage() {
     ...detailLines(item).filter((line): line is string => Boolean(line)),
     String(item.record.preview ?? ""),
   ];
-  const gapLines = (g: Gap) => [
-    T.eventTimeline.gap,
-    `${formatStamp(fromDayNumber(g.from, calendar))} – ${formatStamp(fromDayNumber(g.to, calendar))}`,
-  ];
 
   const left = (layer: number) => layer * LAYER_WIDTH + LAYER_PAD;
   const right = (layer: number) => (layer + 1) * LAYER_WIDTH - LAYER_PAD;
@@ -1022,40 +1015,15 @@ export default function EventTimelinePage() {
               ))}
             </div>
             <div className="timeline-body">
-              <div className="timeline-lines">
-                {scale?.gaps.map((g) => (
-                  <div key={g.from} className="timeline-gap" style={{ top: g.y, height: GAP_PX }} />
-                ))}
-                {axisTicks.map((tick) => (
-                  <div
-                    key={tick.at}
-                    className={`timeline-grid ${tick.major ? "major" : ""}`}
-                    style={{ top: scale?.toY(tick.at) }}
-                  />
-                ))}
-              </div>
-              <div className="timeline-axis" style={{ height: scale?.height }}>
-                {scale?.gaps.map((g) => (
-                  <div
-                    key={g.from}
-                    className="timeline-gap"
-                    style={{ top: g.y, height: GAP_PX }}
-                    onMouseMove={(e) => show(e, gapLines(g))}
-                    onMouseLeave={hide}
-                  >
-                    {T.timeline.skipped(g.to - g.from, ...skipUnits(calendar))}
-                  </div>
-                ))}
-                {axisTicks.map((tick) => (
-                  <div
-                    key={tick.at}
-                    className={`timeline-tick ${tick.major ? "major" : ""}`}
-                    style={{ top: scale?.toY(tick.at) }}
-                  >
-                    {tick.label}
-                  </div>
-                ))}
-              </div>
+              <TimelineLines scale={scale} ticks={axisTicks} />
+              <TimelineAxis
+                scale={scale}
+                ticks={axisTicks}
+                calendar={calendar}
+                gapTitle={T.eventTimeline.gap}
+                showTip={show}
+                hideTip={hide}
+              />
               <div
                 className="timeline-track event-timeline-track"
                 style={{
@@ -1195,37 +1163,12 @@ export default function EventTimelinePage() {
           {form === null ? (
             <div className="status info">{T.loading}</div>
           ) : (
-            <>
-              <ImportanceField
-                value={form.importance}
-                onChange={(importance) => setForm({ ...form, importance })}
-                disabled={saving}
-              />
-              <div className="field">
-                <label>{T.eventTimeline.name}</label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  disabled={saving}
-                />
-              </div>
-              <div className="field">
-                <label>{T.eventTimeline.text}</label>
-                <OpenableText
-                  title={T.eventTimeline.text}
-                  value={form.text}
-                  onChange={(text) => setForm({ ...form, text })}
-                  onSave={dirty && !saving && form.name.trim() ? () => void saveViewing(viewingNow) : undefined}
-                >
-                  <textarea
-                    value={form.text}
-                    onChange={(e) => setForm({ ...form, text: e.target.value })}
-                    disabled={saving}
-                  />
-                </OpenableText>
-              </div>
-            </>
+            <EventFormFields
+              value={form}
+              onChange={setForm}
+              disabled={saving}
+              onSave={dirty && !saving && form.name.trim() ? () => void saveViewing(viewingNow) : undefined}
+            />
           )}
         </Modal>
       )}

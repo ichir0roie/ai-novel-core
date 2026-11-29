@@ -18,6 +18,7 @@ import Modal from "@/components/Modal";
 import NewEpisodeModal from "@/components/NewEpisodeModal";
 import ReferenceSelect from "@/components/ReferenceSelect";
 import StampInput from "@/components/StampInput";
+import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import {
   getTimeline,
@@ -49,7 +50,6 @@ import {
   dragSteps,
   DRAG_THRESHOLD,
   FULL_STAMP,
-  GAP_PX,
   ITEM_GAP,
   ITEM_HEIGHT,
   labelWidth,
@@ -57,12 +57,10 @@ import {
   savedView,
   scaleOf,
   SCROLL_SETTLE_MS,
-  skipUnits,
   snapDay,
   spanDays,
   timeSpan,
   zoomed,
-  type Gap,
   type Scale,
   type View,
 } from "@/lib/timelineAxis";
@@ -1035,10 +1033,6 @@ export default function TimelinePage() {
     String(item.record.preview ?? ""),
   ];
 
-  const gapLines = (g: Gap) => [
-    T.timeline.gap,
-    `${formatStamp(fromDayNumber(g.from, calendar))} – ${formatStamp(fromDayNumber(g.to, calendar))}`,
-  ];
 
   /** 列の筋の数。開いた作品の列は、話を足す空の筋を右に一つ空ける */
   const lanesOf = (row: Row) =>
@@ -1312,44 +1306,15 @@ export default function TimelinePage() {
             </div>
             <div className="timeline-body">
               {/* 目盛りの線と詰めた帯は、列ごとに描かず全部の列に一枚で重ねる */}
-              <div className="timeline-lines">
-                {scale?.gaps.map((g) => (
-                  <div
-                    key={g.from}
-                    className="timeline-gap"
-                    style={{ top: g.y, height: GAP_PX }}
-                  />
-                ))}
-                {axisTicks.map((tick) => (
-                  <div
-                    key={tick.at}
-                    className={`timeline-grid ${tick.major ? "major" : ""}`}
-                    style={{ top: scale?.toY(tick.at) }}
-                  />
-                ))}
-              </div>
-              <div className="timeline-axis" style={{ height: scale?.height }}>
-                {scale?.gaps.map((g) => (
-                  <div
-                    key={g.from}
-                    className="timeline-gap"
-                    style={{ top: g.y, height: GAP_PX }}
-                    onMouseMove={(e) => show(e, gapLines(g))}
-                    onMouseLeave={hide}
-                  >
-                    {T.timeline.skipped(g.to - g.from, ...skipUnits(calendar))}
-                  </div>
-                ))}
-                {axisTicks.map((tick) => (
-                  <div
-                    key={tick.at}
-                    className={`timeline-tick ${tick.major ? "major" : ""}`}
-                    style={{ top: scale?.toY(tick.at) }}
-                  >
-                    {tick.label}
-                  </div>
-                ))}
-              </div>
+              <TimelineLines scale={scale} ticks={axisTicks} />
+              <TimelineAxis
+                scale={scale}
+                ticks={axisTicks}
+                calendar={calendar}
+                gapTitle={T.timeline.gap}
+                showTip={show}
+                hideTip={hide}
+              />
               {rows.map(renderRow)}
             </div>
           </div>

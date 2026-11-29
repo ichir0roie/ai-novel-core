@@ -778,7 +778,6 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-panel-head h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
 .overview-panel-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .overview-panel-actions .spacer { flex: 1; }
-.overview-period-events { margin: 0; padding-left: 1.2rem; line-height: 1.7; }
 /* 長いプロットで下の出来事が押し出されないよう、枠の中ではプロットの欄の高さを抑えて欄の中でスクロールする */
 .overview-panel textarea.auto-grow { max-height: 45dvh; overflow-y: auto; }
 .overview-period {
@@ -788,16 +787,23 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
-/* フォーカスは、左から話の列・話を足す枠・出来事の一覧を三等分に並べる */
+/* フォーカスと、見取り図で話の枠を開いたときは、左から話の列・話の枠・出来事(一覧か札)を三等分に並べる */
 .overview-split.focus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .overview-split.focus > .overview-panel { border-left: 1px solid var(--line); }
+/* 見取り図で話の枠を開いたときの右の出来事の札。軸を持たないので、線は左端から引き、高さの合う見出しの行だけを出す */
+.overview-event-pane { border-left: 1px solid var(--line); }
+.overview-event-pane .timeline-lines { left: 0; }
+/* 見取り図の、画面より長い出来事(始まりも終わりも画面の外)の一覧。出来事の最初の列で、画面の高さに貼り付く */
+.overview-wide-list {
+  position: sticky; top: var(--timeline-head); z-index: 3; box-sizing: border-box;
+  display: flex; flex-direction: column; background: var(--panel);
+}
 @media (max-width: 640px) {
   .overview-split, .overview-split.focus { display: flex; flex-direction: column; }
   .overview-panel { flex: 0 0 auto; max-height: 50dvh; border-right: 0; }
   .overview-split.focus > .overview-panel { border-left: 0; }
   .overview-split.focus > .timeline, .overview-focus-pane { flex: 1 1 0; min-height: 30dvh; }
 }
-.overview-partner { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; }
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }
 .episode-sheet-character { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
 .episode-sheet-relations { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -912,9 +918,16 @@ summary .knowledge-item { display: inline-block; }
 .overview-focus-event:hover { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
 .overview-focus-event.selected { box-shadow: 0 0 0 2px var(--accent); }
 .overview-focus-event.changed { border-style: dashed; border-color: var(--danger); }
-.overview-focus-event.ai { padding: 2px 8px; background: color-mix(in srgb, var(--muted) 10%, var(--panel)); border-color: var(--muted); color: var(--muted); }
+.overview-focus-event { display: flex; align-items: flex-start; gap: 4px; padding-left: 2px; }
+.overview-focus-event.closed { padding: 2px 8px 2px 2px; }
+.overview-focus-body { flex: 1; min-width: 0; }
+.overview-focus-toggle { flex-shrink: 0; display: flex; padding: 3px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.overview-focus-toggle:hover { color: var(--accent); }
+.overview-focus-event.ai { background: color-mix(in srgb, var(--muted) 10%, var(--panel)); border-color: var(--muted); color: var(--muted); }
 .overview-focus-event.ai:hover { background: color-mix(in srgb, var(--muted) 20%, var(--panel)); }
 .overview-focus-event.ai.changed { border-color: var(--danger); }
 .overview-focus-name { font-weight: 600; overflow-wrap: anywhere; }
+/* 札と一覧の行の頭に出す ep / ev の id。名前より控えめにし、合図(「ep61」「ev121」)にそのまま写せる形にする */
+.overview-id { margin-right: 0.35em; font-family: var(--mono); font-size: 0.85em; font-weight: 400; color: var(--muted); }
 .overview-focus-meta { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
 .overview-focus-text { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }

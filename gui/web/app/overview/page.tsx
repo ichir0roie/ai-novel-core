@@ -12,19 +12,22 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import EpisodeFields, { addEpisode, type EpisodeDraft } from "@/components/EpisodeFields";
-import ImportanceField from "@/components/ImportanceField";
+import { addEpisode, type EpisodeDraft } from "@/components/EpisodeFields";
+import EventFormFields, { type EventForm } from "@/components/EventFormFields";
 import Modal from "@/components/Modal";
 import NewEventModal from "@/components/NewEventModal";
-import OpenableText from "@/components/OpenableText";
+import EpisodePanel, { EpisodePanelHint, type EpisodePanelState } from "@/components/overview/EpisodePanel";
+import EventPane, { useLinkedPane } from "@/components/overview/EventPane";
+import FocusEventList, { EventDigestList } from "@/components/overview/FocusEventList";
+import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import { newEpisodeUrl } from "@/components/NewEpisodeModal";
 import ReferenceSelect, { invalidateOptions } from "@/components/ReferenceSelect";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import {
   getOverview,
-  getRecord,
   updateEpisodes,
   updateEpisodesAndEvents,
+  getRecord,
   updateRecord,
   deleteEventWithChildren,
   listAllRecords,
@@ -37,13 +40,12 @@ import { PageTitle } from "@/lib/meta";
 import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
 import { trackSaving, useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, convertForWrite, useStoryScope } from "@/lib/scope";
-import { fromDayNumber, formatStamp, pad2, parseStamp, shiftDays, type Calendar } from "@/lib/stamp";
+import { fromDayNumber, formatStamp, shiftDays, type Calendar } from "@/lib/stamp";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
 import {
   DEFAULT_VIEW,
   DRAG_THRESHOLD,
-  GAP_PX,
   ITEM_GAP,
   ITEM_HEIGHT,
   axisTicksOf,
@@ -51,11 +53,9 @@ import {
   dragSteps,
   savedView,
   scaleOf,
-  skipUnits,
   snapDay,
   timeSpan,
   zoomed,
-  type Gap,
   type Scale,
   type Span,
   type View,
@@ -68,6 +68,8 @@ const FILTER_STORAGE_KEY = "overview-filter";
 const FOCUS_STORAGE_KEY = "overview-focus";
 // フォーカスの縮尺。一日を高さを決めた一行にする。戻しても縮尺はこのまま
 const FOCUS_ZOOM = { unit: "row", count: 1 } as const;
+// 画面より長い出来事の一覧の列の幅(px)
+const WIDE_LIST_WIDTH = 260;
 // 話の列の筋の幅(px)
 const EPISODE_LANE_WIDTH = 160;
 // 出来事の列の筋の幅と、筋の左右の余白(px)。札は筋の幅から余白を引いた幅で、余白に親子を結ぶ線を通す
@@ -92,18 +94,6 @@ function savedFilter(): Filter {
   } catch {
     return DEFAULT_FILTER;
   }
-}
-
-/** フォーカスの一覧に出す時刻。始まりは月/日と時・分、同じ日に終わるなら終わりは時・分だけ、日をまたぐなら月/日を添える */
-function clockSpan(start: string, end: string | null): string {
-  const s = parseStamp(start);
-  if (!s) return start;
-  const clock = (p: { hour: number; minute: number }) => `${pad2(p.hour)}:${pad2(p.minute)}`;
-  const date = (p: { month: number; day: number }) => `${pad2(p.month)}/${pad2(p.day)}`;
-  const e = parseStamp(end);
-  if (!e) return `${date(s)} ${clock(s)}`;
-  const sameDay = e.year === s.year && e.month === s.month && e.day === s.day;
-  return `${date(s)} ${clock(s)} – ${sameDay ? "" : `${date(e)} `}${clock(e)}`;
 }
 
 type Placed = { episode: OverviewEpisode; y: number; height: number; lane: number };
@@ -244,9 +234,6 @@ function packEvents(
   return { placed, lanes: Math.max(1, ...placed.map((one) => one.lane + 1)) };
 }
 
-// 左の枠で書いている話。id が null なら、空いた所を押して足す話(足したあとは足した話の id)。saved は db の値(足す話は null)
-type EpisodePanel = { id: number | null; label: string; saved: EpisodeDraft | null; draft: EpisodeDraft };
-
 const draftOf = (record: Record<string, unknown>): EpisodeDraft => ({
   start: (record.start as string | null) ?? null,
   end: (record.end as string | null) ?? null,
@@ -254,10 +241,15 @@ const draftOf = (record: Record<string, unknown>): EpisodeDraft => ({
   plot: String(record.plot_text ?? ""),
 });
 
-// 押した話のモーダル。loaded は開くときに引いたタイトル・プロット(見取り図の応答にプロットは無い。引くまで null)
-type Viewing = { episode: OverviewEpisode; loaded: { title: string; plot: string } | null };
 
 /** 話の期間(日)。一点の話と、日の途中に始まる・終わる話は、その日をまるごと含める */
+/** 出来事が期間(日)に重なるか */
+function overlapsPeriod(event: OverviewEvent, period: { from: number; to: number }, calendar: Calendar | null): boolean {
+  const start = dayOf(event.start, calendar);
+  if (start === null) return false;
+  return start < period.to && (dayOf(event.end, calendar) ?? start) >= period.from;
+}
+
 function periodOf(draft: EpisodeDraft | null, calendar: Calendar | null): { from: number; to: number } | null {
   const start = dayOf(draft?.start, calendar);
   if (start === null) return null;
@@ -298,10 +290,16 @@ export default function OverviewPage() {
   const [scrollTop, setScrollTop] = useState(0);
   // 押した出来事のモーダルと、書きかけの名前・本文(開いたときの値が saved)
   const [selected, setSelected] = useState<OverviewEvent | null>(null);
-  const [eventForm, setEventForm] = useState<{ name: string; text: string; importance: number } | null>(null);
+  const [eventForm, setEventForm] = useState<EventForm | null>(null);
   const [savingEvent, setSavingEvent] = useState(false);
   const [eventError, setEventError] = useState<string | null>(null);
-  const [episodePanel, setEpisodePanel] = useState<EpisodePanel | null>(null);
+  const [episodePanel, setEpisodePanel] = useState<EpisodePanelState | null>(null);
+  // 三分割(左に話の列、真ん中に話の枠、右に出来事)にするか。フォーカスでは常に、見取り図では話の枠を開いているあいだ。
+  // 右は、フォーカスでは出来事の一覧、見取り図では出来事の札(話の日に重なるものだけ)
+  const split = focus || episodePanel !== null;
+  const overviewOpen = split && !focus;
+  // 押して開こうとしている話。読み終わる前に別の話を押したら、前の話の読み終わりは捨てる
+  const openingEpisode = useRef<number | null>(null);
   const [savingEpisode, setSavingEpisode] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -310,15 +308,12 @@ export default function OverviewPage() {
   const [applying, setApplying] = useState(false);
   const pendingCount = pending.episodes.size + pending.events.size;
   const [link, setLink] = useState<PickedLink | null>(null);
-  // 押した話のモーダルと、書きかけの時刻・タイトル・プロット
-  const [viewing, setViewing] = useState<Viewing | null>(null);
-  const [edit, setEdit] = useState<EpisodeDraft | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
   // 出来事の列の空いた所を押して足す出来事の、押した時刻
   const [addingEvent, setAddingEvent] = useState<{ start: string } | null>(null);
   const openPage = useOpenPage();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // 見取り図で話の枠を開いたときの右の出来事の札の枠。縦のスクロールを左の話の列と揃える
+  const linked = useLinkedPane(scrollRef);
   const scrolledFor = useRef<number | null>(null);
   // 読み足している最中か。スクロールのたびに重ねて読まないようにする
   const loadingMore = useRef(false);
@@ -452,27 +447,55 @@ export default function OverviewPage() {
     () => scaleOf(spans, null, view, box.viewport, calendar),
     [spans, view, box.viewport, calendar],
   );
-  const eventPack = useMemo(
-    () => (scale && !focus ? packEvents(events, scale, calendar) : { placed: [], lanes: 1 }),
-    [events, scale, calendar, focus],
-  );
   // 真ん中の枠の話の期間(日)。枠を閉じていれば null
   const panelDraft = episodePanel?.draft ?? null;
   const period = useMemo(() => periodOf(panelDraft, calendar), [panelDraft, calendar]);
+  // 見取り図の出来事の札。話の枠を開いているあいだは、その期間に重なる出来事だけを置く
+  // 見取り図の出来事の列に置く出来事。話の枠を開いているあいだは、その期間に重なるものだけ
+  const columnEvents = useMemo(() => {
+    if (focus) return [];
+    return overviewOpen && period ? events.filter((event) => overlapsPeriod(event, period, calendar)) : events;
+  }, [events, calendar, focus, overviewOpen, period]);
+  // 画面より長い出来事(始まりが画面の上、終わりが画面の下の外)。札にすると画面を埋めるので、出来事の最初の列に一覧で出す。
+  // スクロールのたびに札を置き直さないよう、どれが長いかが変わったときだけ組み直す
+  const wideKey = (() => {
+    if (!scale || box.viewport === 0) return "";
+    const [from, to] = [scale.fromY(scrollTop), scale.fromY(scrollTop + box.viewport)];
+    return columnEvents
+      .filter((event) => {
+        const start = dayOf(event.start, calendar);
+        const end = dayOf(event.end, calendar);
+        return start !== null && end !== null && start < from && end > to;
+      })
+      .map((event) => event.id)
+      .join(",");
+  })();
+  const wideEvents = useMemo(() => {
+    const ids = new Set(wideKey.split(",").filter(Boolean).map(Number));
+    return columnEvents
+      .filter((event) => ids.has(event.id))
+      .sort((a, b) => (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) || a.id - b.id);
+  }, [columnEvents, wideKey, calendar]);
+  const eventPack = useMemo(() => {
+    if (!scale || focus) return { placed: [], lanes: 1 };
+    const wide = new Set(wideEvents.map((event) => event.id));
+    return packEvents(
+      columnEvents.filter((event) => !wide.has(event.id)),
+      scale,
+      calendar,
+    );
+  }, [columnEvents, wideEvents, scale, calendar, focus]);
   // フォーカスの一覧。真ん中の枠で話を書いているあいだはその期間に重なる出来事、
   // ほかは話の列に見えている日付の範囲に始まりか終わりが入る出来事を、時刻の順に並べる
   const focusEvents = useMemo(() => {
     if (!focus || !scale) return [];
     const [from, to] = [scale.fromY(scrollTop), scale.fromY(scrollTop + box.viewport)];
     const inside = (day: number | null) => day !== null && day >= from && day <= to;
-    const overlaps = (event: OverviewEvent) => {
-      const start = dayOf(event.start, calendar);
-      if (start === null || !period) return false;
-      return start < period.to && (dayOf(event.end, calendar) ?? start) >= period.from;
-    };
     return events
       .filter((event) =>
-        period ? overlaps(event) : inside(dayOf(event.start, calendar)) || inside(dayOf(event.end, calendar)),
+        period
+          ? overlapsPeriod(event, period, calendar)
+          : inside(dayOf(event.start, calendar)) || inside(dayOf(event.end, calendar)),
       )
       .sort((a, b) => (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) || a.id - b.id);
   }, [focus, scale, events, scrollTop, box.viewport, calendar, period]);
@@ -489,7 +512,7 @@ export default function OverviewPage() {
     return pack(byTime, scale, calendar);
   }, [scale, episodes, calendar]);
   // 話の列の幅。フォーカスでは左の三分の一の残りを埋め、空いた所を押して話を足しやすくする
-  const episodeWidth = Math.max(episodePack.lanes * EPISODE_LANE_WIDTH, focus ? box.rest : 0);
+  const episodeWidth = Math.max(episodePack.lanes * EPISODE_LANE_WIDTH, split ? box.rest : 0);
 
   /**
    * 見取り図とフォーカスを切り替える。フォーカスに入るときは縮尺を 1day(一日一行)に固定し、戻しても 1day のまま。
@@ -563,7 +586,9 @@ export default function OverviewPage() {
     const element = scrollRef.current;
     if (!element || box.viewport === 0) return;
     setScreen(Math.floor(element.scrollTop / box.viewport));
-    if (focus) setScrollTop(element.scrollTop);
+    setScrollTop(element.scrollTop);
+    // 右の出来事の札の枠を、左の話の列と同じ高さに合わせる
+    linked.follow(element.scrollTop);
     loadVisible();
   };
   // 開いたとき・縮尺や画面の高さを変えたとき・読み足して軸が伸びたときも、スクロールを待たずに見えている所を読む。
@@ -582,15 +607,6 @@ export default function OverviewPage() {
   const canSave =
     !!draft && !savingEpisode && !!draft.start && (episodePanel?.id === null || dirty);
 
-  // 押した話は、書いたあと読み直した時刻を出す
-  const viewingNow = viewing ? (episodes.find((episode) => episode.id === viewing.episode.id) ?? viewing.episode) : null;
-  const loaded = viewing?.loaded ?? null;
-  const editTimeChanged = !!edit && !!viewingNow && (edit.start !== viewingNow.start || edit.end !== viewingNow.end);
-  const editTitleChanged = !!edit && !!loaded && edit.title !== loaded.title;
-  const editPlotChanged = !!edit && !!loaded && edit.plot !== loaded.plot;
-  const editDirty = editTimeChanged || editTitleChanged || editPlotChanged;
-  const canSaveEdit = editDirty && !savingEdit && !!edit?.start;
-
   const eventDirty =
     !!selected &&
     !!eventForm &&
@@ -600,11 +616,11 @@ export default function OverviewPage() {
   const canSaveEvent = eventDirty && !savingEvent && !!eventForm?.name.trim();
 
   useEffect(() => {
-    if (!dirty && !editDirty && !eventDirty && pendingCount === 0) return;
+    if (!dirty && !eventDirty && pendingCount === 0) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, editDirty, eventDirty, pendingCount]);
+  }, [dirty, eventDirty, pendingCount]);
 
   /** 溜めた変更を捨てる。捨ててよいかを尋ね、捨てないなら false */
   const discardPending = () => {
@@ -621,18 +637,23 @@ export default function OverviewPage() {
     return true;
   };
 
-  /** 押した話をモーダルで開く(話のタイムラインと同じ)。タイトル・プロットは開くときに引く */
-  const openViewing = (episode: OverviewEpisode) => {
-    setViewing({ episode, loaded: null });
-    setEdit(null);
-    setEditError(null);
+  /**
+   * 押した話を真ん中の枠に開いて直せるようにする(見取り図は三分割になる)。時刻は db の値、タイトル・プロットは開くときに引く。
+   * 前の枠に書きかけがあれば捨ててよいかを尋ねる
+   */
+  const openEpisodePanel = (episode: OverviewEpisode) => {
+    if (episodePanel?.id === episode.id || !closeEpisode()) return;
+    setMessage(null);
+    openingEpisode.current = episode.id;
+    const original = data?.episodes.find((one) => one.id === episode.id) ?? episode;
     getRecord("episode", episode.id)
       .then((r) => {
+        if (openingEpisode.current !== episode.id) return;
         const record = draftOf(r.record);
-        setViewing((v) => (v?.episode.id === episode.id ? { ...v, loaded: { title: record.title ?? "", plot: record.plot } } : v));
-        setEdit({ start: episode.start, end: episode.end, title: record.title ?? "", plot: record.plot });
+        const loaded = { ...record, start: original.start, end: original.end };
+        setEpisodePanel({ id: episode.id, label: T.nameId(loaded.title, episode.id), saved: loaded, draft: loaded });
       })
-      .catch((e) => setEditError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };
 
   /** 押した出来事をモーダルで開く(出来事のタイムラインと同じく、名前と本文を直せる) */
@@ -648,13 +669,6 @@ export default function OverviewPage() {
     setSelected(null);
     setEventForm(null);
     return true;
-  };
-
-  /** 押した話のモーダルを閉じる。書きかけがあれば捨ててよいかを尋ねる */
-  const closeViewing = () => {
-    if (editDirty && !window.confirm(T.overview.confirmDiscardEpisode)) return;
-    setViewing(null);
-    setEdit(null);
   };
 
   /** 話の列の空いた所を押したら、その時刻で選んだ作品に足す話を左の枠に出す */
@@ -684,7 +698,7 @@ export default function OverviewPage() {
   /** 別のページへ移る(Ctrl(⌘)を押しながらなら別タブで開き、書きかけは残る) */
   const leaveTo = (url: string, e?: OpenModifiers) => {
     if (!inNewTab(e)) {
-      if ((dirty || editDirty) && !window.confirm(T.overview.confirmDiscardEpisode)) return;
+      if (dirty && !window.confirm(T.overview.confirmDiscardEpisode)) return;
       if (eventDirty && !window.confirm(T.eventTimeline.confirmDiscardEdit)) return;
       if (pendingCount > 0 && !window.confirm(T.timeline.confirmDiscard(pendingCount))) return;
     }
@@ -740,53 +754,6 @@ export default function OverviewPage() {
       setPanelError(e instanceof Error ? e.message : String(e));
     } finally {
       setSavingEpisode(false);
-    }
-  };
-
-  /** 押した話の時刻・タイトル・プロットを保存する。時刻はどちらかを変えたら両方を渡す(溜めた移しを当てた時刻を書くため) */
-  const saveEdit = async () => {
-    if (!viewingNow || !edit || !canSaveEdit) return;
-    const id = viewingNow.id;
-    const sent = edit;
-    setSavingEdit(true);
-    setEditError(null);
-    setError(null);
-    setMessage(null);
-    try {
-      const fresh = await trackSaving(
-        toStoryCalendar(
-          {
-            id,
-            ...(editTitleChanged ? { title: sent.title } : {}),
-            ...(editPlotChanged ? { plot_text: sent.plot } : {}),
-            ...(editTimeChanged ? { start: sent.start, end: sent.end } : {}),
-          },
-          storyOf(id),
-          calendar,
-        )
-          .then((form) => updateEpisodes([form]))
-          .then(reread),
-      );
-      if (editTitleChanged) invalidateOptions("episode");
-      setData(fresh);
-      // 書いた時刻が db の値になったので、溜めてあった同じ話の時刻は外す
-      if (editTimeChanged)
-        setPending((p) => {
-          const episodes = new Map(p.episodes);
-          episodes.delete(id);
-          return { ...p, episodes };
-        });
-      const written = fresh.episodes.find((episode) => episode.id === id);
-      setViewing((v) =>
-        v?.episode.id === id
-          ? { episode: written ?? v.episode, loaded: { title: sent.title ?? "", plot: sent.plot } }
-          : v,
-      );
-      setMessage(T.timeline.saved(T.nameId(sent.title, id)));
-    } catch (e) {
-      setEditError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSavingEdit(false);
     }
   };
 
@@ -933,12 +900,10 @@ export default function OverviewPage() {
     stageEvent(child, { parent });
   };
 
-  // 出来事・話のモーダルを開いていればその行を、左の枠に書きかけがあればその話を、溜めた変更があればそれを保存する
+  // 出来事のモーダルを開いていればその行を、左の枠に書きかけがあればその話を、溜めた変更があればそれを保存する
   useSaveShortcut(() => {
     if (selected) {
       if (canSaveEvent) void saveEvent();
-    } else if (viewingNow) {
-      if (canSaveEdit) void saveEdit();
     } else {
       if (canSave) void saveEpisode();
       if (pendingCount > 0) void applyPending();
@@ -1061,10 +1026,12 @@ export default function OverviewPage() {
     }
     if (Math.abs(d.dx) <= DRAG_THRESHOLD && Math.abs(d.dy) <= DRAG_THRESHOLD) {
       // Ctrl(⌘)を押しながらなら、行のページを別タブで開く
+      // フォーカスでは話のページへ、見取り図では真ん中の枠に開く
       if (episode) {
-        if (inNewTab(e)) openInNewTab(`/tables/episode/${episode.id}`);
-        else openViewing(episode);
-      } else if (event) {
+        if (focus || inNewTab(e)) leaveTo(`/tables/episode/${episode.id}`, e);
+        else openEpisodePanel(episode);
+      }
+      else if (event) {
         if (inNewTab(e)) openInNewTab(`/tables/event/${event.id}`);
         else openEvent(event);
       }
@@ -1099,25 +1066,12 @@ export default function OverviewPage() {
     </>
   );
 
-  // 左の枠の話の期間に重なる出来事(絞り込みは出来事の点と同じ)
-  const periodEvents = period
-    ? events.filter((event) => {
-        const start = dayOf(event.start, calendar);
-        if (start === null) return false;
-        return start < period.to && (dayOf(event.end, calendar) ?? start) >= period.from;
-      })
-    : [];
-
   const eventLines = (event: OverviewEvent) => [
     T.nameId(event.name, event.id),
     T.span(event.start, event.end) || event.start,
     event.location_name ?? "",
     T.overview.size(event.size.total),
     event.character_ids.map((id) => names.get(id)).join(", "),
-  ];
-  const gapLines = (g: Gap) => [
-    T.overview.gap,
-    `${formatStamp(fromDayNumber(g.from, calendar))} – ${formatStamp(fromDayNumber(g.to, calendar))}`,
   ];
   /** 吹き出しと押したときのモーダルに出す、時刻・作品 */
   const detailLines = (episode: OverviewEpisode) => [
@@ -1133,7 +1087,7 @@ export default function OverviewPage() {
           "timeline-item",
           episode.end ? "" : "point",
           episode.in_story ? "" : "overview-other",
-          viewing?.episode.id === episode.id || episodePanel?.id === episode.id ? "selected" : "",
+          episodePanel?.id === episode.id ? "selected" : "",
           drag?.kind === "episode" && drag.id === episode.id ? "dragging" : "",
           pending.episodes.has(episode.id) ? "changed" : "",
           applying && pending.episodes.has(episode.id) ? "saving" : "",
@@ -1158,6 +1112,7 @@ export default function OverviewPage() {
           >
             {edges}
             <span className="timeline-text">
+              <span className="overview-id">ep{episode.id}</span>
               {episode.title ?? `#${episode.id}`}
               {preview && <span className="timeline-target"> → {T.span(preview.range.start, preview.range.end) || preview.range.start}</span>}
             </span>
@@ -1169,44 +1124,9 @@ export default function OverviewPage() {
 
   /**
    * フォーカスの出来事の一覧。右の三分の一に置き、時間の軸とは別にスクロールする。
-   * 時刻・場所・名前・本文を上から順に出し、押すと出来事のモーダルを開く。AI が足した出来事は灰色にし、名前だけを出す
+   * 時刻・場所・名前・本文を上から順に出す。AI が足した出来事は灰色にし、名前だけを出す。
+   * 押すと出来事のページへ移る。左端のボタンで本文の開き閉じを変え(灰色は開き、ほかは名前だけに畳む)、この端末に覚える
    */
-  const renderFocusList = () => (
-    <aside className="overview-focus-pane">
-      <div className="overview-focus-head">
-        {period ? T.overview.focusEventsOn(focusEvents.length) : T.overview.events}
-      </div>
-      <ol className="overview-focus-list">
-        {focusEvents.length === 0 && (
-          <li className="hint">{period ? T.overview.noEventsInPeriod : T.overview.noEventsOnScreen}</li>
-        )}
-        {focusEvents.map((event) => (
-          <li
-            key={event.id}
-            className={[
-              "overview-focus-event",
-              event.origin === "ai" ? "ai" : "",
-              selected?.id === event.id ? "selected" : "",
-              pending.events.has(event.id) ? "changed" : "",
-            ].join(" ")}
-            onClick={(e) => {
-              if (inNewTab(e)) openInNewTab(`/tables/event/${event.id}`);
-              else openEvent(event);
-            }}
-          >
-            {event.origin !== "ai" && (
-              <div className="overview-focus-meta">
-                {[clockSpan(event.start, event.end), event.location_name].filter(Boolean).join(" · ")}
-              </div>
-            )}
-            <div className="overview-focus-name">{event.name}</div>
-            {event.origin !== "ai" && event.text && <div className="overview-focus-text">{event.text}</div>}
-          </li>
-        ))}
-      </ol>
-    </aside>
-  );
-
   const renderEvents = () => {
     const { placed, lanes } = eventPack;
     const byId = new Map(placed.map((one) => [one.event.id, one]));
@@ -1352,6 +1272,7 @@ export default function OverviewPage() {
               {edges}
               {ports}
               <span className="timeline-text">
+                <span className="overview-id">ev{event.id}</span>
                 {event.name}
                 {preview && <span className="timeline-target"> → {T.span(preview.range.start, preview.range.end) || preview.range.start}</span>}
                 {dragging && drag.over !== null && (
@@ -1371,10 +1292,41 @@ export default function OverviewPage() {
     );
   };
 
+  /** 出来事のページへ移る(フォーカスの一覧・長い出来事の一覧) */
+  const openEventPage = (event: OverviewEvent, e: OpenModifiers) => leaveTo(`/tables/event/${event.id}`, e);
+
+  // 見取り図の出来事の列。画面より長い出来事があれば、その一覧を札の左の列に置く
+  const eventColumns = [
+    ...(wideEvents.length > 0 ? [{ width: WIDE_LIST_WIDTH, label: T.overview.wideEvents(wideEvents.length) }] : []),
+    {
+      width: eventPack.lanes * EVENT_LANE_WIDTH,
+      label: overviewOpen ? T.overview.focusEventsOn(columnEvents.length) : T.overview.events,
+    },
+  ];
+
+  /** 見取り図の出来事の列(画面より長い出来事の一覧と、札)。一覧は画面の高さに貼り付き、札とは別にスクロールする */
+  const renderEventColumns = () => (
+    <>
+      {wideEvents.length > 0 && (
+        <div className="timeline-col">
+          <div className="overview-wide-list" style={{ width: WIDE_LIST_WIDTH, height: box.viewport }}>
+            <EventDigestList
+              events={wideEvents}
+              selectedId={selected?.id ?? null}
+              changedIds={pending.events}
+              onOpen={openEventPage}
+            />
+          </div>
+        </div>
+      )}
+      <div className="timeline-col">{renderEvents()}</div>
+    </>
+  );
+
   const columns = [
     "var(--timeline-axis)",
     `${episodeWidth}px`,
-    ...(focus ? [] : [`${eventPack.lanes * EVENT_LANE_WIDTH}px`]),
+    ...(split ? [] : eventColumns.map((c) => `${c.width}px`)),
   ];
 
   /** 押した出来事のモーダル。ほかのモーダル(話・出来事のタイムライン)と同じく、時刻などを一行ずつ出し、名前と本文を直せる */
@@ -1418,125 +1370,35 @@ export default function OverviewPage() {
       </div>
       {eventError && <div className="status error">{eventError}</div>}
       {eventForm && (
-        <>
-          <ImportanceField
-            value={eventForm.importance}
-            onChange={(importance) => setEventForm({ ...eventForm, importance })}
-            disabled={savingEvent}
-          />
-          <div className="field">
-            <label>{T.eventTimeline.name}</label>
-            <input
-              type="text"
-              value={eventForm.name}
-              onChange={(e) => setEventForm({ ...eventForm, name: e.target.value })}
-              disabled={savingEvent}
-            />
-          </div>
-          <div className="field">
-            <label>{T.eventTimeline.text}</label>
-            <OpenableText
-              title={T.eventTimeline.text}
-              value={eventForm.text}
-              onChange={(text) => setEventForm({ ...eventForm, text })}
-              onSave={canSaveEvent ? () => void saveEvent() : undefined}
-            >
-              <textarea
-                value={eventForm.text}
-                onChange={(e) => setEventForm({ ...eventForm, text: e.target.value })}
-                disabled={savingEvent}
-              />
-            </OpenableText>
-          </div>
-        </>
+        <EventFormFields
+          value={eventForm}
+          onChange={setEventForm}
+          disabled={savingEvent}
+          onSave={canSaveEvent ? () => void saveEvent() : undefined}
+        />
       )}
     </Modal>
   );
 
-  /**
-   * 話を足す・直す枠。見取り図では左に置き、その期間の出来事も出す。フォーカスでは真ん中の三分の一に置き、
-   * 期間の出来事は右の一覧が受け持つ。話を開いていなければ、見取り図では出さず、フォーカスでは足し方の案内を出す
-   */
+  /** 三分割の真ん中の、話を足す・直す枠。話を開いていなければ、フォーカスでは足し方の案内を出す(見取り図では三分割をやめる) */
   const renderPanel = () => {
-    if (!episodePanel)
-      return focus ? (
-        <aside className="overview-panel">
-          <div className="hint">{T.overview.focusPanelHint}</div>
-        </aside>
-      ) : null;
+    if (!episodePanel) return focus ? <EpisodePanelHint /> : null;
     return (
-      <aside className="overview-panel">
-        <section className="overview-panel-section">
-          <div className="overview-panel-head">
-            <h2>{episodePanel.label}</h2>
-            <button type="button" className="ghost" title={T.close} onClick={closeEpisode} disabled={savingEpisode}>
-              ×
-            </button>
-          </div>
-          {panelError && <div className="status error">{panelError}</div>}
-          {episodePanel.id === null && (
-            <div className="hint">{T.timeline.newEpisodeIn(data?.story_name ?? T.nameId(null, storyId))}</div>
-          )}
-          <EpisodeFields
-            value={episodePanel.draft}
-            onChange={(next) => setEpisodePanel((p) => (p ? { ...p, draft: next } : p))}
-            disabled={savingEpisode}
-            onSave={canSave ? () => void saveEpisode() : undefined}
-          />
-          <div className="overview-panel-actions">
-            <button
-              type="button"
-              disabled={savingEpisode}
-              onClick={(e) =>
-                episodePanel.id === null
-                  ? leaveTo(newEpisodeUrl({ story_id: storyId }, episodePanel.draft), e)
-                  : leaveTo(`/tables/episode/${episodePanel.id}`, e)
-              }
-            >
-              {episodePanel.id === null ? T.timeline.openForm : T.openRecord}
-            </button>
-            <span className="spacer" />
-            <button type="button" className="primary" disabled={!canSave} onClick={() => void saveEpisode()}>
-              {episodePanel.id === null ? T.timeline.addEpisode : T.record.save}
-            </button>
-          </div>
-        </section>
-        {period && !focus && (
-          <section className="overview-panel-section">
-            <div className="overview-panel-head">
-              <h2>{T.overview.eventsInPeriod(periodEvents.length)}</h2>
-            </div>
-            {periodEvents.length === 0 ? (
-              <div className="hint">{T.overview.noEventsInPeriod}</div>
-            ) : (
-              <ul className="overview-period-events">
-                {periodEvents.map((event) => (
-                  <li key={event.id}>
-                    <button
-                      type="button"
-                      className="overview-partner"
-                      onClick={() => {
-                        // モーダルが上に被さり、ボタンから外れたことにならないので、吹き出しはここで消す
-                        hide();
-                        openEvent(event);
-                      }}
-                      onMouseMove={(e) => show(e, eventLines(event))}
-                      onMouseLeave={hide}
-                    >
-                      {event.name}
-                    </button>{" "}
-                    <span className="hint">
-                      {T.span(event.start, event.end) || event.start}
-                      {event.character_ids.length > 0 &&
-                        ` · ${event.character_ids.map((id) => names.get(id)).join(", ")}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-      </aside>
+      <EpisodePanel
+        panel={episodePanel}
+        storyName={data?.story_name ?? T.nameId(null, storyId)}
+        error={panelError}
+        saving={savingEpisode}
+        canSave={canSave}
+        onChange={(next) => setEpisodePanel((p) => (p ? { ...p, draft: next } : p))}
+        onSave={() => void saveEpisode()}
+        onClose={closeEpisode}
+        onOpenPage={(e) =>
+          episodePanel.id === null
+            ? leaveTo(newEpisodeUrl({ story_id: storyId }, episodePanel.draft), e)
+            : leaveTo(`/tables/episode/${episodePanel.id}`, e)
+        }
+      />
     );
   };
 
@@ -1625,8 +1487,7 @@ export default function OverviewPage() {
       ) : !data || !scope ? (
         !error && <div className="status info">{T.loading}</div>
       ) : (
-        <div className={`overview-split ${focus ? "focus" : ""}`}>
-        {!focus && renderPanel()}
+        <div className={`overview-split ${split ? "focus" : ""}`}>
         <div
           className="timeline overview"
           style={{ "--timeline-head": `${box.head}px` } as CSSProperties}
@@ -1635,17 +1496,16 @@ export default function OverviewPage() {
             <div className="timeline-head" style={{ gridTemplateColumns: columns.join(" ") }}>
               <div className="timeline-corner" />
               <div className="timeline-label">{T.overview.episodes}</div>
-              {!focus && <div className="timeline-label">{T.overview.events}</div>}
+              {!split &&
+                eventColumns.map((c) => (
+                  <div key={c.label} className="timeline-label">
+                    {c.label}
+                  </div>
+                ))}
             </div>
             <div className="timeline-body">
-              <div className="timeline-lines">
-                {scale?.gaps.map((g) => (
-                  <div key={g.from} className="timeline-gap" style={{ top: g.y, height: GAP_PX }} />
-                ))}
-                {ticks.map((tick) => (
-                  <div key={tick.at} className={`timeline-grid ${tick.major ? "major" : ""}`} style={{ top: scale?.toY(tick.at) }} />
-                ))}
-                {/* 左の枠で書いている話の期間を、出来事の列まで横切る帯で示す */}
+              <TimelineLines scale={scale} ticks={ticks}>
+                {/* 真ん中の枠で開いた話の期間を、話の列に帯で示す(右の出来事の列には引かない) */}
                 {scale && period && (
                   <div
                     className="overview-period"
@@ -1655,66 +1515,43 @@ export default function OverviewPage() {
                     }}
                   />
                 )}
-              </div>
-              <div className="timeline-axis" style={{ height: scale?.height }}>
-                {scale?.gaps.map((g) => (
-                  <div
-                    key={g.from}
-                    className="timeline-gap"
-                    style={{ top: g.y, height: GAP_PX }}
-                    onMouseMove={(e) => show(e, gapLines(g))}
-                    onMouseLeave={hide}
-                  >
-                    {T.timeline.skipped(g.to - g.from, ...skipUnits(calendar))}
-                  </div>
-                ))}
-                {ticks.map((tick) => (
-                  <div key={tick.at} className={`timeline-tick ${tick.major ? "major" : ""}`} style={{ top: scale?.toY(tick.at) }}>
-                    {tick.label}
-                  </div>
-                ))}
-              </div>
+              </TimelineLines>
+              <TimelineAxis
+                scale={scale}
+                ticks={ticks}
+                calendar={calendar}
+                gapTitle={T.overview.gap}
+                showTip={show}
+                hideTip={hide}
+              />
               <div className="timeline-col">{renderEpisodes()}</div>
-              {!focus && <div className="timeline-col">{renderEvents()}</div>}
+              {!split && renderEventColumns()}
             </div>
           </div>
         </div>
-        {focus && renderPanel()}
-        {focus && renderFocusList()}
+        {split && renderPanel()}
+        {focus && (
+          <FocusEventList
+            events={focusEvents}
+            inPeriod={period !== null}
+            selectedId={selected?.id ?? null}
+            changedIds={pending.events}
+            onOpen={openEventPage}
+          />
+        )}
+        {overviewOpen && (
+          <EventPane
+            paneRef={linked.attach}
+            onPaneScroll={linked.onPaneScroll}
+            scale={scale}
+            ticks={ticks}
+            head={box.head}
+            columns={eventColumns}
+          >
+            {renderEventColumns()}
+          </EventPane>
+        )}
         </div>
-      )}
-      {viewingNow && (
-        <Modal
-          title={T.nameId(edit?.title ?? viewingNow.title, viewingNow.id)}
-          onClose={closeViewing}
-          actions={
-            <>
-              <span className="spacer" />
-              <button type="button" onClick={closeViewing}>
-                {T.close}
-              </button>
-              <button type="button" onClick={(e) => leaveTo(`/tables/episode/${viewingNow.id}`, e)}>
-                {T.openRecord}
-              </button>
-              <button type="button" className="primary" disabled={!canSaveEdit} onClick={() => void saveEdit()}>
-                {T.record.save}
-              </button>
-            </>
-          }
-        >
-          <div className="timeline-sheet">{detailLines(viewingNow).filter(Boolean).join("\n")}</div>
-          {editError && <div className="status error">{editError}</div>}
-          {edit ? (
-            <EpisodeFields
-              value={edit}
-              onChange={setEdit}
-              disabled={savingEdit}
-              onSave={canSaveEdit ? () => void saveEdit() : undefined}
-            />
-          ) : (
-            !editError && <div className="status info">{T.loading}</div>
-          )}
-        </Modal>
       )}
       {/* 溜めた変更があるあいだだけ、画面の下の真ん中に浮かべる。表の並びを押し下げず、スクロールしても見えたままにする */}
       {pendingCount > 0 && (
@@ -1752,6 +1589,6 @@ export default function OverviewPage() {
       <Tooltip tip={tip} />
     </div>
   );
-  // 時刻の欄(左の枠・話のモーダル・出来事を足すモーダル)も、軸と同じ暦で数える
+  // 時刻の欄(左の枠・出来事を足すモーダル)も、軸と同じ暦で数える
   return <CalendarProvider calendar={calendar}>{content}</CalendarProvider>;
 }
