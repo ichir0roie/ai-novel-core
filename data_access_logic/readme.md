@@ -76,7 +76,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | モチベーション(`character_motivation`) | `CommitCharacterMotivation` | `UpdateCharacterMotivation` | `DeleteCharacterMotivation` | `ListCharacterMotivations` |
 | 癖と思い込み(`character_nuance`) | `CommitCharacterNuance` | `UpdateCharacterNuance` | `DeleteCharacterNuance` | `ListCharacterNuances` |
 | 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
-| 話(`episode`) | `CommitEpisode` | `CommitEpisode`(`id` と変える欄)・`ReviseEpisode`(本文だけ)・`CastEpisode`(登場人物・場所)・`MoveEpisodes`(作品を移す)・`RefreshMentions` | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
+| 話(`episode`) | `CommitEpisode` | `CommitEpisode`(`id` と変える欄)・`ReviseEpisode`(本文だけ)・`CastEpisode`(登場人物・場所)・`MoveEpisodes`(作品を移す)・`RefreshMentions` | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。本文の履歴: `ReadEpisodeTextHistory`・`ReadEpisodeTextDiffs`。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
 | 話の手番のファイル | `AddIdeas` | | | `ReadStage`・`ReadKnowerGaps`(`tool.episode_session` から呼ぶ) |
 | 出来事(`event`) | `CommitEvent`※・`GenerateEvent`※・`CreateRandomEvent` | `UpdateEvent`※ | `DeleteEvent` | `ListEvents`・`ReadEvents` |
 | 出来事の種(`event_seed`) | `ExtractEventSeeds`※ | `UpdateEventSeed` | | |
@@ -189,6 +189,8 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「登場人物が関わった直近の話を読ませて」 | `episode.read_cast_episodes.ReadCastEpisodes(episode_id, character_ids=None)`。人物たち(省けば話の登場人物と名前だけ出る人物)がこの話より前に関わった話(作品を問わない)のうち、人物ごとに直近の `constants.EPISODE_RECENT_APPEARANCE_COUNT` 話を、話ごとにまとめて古い順に返す。本文は、どれかの人物の一番新しい話にだけ付く(ほかは題・時刻・出た人物だけ。プロットは返さない)。語り部が登場人物のこれまでを掴むのに使う |
 | 「人物を消して」 | `character.delete_character.DeleteCharacter(character_id)`。期間ごとの値・説明の変化・出自と居場所・相関・話に名前だけ出る行も消す。出来事の当事者か、話の登場人物・視点になっている人物は止まる |
 | 「この話を id で読ませて」「人物が関わった話の本文を読みたい」 | `episode.read_episode_texts.ReadEpisodeTexts(episode_ids)`。作品・題・時刻・プロット・本文を時刻の順に返す |
+| 「この話の本文の履歴を見せて」「前の本文に何があったか」 | `episode.read_episode_text_history.ReadEpisodeTextHistory(episode_id, version_count=3)`。直す前の本文と直した時刻を新しい順に返す |
+| 「この話の本文をどう直したか」「直近の直しの差分」 | `episode.read_episode_text_diffs.ReadEpisodeTextDiffs(episode_id, change_count=3, context_lines=0)`。直しごとの unified diff を新しい順に返す |
 | 「名前だけ出る人物を拾い直して」 | `episode.refresh_mentions.RefreshMentions(episode_ids=None)`。今のプロット・本文から `episode_character` の `mentioned` の行を拾い直す(省けばすべての話)。拾い直しは保存のときにしか走らないので、古い話やあとから人物を足した話の取りこぼしを埋める。登場人物の行は変えない |
 | 「この話の登場人物・場所を結んで」 | `episode.cast_episode.CastEpisode(episode_id, character_ids, location_id=None, viewpoint_character_id=None)`。登場人物(`episode_character`)をまるごと置き換え、名前だけ出る人物を拾い直す。場所・視点は渡したときだけ書く |
 | 「プロット・来歴・アイデアを書く前に書き方を読ませて」 | `style_preference.read_writing_style.ReadWritingStyle(WritingStyleForm(scope=…))`。書く文に合う範囲(`scope`。プロット・人物・来歴・出来事・アイデア・関係など。省けば全体)を渡し、全体の行 → その範囲の行をこの順に足した書き方を `text` で返す。db だけで読む |

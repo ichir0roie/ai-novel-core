@@ -66,7 +66,7 @@ type Props = {
   /** 狭い画面で本文(section)欄を画面全体に広げたとき、✓ で閉じて保存する(OpenableText の onSave) */
   onSave?: () => void;
   /** 本文(section)欄を画面全体に広げたとき、db から読み直す(RecordForm の onRefresh) */
-  onRefresh?: () => Promise<string[]>;
+  onRefresh?: (discard: string[]) => Promise<string[]>;
 };
 
 function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
@@ -166,7 +166,7 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
         value={text}
         onChange={onChange}
         onSave={onSave}
-        onRefresh={onRefresh && (async () => (await onRefresh()).includes(column.key))}
+        onRefresh={onRefresh && (async (force) => (await onRefresh(force ? [column.key] : [])).includes(column.key))}
       >
         {editor}
       </OpenableText>

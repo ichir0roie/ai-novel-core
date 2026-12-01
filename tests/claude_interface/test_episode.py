@@ -4,6 +4,8 @@ from sqlalchemy import select
 from data_access_logic.episode.apply_outcomes import ApplyOutcomes
 from data_access_logic.episode.commit_episode import CommitEpisode
 from data_access_logic.episode.delete_episode import DeleteEpisode
+from data_access_logic.episode.read_episode_text_diffs import ReadEpisodeTextDiffs
+from data_access_logic.episode.read_episode_text_history import ReadEpisodeTextHistory
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
 from data_access_logic.episode.outcomes import CharacterOutcome, MetCharacter, OutcomesDraft, SessionSpeech, WornItem
 from data_access_logic.episode.read_episodes import ReadEpisodes
@@ -179,6 +181,24 @@ def test_text_history_skips_unchanged_and_empty_text(shown, world, mock_ai):
     frame = shown(CommitEpisode(EpisodeCommitForm(story_id=world.story_id, title="枠")))
     CommitEpisode(EpisodeCommitForm(id=frame["id"], main_text="初めて書いた")).run()
     assert _text_history(frame["id"]) == []
+
+
+def test_read_text_history_and_diffs(shown, world, mock_ai):
+    for text in ["一行目\n二行目", "一行目\n二行目を直した", "一行目\n二行目を直した\n三行目", "零行目\n一行目\n二行目を直した\n三行目"]:
+        ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text=text)).run()
+
+    # 既定は直近 3 件。新しい順に、直す前の本文
+    history = shown(ReadEpisodeTextHistory(world.episode_id))
+    assert [version["main_text"] for version in history] == [
+        "一行目\n二行目を直した\n三行目", "一行目\n二行目を直した", "一行目\n二行目"]
+    assert len(shown(ReadEpisodeTextHistory(world.episode_id, version_count=10))) == 4
+
+    # 差分だけ。一番新しい直しは今の本文と、その前は一つ新しい履歴と比べる
+    diffs = shown(ReadEpisodeTextDiffs(world.episode_id, change_count=2))
+    assert [diff["history_id"] for diff in diffs] == [version["id"] for version in history[:2]]
+    assert diffs[0]["diff"].splitlines()[2:] == ["@@ -0,0 +1 @@", "+零行目"]
+    assert diffs[1]["diff"].splitlines()[3:] == ["+三行目"]
+    assert "一行目" not in diffs[1]["diff"]
 
 
 def test_delete_episode_removes_text_history(world, mock_ai):

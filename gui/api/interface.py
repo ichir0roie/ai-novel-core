@@ -70,6 +70,8 @@ DB_ENTRANCES = frozenset({
     "episode.move_episodes.MoveEpisodes",
     "episode.read_cast_episodes.ReadCastEpisodes",
     "episode.read_episode_casting.ReadEpisodeCasting",
+    "episode.read_episode_text_diffs.ReadEpisodeTextDiffs",
+    "episode.read_episode_text_history.ReadEpisodeTextHistory",
     "episode.read_episode_texts.ReadEpisodeTexts",
     "episode.read_episodes.ReadEpisodes",
     "episode.refresh_mentions.RefreshMentions",

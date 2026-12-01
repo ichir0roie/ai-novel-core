@@ -164,15 +164,15 @@ export default function RecordPage() {
   });
 
   /** db の今の行を読み直す。画面で書きかけの欄はそのまま残す(Claude が本文を直していくのを見ながら書けるように)。
-   * 書きかけのせいで db の新しい中身を入れなかった欄の名前を返す */
-  const refresh = async (): Promise<string[]> => {
+   * `discard` の欄だけは書きかけを捨てて db の中身にする。書きかけのせいで db の新しい中身を入れなかった欄の名前を返す */
+  const refresh = async (discard: string[]): Promise<string[]> => {
     if (latest.current.busy) return [];
     const result = await getRecord(table, id);
     const record = sortChildListsByStart(table, result.record);
     // 読んでいる間に打った分も残すよう、書きかけは読み終えてから数える
     const { loaded: before, value: current, busy: saving } = latest.current;
     if (!before || saving) return [];
-    const kept = diff(before.record, current);
+    const kept = Object.fromEntries(Object.entries(diff(before.record, current)).filter(([key]) => !discard.includes(key)));
     receiveRelated(table, result);
     setLoaded({ ...result, record });
     setValue({ ...record, ...kept });

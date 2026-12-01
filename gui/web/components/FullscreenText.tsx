@@ -11,47 +11,37 @@ type Props = {
   onChange: (value: string) => void;
   /** 変更は画面に残したまま閉じる */
   onBack: () => void;
-  /** 閉じて保存する。保存の口が無い欄(足すモーダルなど)では渡さず、✓ は閉じるだけになる */
+  /** 保存する。✓ は保存して閉じ、Ctrl+S は広げたまま保存する(書きながら何度も保存できるように)。
+   * 保存の口が無い欄(足すモーダルなど)では渡さず、✓ は閉じるだけになる */
   onSave?: () => void;
-  /** db から読み直す。書きかけのせいでこの欄に新しい中身を入れなかったら true。渡さなければ読み直しの口を出さない */
-  onRefresh?: () => Promise<boolean>;
+  /** db から読み直す。`force` ならこの欄の書きかけを捨てる。書きかけのせいでこの欄に新しい中身を入れなかったら true。
+   * 渡さなければ読み直さない */
+  onRefresh?: (force: boolean) => Promise<boolean>;
 };
 
 const AUTO_REFRESH_MS = 10_000;
-const AUTO_REFRESH_KEY = "fullscreen-text-auto-refresh";
-
-function readAutoRefresh(): boolean {
-  try {
-    return window.localStorage.getItem(AUTO_REFRESH_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeAutoRefresh(on: boolean) {
-  try {
-    window.localStorage.setItem(AUTO_REFRESH_KEY, on ? "1" : "0");
-  } catch {
-    // 覚えられなくても、開いている間の切り替えは効く
-  }
-}
-
-type RefreshStatus = { at: string; held: boolean } | { error: string } | null;
+type RefreshStatus = { at: string } | { error: string } | null;
 
 /** 本文の欄を画面全体に広げて読み書きする。左上に欄の名前、右上に読み直し・戻る・保存のアイコン。Escape で戻る。
  * 狭い画面では、入力中(キーボードが開いている間)はその一行を隠して全部を文に使う(隠すのは CSS)。
  * 広い画面では見出しの一行は隠さない(キーボードが無く、隠すと戻る口が見えなくなる)。
- * 読み直しは、Claude が db の本文を直していくのを、ここで指示を出しながら見るためのもの。オートにすると一定の間隔で読み直す。
- * 画面で書きかけの欄は読み直しても上書きしない(onRefresh 側で残す)。 */
+ * 開いている間は一定の間隔で db から読み直す(Claude が db の本文を直していくのを、ここで指示を出しながら見るため)。
+ * 手で直したら、書きかけを上書きしないようオートの読み直しを止める。↻ は書きかけを捨てて読み直し、オートに戻す。 */
 export default function FullscreenText({ title, value, onChange, onBack, onSave, onRefresh }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [typing, setTyping] = useState(false);
   // キーボードが開くと見えている高さ(visualViewport)だけが縮み、fixed の 100dvh のままでは下がキーボードに隠れる
   const [view, setView] = useState<{ top: number; height: number } | null>(null);
-  const [auto, setAuto] = useState(() => onRefresh !== undefined && readAutoRefresh());
+  // 手で直した(か、開く前から書きかけで db と食い違った)ら true。オートの読み直しを止める
+  const [blocked, setBlocked] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [status, setStatus] = useState<RefreshStatus>(null);
-  useSaveShortcut(() => onSave?.(), onSave !== undefined);
+  // 保存すれば書きかけは db と揃うので、手で直して止めたオートの読み直しを戻す
+  const save = () => {
+    onSave?.();
+    setBlocked(false);
+  };
+  useSaveShortcut(save, onSave !== undefined);
   const doneLabel = onSave ? T.record.saveAndClose : T.record.done;
 
   // 間隔で呼ぶ読み直しは、古い描画の onRefresh を掴まないよう ref から呼ぶ
@@ -60,14 +50,16 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
     refreshRef.current = onRefresh;
   });
   const inFlight = useRef(false);
-  const refresh = async () => {
+  const refresh = async (force: boolean) => {
     const run = refreshRef.current;
-    if (!run || inFlight.current) return;
+    if (!run || inFlight.current || (!force && blocked)) return;
     inFlight.current = true;
     setRefreshing(true);
     try {
-      const held = await run();
-      setStatus({ at: new Date().toLocaleTimeString(), held });
+      const held = await run(force);
+      if (force) setBlocked(false);
+      if (held) setBlocked(true);
+      setStatus({ at: new Date().toLocaleTimeString() });
     } catch (e) {
       setStatus({ error: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -80,10 +72,11 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
     refreshLatest.current = refresh;
   });
 
+  const auto = onRefresh !== undefined;
   useEffect(() => {
     if (!auto) return;
-    void refreshLatest.current();
-    const timer = window.setInterval(() => void refreshLatest.current(), AUTO_REFRESH_MS);
+    void refreshLatest.current(false);
+    const timer = window.setInterval(() => void refreshLatest.current(false), AUTO_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [auto]);
 
@@ -123,14 +116,14 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
     };
   }, []);
 
-  const statusText =
-    status === null
+  const failed = status !== null && "error" in status;
+  const statusText = blocked
+    ? T.record.refreshBlocked
+    : status === null
       ? null
       : "error" in status
         ? T.record.refreshFailed(status.error)
-        : status.held
-          ? T.record.refreshHeld(status.at)
-          : T.record.refreshedAt(status.at);
+        : T.record.refreshedAt(status.at);
 
   return createPortal(
     <div
@@ -148,24 +141,12 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
         {onRefresh && (
           <>
             {statusText && (
-              <span className={`fullscreen-text-status ${status && ("error" in status || status.held) ? "warn" : ""}`}>{statusText}</span>
+              <span className={`fullscreen-text-status ${blocked || failed ? "warn" : ""}`}>{statusText}</span>
             )}
             <button
               type="button"
-              className={`ghost fullscreen-text-auto ${auto ? "on" : ""}`}
-              aria-pressed={auto}
-              title={T.record.autoRefreshHint}
-              onClick={() => {
-                writeAutoRefresh(!auto);
-                setAuto(!auto);
-              }}
-            >
-              {T.record.autoRefresh}
-            </button>
-            <button
-              type="button"
               className={`ghost icon ${refreshing ? "spinning" : ""}`}
-              onClick={() => void refresh()}
+              onClick={() => void refresh(true)}
               disabled={refreshing}
               aria-label={T.record.refresh}
               title={T.record.refresh}
@@ -181,7 +162,11 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
             <path d="M10 6l-6 6 6 6M4 12h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <button type="button" className="ghost icon" onClick={onSave ?? onBack} aria-label={doneLabel} title={doneLabel}>
+        <button type="button" className="ghost icon" onClick={() => {
+            if (onSave) save();
+            onBack();
+          }}
+          aria-label={doneLabel} title={doneLabel}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -193,6 +178,7 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
         placeholder={T.record.emptyText}
         onChange={(e) => {
           typed.current = e.target.value;
+          if (onRefresh) setBlocked(true);
           onChange(e.target.value);
         }}
         onScroll={(e) => {

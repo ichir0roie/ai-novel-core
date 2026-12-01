@@ -980,6 +980,54 @@
       "writes": false
     },
     {
+      "id": "episode.read_episode_text_diffs.ReadEpisodeTextDiffs",
+      "area": "episode",
+      "name": "ReadEpisodeTextDiffs",
+      "doc": "話の本文の直近 `change_count` 回の直しを、新しい順に差分(unified diff)だけで返す。一番新しい直しは今の本文と比べる。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "change_count",
+          "required": false,
+          "default": 3,
+          "annotation": "int"
+        },
+        {
+          "name": "context_lines",
+          "required": false,
+          "default": 0,
+          "annotation": "int"
+        }
+      ],
+      "writes": false
+    },
+    {
+      "id": "episode.read_episode_text_history.ReadEpisodeTextHistory",
+      "area": "episode",
+      "name": "ReadEpisodeTextHistory",
+      "doc": "話の本文の履歴を、新しい順に `version_count` 件読む。一件は、直す前の本文と、それを直した時刻。今の本文は含まない。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "version_count",
+          "required": false,
+          "default": 3,
+          "annotation": "int"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "episode.read_episode_texts.ReadEpisodeTexts",
       "area": "episode",
       "name": "ReadEpisodeTexts",

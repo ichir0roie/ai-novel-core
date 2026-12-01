@@ -9,10 +9,10 @@ type Props = {
   title: string;
   value: string;
   onChange: (value: string) => void;
-  /** 広げた画面の ✓ で閉じて保存する。渡さなければ ✓ は閉じるだけ */
+  /** 広げた画面の ✓ で閉じて保存し、Ctrl+S で広げたまま保存する。渡さなければ ✓ は閉じるだけ */
   onSave?: () => void;
-  /** 広げた画面で db から読み直す。書きかけのせいでこの欄に新しい中身を入れなかったら true */
-  onRefresh?: () => Promise<boolean>;
+  /** 広げた画面で db から読み直す。`force` ならこの欄の書きかけを捨てる。書きかけのせいでこの欄に新しい中身を入れなかったら true */
+  onRefresh?: (force: boolean) => Promise<boolean>;
   /** 広い画面でその場に出す欄 */
   children: ReactNode;
 };
@@ -51,13 +51,7 @@ export default function OpenableText({ title, value, onChange, onSave, onRefresh
           onChange={onChange}
           onBack={() => setOpen(false)}
           onRefresh={onRefresh}
-          onSave={
-            onSave &&
-            (() => {
-              setOpen(false);
-              onSave();
-            })
-          }
+          onSave={onSave}
         />
       )}
     </>
