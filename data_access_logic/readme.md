@@ -56,6 +56,45 @@ db の触り方(入口越し・読み取り)は `.claude/docs/db.md` を見る�
 `data_access_logic/<領域>/record.py`(`*Record` など)、読む入口の組み立ては各領域の `reading.py`(出来事の行・人物の一覧表・話の題・作品の要約と断面)、入口だけのものはその入口のファイルにある。
 GUI の API は JSON の dict を受け取り、入口の引数の型注釈に沿ってモデルに読み込んでから呼ぶ(`gui/api/interface.py`)。
 
+## 行ごとの入口
+
+この行を足す・直す・消す・読む入口があるかは、まずこの一覧で引く。「直す入口が無い」と言う前に、ここに載っていないかを見る。
+入口の id は `<領域>.<ファイル>.<クラス>`(ファイルはクラス名を蛇の形にしたもの。下の「依頼内容 → 呼ぶコード」と `gui/api/interface.py` の一覧に、id と引数がある)。
+※の付いた入口は claude を回すので、API(`/api/interface/…`)からは呼べない。web のセッションでは `web_session/flows.py` の `run` で回す(`.claude/docs/web-db.md`)。
+入口を足したら、この一覧にも載せる(`tests/api/test_static.py` が載せ忘れを落とす)。
+
+| 行(表) | 足す | 直す | 消す | 読む・ほか |
+| --- | --- | --- | --- | --- |
+| 人物(`character`) | `CommitCharacter`・`GenerateCharacter`※・`GenerateCharacters`※・`CreateRandomCharacter` | `UpdateCharacter` | `DeleteCharacter` | `ReadCharacter`・`ListCharacters`・`FindBaseCharacters`・`ReadAppearance`・`ReadSurroundings` |
+| 人物の来歴 | `AppendCharacterHistory` | `UpdateCharacterHistory` | `DeleteCharacterHistory` | `ReadCharacter` |
+| 来歴・呼び名を知る相手 | `AddKnower` | `UpdateKnowledge` | `UpdateKnowledge`(`known: false`) | `ReadKnowledge`・`ReadKnowableRows`・`ReadKnownRows`・`ReadKnownIdeas` |
+| 関係(`character_relation`) | `CommitCharacterRelation` | `UpdateCharacterRelation` | `DeleteCharacterRelation` | `ListCharacterRelations` |
+| 関係の来歴 | `AppendRelationHistory` | `UpdateRelationHistory` | `DeleteRelationHistory` | `ListCharacterRelations` |
+| スキル・装い(`character_skill`) | `CommitCharacterSkill` | `UpdateCharacterSkill` | `DeleteCharacterSkill` | `ReadCharacter` |
+| スキル・装いの来歴 | `AppendSkillHistory` | `UpdateSkillHistory` | `DeleteSkillHistory` | `ReadCharacter` |
+| 人物の居場所 | `CommitCharacterLocation` | `UpdateCharacterLocation`・`MoveCharacters` | `UpdateCharacterLocation`(`end` で閉じる) | `ReadCharacter` |
+| モチベーション(`character_motivation`) | `CommitCharacterMotivation` | `UpdateCharacterMotivation` | `DeleteCharacterMotivation` | `ListCharacterMotivations` |
+| 癖と思い込み(`character_nuance`) | `CommitCharacterNuance` | `UpdateCharacterNuance` | `DeleteCharacterNuance` | `ListCharacterNuances` |
+| 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
+| 話(`episode`) | `CommitEpisode` | `CommitEpisode`(`id` と変える欄)・`ReviseEpisode`(本文だけ)・`CastEpisode`(登場人物・場所)・`MoveEpisodes`(作品を移す)・`RefreshMentions` | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
+| 話の手番のファイル | `AddIdeas` | | | `ReadStage`・`ReadKnowerGaps`(`tool.episode_session` から呼ぶ) |
+| 出来事(`event`) | `CommitEvent`※・`GenerateEvent`※・`CreateRandomEvent` | `UpdateEvent`※ | `DeleteEvent` | `ListEvents`・`ReadEvents` |
+| 出来事の種(`event_seed`) | `ExtractEventSeeds`※ | `UpdateEventSeed` | | |
+| アイデア(`idea`) | `CommitIdea`・`ResolveIdeas`(当たらない語は候補で足す) | `UpdateIdea`・`MergeIdea` | `DeleteIdea` | `SearchIdeas`・`ResolveIdeas` |
+| アイデアの履歴(呼び名) | `AppendIdeaHistory` | `UpdateIdeaHistory` | `DeleteIdeaHistory` | |
+| 場所(`location`) | `CommitLocation`・`CreateRandomLocation` | `UpdateLocation` | `DeleteLocation` | `ListLocations`・`ListNeighbors` |
+| 場所の来歴 | `AppendLocationHistory` | `UpdateLocationHistory` | `DeleteLocationHistory` | |
+| ミーム(`meme`) | `CommitMeme` | `UpdateMeme`・`RefreshGeneratedContent`※ | `DeleteMeme` | `DrawMemes` |
+| 覚え書き(`oracle`) | `CommitOracle`※ | `UpdateOracle` | | |
+| 作品(`story`) | `CommitStory` | `UpdateStory`・`PlaceInStory`(行を作品に置く) | `DeleteStory` | `ListStories`・`ReadBrief`・`ReadCast`・`ReadScope`・`StartStory` |
+| 書き方の好み(`style_preference`) | `CommitStylePreference` | `UpdateStylePreference` | | `ReadWritingStyle` |
+| スタンプ(`custom_stamp`) | `CommitCustomStamp` | `UpdateCustomStamp` | | |
+| 展開(`expansion`) | `StartExpansion` | `FinishExpansion`・`AddConflict`・`ResolveConflict`・`RestoreAiOrigin` | `RevertExpansion`(展開で変えた行を戻す) | `ListExpansions`・`ReadExpansion`。人物モード: `SimulateDay`※・`DraftRoutines`※ |
+| 確かめ待ち | | | | `ListPendingReviews` |
+| 世界を横断して引く | | | | `SearchWorld` |
+| 事実確認 | | | | `CheckFacts`※ |
+| いくつもの書き込みを一度に | `RunBatch`(行を一つずつ書く入口を並べて、一つのトランザクションで) | | | |
+
 ## 依頼内容 → 呼ぶコード
 
 `data_access_logic.` を頭に付けて import する。

@@ -24,7 +24,7 @@ SessionStart フックが踏み台越しの転送(`tool.aws.rds --serve`、127.0
 
 - コードからは `from db.schema import get_env_session` で `Session` を開く。`engine` も同じモジュールにある
 - 作業として db を読み書きするときは、`data_access_logic/` の入口(既存の python コード)を呼んで行う
-- 操作の前に、マニュアルの `data_access_logic/readme.md` の「依頼内容 → 呼ぶコード」の対応表を引き、依頼に当たる入口を呼ぶ
+- 操作の前に、マニュアルの `data_access_logic/readme.md` の「依頼内容 → 呼ぶコード」の対応表を引き、依頼に当たる入口を呼ぶ。ある行を足す・直す・消す・読む入口があるかは、同じ readme の「行ごとの入口」で引く
 - 対応する入口が無ければ、readme の「作り方」に沿って作ってから行う。同じ作業のうちに readme の対応表へ行を足す(表に無い入口は次から見えない)
 - 読み取り(`select`)だけなら入口を通さず、SQLAlchemy で好きに覗いてよい。書き込み(`insert` `update` `delete`)は必ず入口越し
 
