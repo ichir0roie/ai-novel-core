@@ -68,6 +68,25 @@ def test_new_episode_takes_the_calendar_of_its_story(saga):
     assert stored is not None and stored.western_digits[0] > 6000
 
 
+def test_record_created_without_a_scope_takes_the_calendar_of_its_story(saga):
+    """手元のスキル(`expand` の「話の行を書く」)は、文脈を立てずに表の口を直に呼ぶ。"""
+    from data_access_logic.episode.record import EpisodeRecord
+    from gui.api import records, tables
+
+    with writer.writing("user"), get_env_session() as s, s.begin():
+        created = records.create_record(s, tables.spec_of("episode"),
+                                        {"story_id": saga.chapter_id, "start": "1592/03/15 26:00:00"})
+        assert isinstance(created, EpisodeRecord)
+        created_id = created.id
+
+    with get_env_session() as s:
+        stored = s.get_one(Episode, created_id)
+        assert stored.custom_stamp_id == saga.custom_stamp_id
+        assert stored.start is not None and stored.start.western_digits[0] > 6000
+    record = _call("episode.read_episode_texts.ReadEpisodeTexts", {"episode_ids": [created_id]})
+    assert record[0]["start"] == "1592/03/15 26:00:00"
+
+
 def test_episode_refuses_a_western_text_given_as_the_calendar_time(saga):
     first = _call("episode.commit_episode.CommitEpisode",
                   {"episode": {"story_id": saga.chapter_id, "title": "長い夜", "start": "1592/03/15 26:00:00"}})

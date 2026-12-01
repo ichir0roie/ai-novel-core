@@ -25,6 +25,7 @@ from data_access_logic.query import common_query
 from data_access_logic.story import scope
 from data_access_logic.story.record import StoryRecord
 from data_access_logic.story.story_characters import story_character_ids
+from db import story_scope
 from db.child_lists import child_model
 from db.schema import Base, Character, Episode, Event, Story
 from db.stamp import using_calendar
@@ -288,7 +289,10 @@ def get_record(s: Session, spec: TableSpec, record_id: int) -> RecordResponse:
 
 def create_record(s: Session, spec: TableSpec, data: dict[str, Any]) -> Material:
     writer = writer_of(spec.name)
-    return _written(s, writer.creator(writer.create_form.model_validate(data)))
+    # 手元のスキルは HTTP の口を通さず直に呼ぶので、ここでも作品の暦を立てる(立てないと時刻を西暦で読み、暦も西暦で足す)。
+    # 欄から作品が決まらなければ、呼んだ側が立てた文脈(HTTP の口の作品の見出し)のまま
+    with story_scope.scoped(scope.args_scope_in(s, data)):
+        return _written(s, writer.creator(writer.create_form.model_validate(data)))
 
 
 def update_record(s: Session, spec: TableSpec, record_id: int, data: dict[str, Any]) -> Material:
