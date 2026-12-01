@@ -1,4 +1,6 @@
 """固定の一覧(`gui/api/interface.py`)と、画面が持つ書き出したもの(`gui/api/dump_static.py`)が、コードとずれていないか。"""
+from pathlib import Path
+
 from gui.api import catalog, dump_static, interface
 
 
@@ -37,3 +39,12 @@ def test_entrances():
     assert entrances["episode.delete_episode.DeleteEpisode"]["writes"] is True
     # claude を叩く入口は出さない
     assert "event.commit_event.CommitEvent" not in entrances
+
+
+def test_readme_lists_every_entrance():
+    # 入口があるのに「無い」と見落とさないよう、readme の「行ごとの入口」に全部の入口を載せておく
+    readme = Path(__file__).resolve().parents[2] / "data_access_logic" / "readme.md"
+    section = readme.read_text(encoding="utf-8").split("## 行ごとの入口", 1)[1].split("\n## ", 1)[0]
+    missing = sorted(id_ for id_ in interface.DB_ENTRANCES | interface.CLAUDE_ENTRANCES
+                     if f"`{id_.rsplit('.', 1)[1]}`" not in section)
+    assert missing == []
