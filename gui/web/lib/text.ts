@@ -129,6 +129,13 @@ export const T = {
     done: "Done",
     letters: (count: number) => `${count} chars`,
     openFull: "Tap to open ›",
+    fullscreen: "Full screen (Esc to close)",
+    refresh: "Reload from db",
+    autoRefresh: "Auto",
+    autoRefreshHint: "Reload from db every 10 seconds (fields you are editing are kept)",
+    refreshedAt: (time: string) => `Updated ${time}`,
+    refreshHeld: (time: string) => `${time}: db changed, but your unsaved edits here are kept (Revert to load)`,
+    refreshFailed: (message: string) => `Reload failed: ${message}`,
     // 狭い画面で本文の欄を画面全体に広げたときの見出し
     sectionTitles: { plot_text: "プロット", main_text: "本文" } as Record<string, string>,
     edit: "Edit",

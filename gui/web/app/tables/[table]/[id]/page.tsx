@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import InstructionModal from "@/components/InstructionModal";
 import KnowledgeModal from "@/components/KnowledgeModal";
 import RecordForm from "@/components/RecordForm";
@@ -157,6 +157,28 @@ export default function RecordPage() {
     }
   };
 
+  // 一定の間隔で読み直す口(refresh)は古い描画のまま呼ばれるので、今の行・書きかけ・保存中かを ref で読む
+  const latest = useRef({ loaded, value, busy });
+  useEffect(() => {
+    latest.current = { loaded, value, busy };
+  });
+
+  /** db の今の行を読み直す。画面で書きかけの欄はそのまま残す(Claude が本文を直していくのを見ながら書けるように)。
+   * 書きかけのせいで db の新しい中身を入れなかった欄の名前を返す */
+  const refresh = async (): Promise<string[]> => {
+    if (latest.current.busy) return [];
+    const result = await getRecord(table, id);
+    const record = sortChildListsByStart(table, result.record);
+    // 読んでいる間に打った分も残すよう、書きかけは読み終えてから数える
+    const { loaded: before, value: current, busy: saving } = latest.current;
+    if (!before || saving) return [];
+    const kept = diff(before.record, current);
+    receiveRelated(table, result);
+    setLoaded({ ...result, record });
+    setValue({ ...record, ...kept });
+    return Object.keys(kept).filter((key) => JSON.stringify(before.record[key] ?? null) !== JSON.stringify(record[key] ?? null));
+  };
+
   useSaveShortcut(() => void save(false), loaded !== null && !busy);
 
   const remove = async () => {
@@ -212,6 +234,7 @@ export default function RecordPage() {
           titleHelp={<PageHelp page={meta.name} help={T.help.record} extra={T.help.tables[table] ? [T.help.tables[table]] : []} />}
             hidden={hasInstruction ? ["instruction"] : undefined}
             onSave={() => void save(false)}
+            onRefresh={refresh}
             titleNote={
               <>
                 <Link href={listHref(table, loaded.record)}>{meta.name}</Link> / {T.idMark(id)}

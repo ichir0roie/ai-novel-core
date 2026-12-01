@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from data_access_logic.entrypoint import CommitEntrypoint
 from data_access_logic.episode.record import EpisodeHead
 from data_access_logic.query import common_query
-from db.schema import CharacterSpeech, Episode, EpisodeCharacter, EpisodeSummary, NarouPart
+from db.schema import CharacterSpeech, Episode, EpisodeCharacter, EpisodeSummary, EpisodeTextHistory, NarouPart
 
 
 class DeleteEpisode(CommitEntrypoint):
@@ -22,5 +22,6 @@ class DeleteEpisode(CommitEntrypoint):
         s.execute(delete(NarouPart).where(NarouPart.episode_id == record.id))
         s.execute(delete(CharacterSpeech).where(CharacterSpeech.episode_id == record.id))
         s.execute(delete(EpisodeSummary).where(EpisodeSummary.episode_id == record.id))
+        s.execute(delete(EpisodeTextHistory).where(EpisodeTextHistory.episode_id == record.id))
         s.delete(record)
         return deleted

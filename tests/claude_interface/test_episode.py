@@ -3,6 +3,7 @@ from sqlalchemy import select
 
 from data_access_logic.episode.apply_outcomes import ApplyOutcomes
 from data_access_logic.episode.commit_episode import CommitEpisode
+from data_access_logic.episode.delete_episode import DeleteEpisode
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
 from data_access_logic.episode.outcomes import CharacterOutcome, MetCharacter, OutcomesDraft, SessionSpeech, WornItem
 from data_access_logic.episode.read_episodes import ReadEpisodes
@@ -12,7 +13,7 @@ from data_access_logic.episode.revise_episode import ReviseEpisode
 from db.schema import (
     CharacterHistory, CharacterLocation, CharacterNuance, CharacterRelation, CharacterSkill, CharacterSkillHistory,
     CharacterSpeech,
-    Episode, StyleScope, get_env_session, summary_source_hash,
+    Episode, EpisodeTextHistory, StyleScope, get_env_session, summary_source_hash,
 )
 from tool.test.mock_ai_client import MockAIClient
 
@@ -148,6 +149,43 @@ def test_revise_episode(shown, world, mock_ai):
     assert "名乗り合った。" in result["main_text"]
     # 渡さなかったプロット・題は空で上書きしない
     assert result["plot_text"] and result["title"]
+
+
+def _text_history(episode_id: int) -> list[str]:
+    with get_env_session() as s:
+        return list(s.scalars(select(EpisodeTextHistory.main_text)
+                              .where(EpisodeTextHistory.episode_id == episode_id).order_by(EpisodeTextHistory.id)))
+
+
+def test_text_history_keeps_replaced_text(world, mock_ai):
+    original = "市で二人が出会った。"
+    # 推敲・確定(GUI の保存もこの入口)・ORM の直接の書き換えのどれでも、直す前の本文が残る
+    ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="一回目")).run()
+    CommitEpisode(EpisodeCommitForm(id=world.episode_id, main_text="二回目")).run()
+    with get_env_session() as s:
+        s.get_one(Episode, world.episode_id).main_text = "三回目"
+        s.commit()
+
+    assert _text_history(world.episode_id) == [original, "一回目", "二回目"]
+
+
+def test_text_history_skips_unchanged_and_empty_text(shown, world, mock_ai):
+    # 本文を変えない保存と、同じ本文の入れ直しは残さない
+    CommitEpisode(EpisodeCommitForm(id=world.episode_id, title="題だけ直す")).run()
+    CommitEpisode(EpisodeCommitForm(id=world.episode_id, main_text="市で二人が出会った。")).run()
+    assert _text_history(world.episode_id) == []
+
+    # 枠だけの話(空の本文)に初めて書いたときは、残す本文が無い
+    frame = shown(CommitEpisode(EpisodeCommitForm(story_id=world.story_id, title="枠")))
+    CommitEpisode(EpisodeCommitForm(id=frame["id"], main_text="初めて書いた")).run()
+    assert _text_history(frame["id"]) == []
+
+
+def test_delete_episode_removes_text_history(world, mock_ai):
+    ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="直した")).run()
+    DeleteEpisode(world.episode_id).run()
+
+    assert _text_history(world.episode_id) == []
 
 
 def test_revise_episode_runs_no_ai(world, mock_ai):

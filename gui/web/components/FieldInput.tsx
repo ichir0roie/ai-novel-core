@@ -65,6 +65,8 @@ type Props = {
   defaultIds?: number[] | null;
   /** 狭い画面で本文(section)欄を画面全体に広げたとき、✓ で閉じて保存する(OpenableText の onSave) */
   onSave?: () => void;
+  /** 本文(section)欄を画面全体に広げたとき、db から読み直す(RecordForm の onRefresh) */
+  onRefresh?: () => Promise<string[]>;
 };
 
 function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
@@ -97,7 +99,7 @@ function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v
   );
 }
 
-export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, defaultIds, onSave }: Props) {
+export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, defaultIds, onSave, onRefresh }: Props) {
   const readonly = disabled || column.readonly;
   if (readonly) {
     return <div className="readonly">{value == null ? "—" : Array.isArray(value) || typeof value === "object" ? JSON.stringify(value) : String(value)}</div>;
@@ -159,7 +161,13 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
       <MarkdownField value={text} onChange={onChange} autoHeight={autoHeight} collapsible={collapsible} />
     );
     return (
-      <OpenableText title={T.record.sectionTitles[column.key] ?? column.key} value={text} onChange={onChange} onSave={onSave}>
+      <OpenableText
+        title={T.record.sectionTitles[column.key] ?? column.key}
+        value={text}
+        onChange={onChange}
+        onSave={onSave}
+        onRefresh={onRefresh && (async () => (await onRefresh()).includes(column.key))}
+      >
         {editor}
       </OpenableText>
     );

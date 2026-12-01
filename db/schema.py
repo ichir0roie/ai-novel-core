@@ -1264,6 +1264,17 @@ class Episode(OriginMixin, ContentBase):
         return value
 
 
+class EpisodeTextHistory(Base):
+    """話の本文を直す前の本文。本文が変わるたびに、どの書き方(GUI・入口・API の段)でも一行足す(`db/text_history.py`)。
+    今の本文は `episode.main_text` にあり、ここには置き換えられた古い本文だけが並ぶ。直した時刻は `created_at`。"""
+
+    __tablename__ = "episode_text_history"
+
+    episode_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("episode.id"), index=True, nullable=False, comment="話", sort_order=100)
+    main_text: Mapped[str] = mapped_column(String, nullable=False, comment="直す前の本文", sort_order=110)
+
+
 class EpisodeCharacter(OriginMixin, Base):
     __tablename__ = "episode_character"
 
@@ -1514,9 +1525,10 @@ class CharacterDay(OriginMixin, Base):
 
 def _install_guard() -> None:
     # 守りは表の定義を使うので、ここで読み込む(`db/guard.py` が `db.schema` を読むので、上で import すると輪になる)
-    from db import guard
+    from db import guard, text_history
 
     guard.install()
+    text_history.install()
 
 
 # 読み書きする db の SQLAlchemy の URL。手元は踏み台越しの RDS(`tool.aws.rds --serve`)、Lambda は VPC の中の RDS、

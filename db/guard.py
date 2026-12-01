@@ -27,7 +27,8 @@ from db.writer import Writer, current
 
 # AI の書き手が足す・直す・消すことのできない表。筋は出来事で持ち、話・作品は作者だけが作る
 AI_FORBIDDEN_TABLES = frozenset({
-    "story", "episode", "episode_character", "oracle", "style_preference", "narou_part", "personality_level",
+    "story", "episode", "episode_character", "episode_text_history", "oracle", "style_preference", "narou_part",
+    "personality_level",
 })
 # 守りも記録もしない表(本文から作り直す派生と、展開の記録そのもの)
 UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion", "expansion_change", "expansion_conflict"})

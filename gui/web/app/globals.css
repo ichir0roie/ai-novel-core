@@ -255,6 +255,12 @@ a.button-link:hover { border-color: var(--accent); }
 }
 .section-open-text.empty { color: var(--muted); }
 .section-open-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.8rem; }
+/* 広い画面で欄を画面全体に広げるボタン。欄の見出しの行の右端に置く(狭い画面では上の .section-open が代わる) */
+.field:has(> .section-full) { position: relative; }
+.section-full {
+  position: absolute; top: -0.25rem; right: 0; padding: 0.2rem; border: 0; display: flex; color: var(--muted);
+}
+.section-full:hover { color: var(--accent); }
 @media (max-width: 960px) {
   .record.split { grid-template-columns: minmax(0, 1fr); }
   .record { overflow: auto; display: flex; flex-direction: column; }
@@ -266,6 +272,7 @@ a.button-link:hover { border-color: var(--accent); }
   /* 話のプロット・本文は、その場の欄の代わりに、押すと画面全体に広げて直す(FullscreenText)ボタンを出す */
   .section-inline { display: none; }
   .section-open { display: flex; }
+  .section-full { display: none; }
   .record-side .field.section.side:has(> .section-open) { min-height: 0; }
 }
 
@@ -347,7 +354,7 @@ a.button-link:hover { border-color: var(--accent); }
 .modal-body { padding: 1rem; overflow: auto; }
 .modal-actions { display: flex; gap: 0.6rem; align-items: center; padding: 0.7rem 1rem; border-top: 1px solid var(--line); flex-shrink: 0; }
 .modal-actions .spacer { flex: 1; }
-/* スマホで本文の欄を画面全体に広げたもの(FullscreenText)。メニューボタンより上、保存中の覆いより下。
+/* 本文の欄を画面全体に広げたもの(FullscreenText)。メニューボタンより上、保存中の覆いより下。
    上端・高さは見えている所(visualViewport)に JS で合わせる */
 .fullscreen-text {
   position: fixed; top: 0; left: 0; right: 0; height: 100dvh; z-index: 35;
@@ -358,11 +365,26 @@ a.button-link:hover { border-color: var(--accent); }
 .fullscreen-text-head h2 { flex: 1; margin: 0; font-size: 0.95rem; color: var(--muted); }
 .fullscreen-text-head button.icon { padding: 0.35rem; border: 0; display: flex; color: var(--muted); }
 .fullscreen-text-head button.icon:hover { color: var(--accent); }
+/* 読み直しの結果(最後に読んだ時刻・書きかけを残した知らせ)と、オートの切り替え */
+.fullscreen-text-status { color: var(--muted); font-size: 0.78rem; margin-right: 0.4rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fullscreen-text-status.warn { color: var(--danger); }
+.fullscreen-text-auto { border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.78rem; color: var(--muted); }
+.fullscreen-text-auto.on { border-color: var(--accent); color: var(--accent); }
+.fullscreen-text-head button.icon.spinning svg { animation: fullscreen-text-spin 0.8s linear infinite; }
+@keyframes fullscreen-text-spin { to { transform: rotate(360deg); } }
 .fullscreen-text textarea {
   flex: 1; min-height: 0; border: 0; border-radius: 0; resize: none; padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
   background: var(--panel); line-height: 1.8;
 }
 .fullscreen-text textarea:focus { outline: none; }
+/* 狭い画面の入力中は、キーボードに場所を譲るため見出しの一行を隠す */
+@media (max-width: 960px) {
+  .fullscreen-text.typing .fullscreen-text-head { display: none; }
+}
+/* 広い画面では文を左に寄せ、余白と行間を広げて読みやすくする */
+@media (min-width: 961px) {
+  .fullscreen-text textarea { padding: 1.5rem 2rem; font-size: 1.05rem; line-height: 1.9; }
+}
 /* 作品・話の AI への指示のモーダル(InstructionModal)の入力欄 */
 .instruction-input { width: 100%; min-height: 50dvh; resize: vertical; box-sizing: border-box; font: inherit; }
 
