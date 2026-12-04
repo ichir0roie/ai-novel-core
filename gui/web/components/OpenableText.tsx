@@ -11,8 +11,8 @@ type Props = {
   onChange: (value: string) => void;
   /** 広げた画面の ✓ で閉じて保存し、Ctrl+S で広げたまま保存する。渡さなければ ✓ は閉じるだけ */
   onSave?: () => void;
-  /** 広げた画面で db から読み直す。`force` ならこの欄の書きかけを捨てる。書きかけのせいでこの欄に新しい中身を入れなかったら true */
-  onRefresh?: (force: boolean) => Promise<boolean>;
+  /** 広げた画面の ↻ で、この欄の書きかけを捨てて db から読み直す */
+  onRefresh?: () => Promise<void>;
   /** 広い画面でその場に出す欄 */
   children: ReactNode;
 };

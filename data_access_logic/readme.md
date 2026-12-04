@@ -75,8 +75,8 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 人物の居場所 | `CommitCharacterLocation` | `UpdateCharacterLocation`・`MoveCharacters` | `UpdateCharacterLocation`(`end` で閉じる) | `ReadCharacter` |
 | モチベーション(`character_motivation`) | `CommitCharacterMotivation` | `UpdateCharacterMotivation` | `DeleteCharacterMotivation` | `ListCharacterMotivations` |
 | 癖と思い込み(`character_nuance`) | `CommitCharacterNuance` | `UpdateCharacterNuance` | `DeleteCharacterNuance` | `ListCharacterNuances` |
-| 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
-| 話(`episode`) | `CommitEpisode` | `CommitEpisode`(`id` と変える欄)・`ReviseEpisode`(本文だけ)・`CastEpisode`(登場人物・場所)・`MoveEpisodes`(作品を移す)・`RefreshMentions` | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。本文の履歴: `ReadEpisodeTextHistory`・`ReadEpisodeTextDiffs`。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
+| [deprecated] 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
+| 話(`episode`) | `CommitEpisode` | `CommitEpisode`(`id` と変える欄)・`ReviseEpisode`(本文だけ)・`CastEpisode`(登場人物・場所)・`MoveEpisodes`(作品を移す) | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。本文の履歴: `ReadEpisodeTextHistory`・`ReadEpisodeTextDiffs`。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
 | 話の手番のファイル | `AddIdeas` | | | `ReadStage`・`ReadKnowerGaps`(`tool.episode_session` から呼ぶ) |
 | 出来事(`event`) | `CommitEvent`※・`GenerateEvent`※・`CreateRandomEvent` | `UpdateEvent`※ | `DeleteEvent` | `ListEvents`・`ReadEvents` |
 | 出来事の種(`event_seed`) | `ExtractEventSeeds`※ | `UpdateEventSeed` | | |
@@ -153,7 +153,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「その時点の顔ぶれは?」             | `story.read_cast.ReadCast(story_id, time=None)`。`time` を省けば作品の最後の話の時刻 |
 | 「その場所・その時点の様子は?」     | `story.read_brief.ReadBrief(location_id, time)`                                 |
 | 「この人物の周りで何が起きている?」 | `character.read_surroundings.ReadSurroundings(character_id, time)`               |
-| 「この人物がその時に知っていることを読ませて」 | `character.read_knowledge.ReadKnowledge(character_id, episode_id=None, time=None)`。人物役が、話のセッションでいる時刻(その人物の一番新しい手番の行の `time`、無ければ話の時刻。話を渡さなければ `time`)に知ることのできるデータ。年の数は渡さず、頭の「いま」に今の時刻を月日・時間帯・時(日付だけの時刻なら月日だけ。西暦でない暦の作品では、一日・一週・一年の長さを「暦」として添える)で出し、物事の古さは今からの隔たり(下の「時刻と暦」)で言う。来歴・履歴の行は隔たりと本文をつないだ一文(「3日前、〜」。持ち物・記憶・隠し事のような種別付きの行は、今も続いている物事なので「3年前から、持ち物: 〜」)で、外見の装いは物ごとに物の名前・今の姿・いつから(下の「人物のスキルと来歴」)で出す。本人の外見・芯・ミーム・行動原理・その時の名字や口調、その時刻に関係のある人物の外見と芯、本人と関係のある人物の来歴とスキル(名前と来歴)(話を渡したときは、関係のある人物のうち話の登場人物・名前だけ出る人物の分だけ。ほかは関係の行の名前と間柄だけ)、その時刻に続いている関係(芯と、時刻までに起きた来歴)、知っているアイデア(住む場所に効くものと、知る相手に入ったもの)のうち、話のプロットに名前(本質の名前か知っている呼び名)が出るものの呼び名と受け止め方、知っている場所の来歴(場所の名前ごと。場所の説明は出さない)、前の話で自分が言ったセリフ(話ごとに、言ってからの人物の暦の日数で原文・鮮明・あやふやのどれか一つ。演じている話のセリフは出さない)、自分が居合わせた出来事(`event_character` に本人がいる行。時刻までのものを新しいほうから `constants.KNOWLEDGE_EVENT_LIMIT` 件、古い順に。新しい `constants.KNOWLEDGE_EVENT_TEXT_COUNT` 件は本文、それより前は要約。いつかは今からの隔たりで言う。居合わせたので知る相手では絞らない)を返す。来歴・スキルの来歴は知る相手に当たるものだけ(知っている来歴の行の無いスキルは出さない)。来歴は時刻までに起きた行だけ。筋書き(`plot`)とスキルの本質は出さない(下の「来歴・履歴を知る相手」) |
+| 「この人物がその時に知っていることを読ませて」 | `character.read_knowledge.ReadKnowledge(character_id, episode_id=None, time=None)`。人物役が、話のセッションでいる時刻(その人物の一番新しい手番の行の `time`、無ければ話の時刻。話を渡さなければ `time`)に知ることのできるデータ。年の数は渡さず、頭の「いま」に今の時刻を月日・時間帯・時(日付だけの時刻なら月日だけ。西暦でない暦の作品では、一日・一週・一年の長さを「暦」として添える)で出し、物事の古さは今からの隔たり(下の「時刻と暦」)で言う。来歴・履歴の行は隔たりと本文をつないだ一文(「3日前、〜」。持ち物・記憶・隠し事のような種別付きの行は、今も続いている物事なので「3年前から、持ち物: 〜」)で、外見の装いは物ごとに物の名前・今の姿・いつから(下の「人物のスキルと来歴」)で出す。本人の外見・芯・ミーム・行動原理・その時の名字や口調、その時刻に関係のある人物の外見と芯、本人と関係のある人物の来歴とスキル(名前と来歴)(話を渡したときは、関係のある人物のうち話の登場人物・名前だけ出る人物の分だけ。ほかは関係の行の名前と間柄だけ)、その時刻に続いている関係(芯と、時刻までに起きた来歴)、知っているアイデア(住む場所に効くものと、知る相手に入ったもの)のうち、話のプロットに名前(本質の名前か知っている呼び名)が出るものの呼び名と受け止め方、知っている場所の来歴(場所の名前ごと。場所の説明は出さない)、自分が居合わせた出来事(`event_character` に本人がいる行。時刻までのものを新しいほうから `constants.KNOWLEDGE_EVENT_LIMIT` 件、古い順に。新しい `constants.KNOWLEDGE_EVENT_TEXT_COUNT` 件は本文、それより前は要約。いつかは今からの隔たりで言う。居合わせたので知る相手では絞らない)を返す。来歴・スキルの来歴は知る相手に当たるものだけ(知っている来歴の行の無いスキルは出さない)。来歴は時刻までに起きた行だけ。筋書き(`plot`)とスキルの本質は出さない(下の「来歴・履歴を知る相手」) |
 | 「call 〇〇」「〇〇を呼んで」「この人物と話したい」 | スキル `call-character`。人物の出た一番新しい話(本文のある話)の時点で、人物役(`character-chat`)が `ReadKnowledge` を読み、ユーザと直に話す。「call 〇〇 17」(「17歳の〇〇を呼んで」)なら、その歳の幅の一番新しい話の枠(本文が無くてもよい)、無ければ歳になった日の時刻(`time`)で読む。db には書かない |
 | 「この語を、この人物は知っている?」 | `character.read_known_ideas.ReadKnownIdeas(character_id, words, episode_id=None, time=None)`。人物役が手番の要求に出た語を引く。語ごとに、`ReadKnowledge` と同じ時刻・同じ範囲で知っているアイデアのうち、本質の名前か知っている呼び名が語と重なる(語が名前の一部か、二字以上の名前が語の一部)ものの呼び名と受け止め方を返す。知らなければ空 |
 | 「初対面の相手の見た目を読ませて」 | `character.read_appearance.ReadAppearance(character_id, time)`。会った相手から見て分かること(種別・歳・性別・背丈・体格・装い(その時刻に身に着けている物ごとに、物の名前・今の姿・いつから。下の「人物のスキルと来歴」)・外見)。名前は出さない。語り部が初対面の人物の状況の差分を書くときに使う |
@@ -172,7 +172,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この一言に関わる行を探して」「表をまたいで引いて」 | `world.search_world.SearchWorld(words, story_id=None, limit_per_table=10)`。語の部分一致で、人物(名前・外見・芯・筋書き・来歴)・出来事・アイデア(呼び名も)・場所(来歴も)・関係(来歴も)・スキル・ミーム・話(題・プロット)・作品を引き、当たった語・抜き書き・出自(`origin`)と、一段広げた関わる行(人物の関係の相手・当事者の出来事・居場所、出来事の当事者・場所・親、場所の親、関係の二人)を返す。`story_id` を渡すと話・作品をその作品と子孫に絞る |
 | 「来歴を一行だけ足して」「この行を知る人を足して」 | `character.append_history.AppendCharacterHistory(character_id, history)` / `character.append_skill_history.AppendSkillHistory(character_skill_id, history)` / `character.append_relation_history.AppendRelationHistory(character_relation_id, history)` / `location.append_history.AppendLocationHistory(location_id, history)` / `idea.append_history.AppendIdeaHistory(idea_id, history)`。来歴・呼び名の行を一つだけ足し、今ある行には触れない(行の形は `UpdateCharacter` などの `histories` の一行と同じ。知る相手の既定も同じ)。知る相手を一人足すのは `character.add_knower.AddKnower(table, row_id, knower)`(`table` は来歴・呼び名の表の名前)。どれも `{"table", "id"}` を返す |
 | 「来歴を一行だけ直して」「この呼び名の行の注釈を直して」 | `character.update_history.UpdateCharacterHistory(history_id, history)` / `character.update_skill_history.UpdateSkillHistory(history_id, history)` / `character.update_relation_history.UpdateRelationHistory(history_id, history)` / `location.update_history.UpdateLocationHistory(history_id, history)` / `idea.update_history.UpdateIdeaHistory(history_id, history)`。来歴・呼び名の行を一つ id で指し、`history` に渡した欄だけを直す(空にする欄は null を渡す。`description`・`name` は空にできない)。同じ親のほかの行には触れない。`knowers` を渡せば知る相手をまるごと置き換える。行の id は `ReadCharacter` と表の API の行の `histories` の各行の `id` で読む。直したあとの行を返す |
-| 「話のセリフの行を直して」「人物役が覚えているセリフを本文に合わせて」 | `character.update_speech.UpdateCharacterSpeech(character_speech_id, speech)`。セリフの行(`character_speech`)を一つ id で指し、`speech`(`CharacterSpeechChange`)に渡した欄(`verbatim` 原文・`vivid` 鮮明・`vague` あやふや)だけを直す(どれも空にはできない)。行の id は表 `character_speech` を `episode_id`・`character_id` で select して読む。直したあとの行を返す。本文を推敲しても行は残るので、本文のセリフを変えて人物役に古い言い回しを覚えさせたくないときに使う(下の「話の差分」) |
+| 「話のセリフの行を直して」 | [deprecated] `character.update_speech.UpdateCharacterSpeech(character_speech_id, speech)`。セリフの行(`character_speech`)を一つ id で指し、`speech`(`CharacterSpeechChange`)に渡した欄(`verbatim` 原文・`vivid` 鮮明・`vague` あやふや)だけを直す(どれも空にはできない)。行の id は表 `character_speech` を `episode_id`・`character_id` で select して読む。直したあとの行を返す。本文を推敲しても行は残るので、本文のセリフを変えて人物役に古い言い回しを覚えさせたくないときに使う(下の「話の差分」) |
 | 「来歴を一行だけ消して」 | `character.delete_history.DeleteCharacterHistory(history_id)` / `character.delete_skill_history.DeleteSkillHistory(history_id)` / `character.delete_relation_history.DeleteRelationHistory(history_id)` / `location.delete_history.DeleteLocationHistory(history_id)` / `idea.delete_history.DeleteIdeaHistory(history_id)`。来歴・呼び名の行を一つ id で指して消す(知る相手の行も消える)。同じ親のほかの行には触れない。消した行を返す。いくつもの行を足す・直す・消すなら `RunBatch` にまとめる |
 | 「展開を始める・終える」「展開の一覧」「展開を取り消して」 | `expansion.start_expansion.StartExpansion(expansion)` / `finish_expansion.FinishExpansion(expansion)` / `list_expansions.ListExpansions(limit=50, status=None, mode=None, actor_id=None)` / `read_expansion.ReadExpansion(expansion_id)` / `revert_expansion.RevertExpansion(expansion_id)`。食い違いは `add_conflict.AddConflict(conflict)`(作者の行にだけ) / `resolve_conflict.ResolveConflict(conflict)`(下の「世界の展開」) |
 | 「生成した出来事が作者の行(緑)になっている」「AI の行に戻して」 | `expansion.restore_ai_origin.RestoreAiOrigin(table_name, row_ids)`。展開が足した記録(`expansion_change` の add)の残る行のうち、作者の直しで出自が user になった行を ai に戻す(展開の取り消しと同じ書き方で、守り・記録は通らない)。記録の無い行・行の無い id・もう ai の行は、わけを添えて飛ばす |
@@ -191,8 +191,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この話を id で読ませて」「人物が関わった話の本文を読みたい」 | `episode.read_episode_texts.ReadEpisodeTexts(episode_ids)`。作品・題・時刻・プロット・本文を時刻の順に返す |
 | 「この話の本文の履歴を見せて」「前の本文に何があったか」 | `episode.read_episode_text_history.ReadEpisodeTextHistory(episode_id, version_count=3)`。直す前の本文と直した時刻を新しい順に返す |
 | 「この話の本文をどう直したか」「直近の直しの差分」 | `episode.read_episode_text_diffs.ReadEpisodeTextDiffs(episode_id, change_count=3, context_lines=0)`。直しごとの unified diff を新しい順に返す |
-| 「名前だけ出る人物を拾い直して」 | `episode.refresh_mentions.RefreshMentions(episode_ids=None)`。今のプロット・本文から `episode_character` の `mentioned` の行を拾い直す(省けばすべての話)。拾い直しは保存のときにしか走らないので、古い話やあとから人物を足した話の取りこぼしを埋める。登場人物の行は変えない |
-| 「この話の登場人物・場所を結んで」 | `episode.cast_episode.CastEpisode(episode_id, character_ids, location_id=None, viewpoint_character_id=None)`。登場人物(`episode_character`)をまるごと置き換え、名前だけ出る人物を拾い直す。場所・視点は渡したときだけ書く |
+| 「この話の登場人物・場所を結んで」 | `episode.cast_episode.CastEpisode(episode_id, character_ids, location_id=None, viewpoint_character_id=None, mentioned_character_ids=None)`。登場人物(`episode_character`)をまるごと置き換える。名前だけ出る人物は `mentioned_character_ids` を渡したときだけまるごと置き換える。場所・視点は渡したときだけ書く |
 | 「プロット・来歴・アイデアを書く前に書き方を読ませて」 | `style_preference.read_writing_style.ReadWritingStyle(WritingStyleForm(scope=…))`。書く文に合う範囲(`scope`。プロット・人物・来歴・出来事・アイデア・関係など。省けば全体)を渡し、全体の行 → その範囲の行をこの順に足した書き方を `text` で返す。db だけで読む |
 | 「この話を書く材料を読ませて」 | `episode.read_episode_brief.ReadEpisodeBrief(episode_id)`。書き方(文体の決まりと `style_preference` の行)・作品・この話(題・時刻・場所・視点・登場人物・名前だけ出る人物・関係(登場人物どうしのものだけ)・設定・プロット・今の本文)・場所の直近の出来事・後に決まっている出来事を、日本語の見出しと id 付きで返す。登場人物の直近の出来事・関係と場所の出来事は話に結んだ登場人物・場所から引くので、先に `CastEpisode` で結んでから読む。設定は話に結ばず、プロット・話のセッションの行・今の本文から AI が元ごとに挙げた語(`keywords_of`)をアイデアと照らし(`resolve_ideas`)、当たったものとその上位(下位は付けない)と、足した候補を渡す(呼び名はアイデアの履歴 `idea_history` のうち話の時刻・場所に効くもの)。時刻が空なら止まる。前の話の本文は文体の見本として渡さない。出来事の要約は作り直さず、そのまま読む(本文は書かない) |
 
@@ -599,8 +598,8 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 差分の出どころは二つ。手番を回した話は、人物役が演じ終えたあとに自分の差分を `tool.episode_session close` で手番のファイルに書き、語り部が確定のあとに `tool.episode_session apply` で、手番で言ったセリフといっしょに入れる(差分は確かめを経ないので、AI の行として書く)。
 手番を回していない話(作者が書いた本文・一人だけの話)は `ReflectEpisode` が、本文から全員の差分を AI に一度で書かせて同じように入れる。
 手番を回した話では、人物役が本人のモチベーションの増減(`motivations`)も差分に書き、`ApplyOutcomes` の `motivations` に人物モードと同じ形(`MotivationChange`)で渡して、`apply_changes` で話の時刻の行として書く(下の「人物のモチベーション」)。`ReflectEpisode` の AI はモチベーションを読まないので、増減を書かない。
-セリフ(`character_speech`)は、手番を回した話では手番の行のセリフを手番の順にそのまま入れ、鮮明・あやふやの覚えも言ったとおりにする(行の `source_hash` は今の本文にそろえる)。
-手番を回していない話(`ReflectEpisode`)と、推敲・GUI で本文を直した話では、本文からセリフを拾わない(本文の言い回しが、口調の行を直しても人物役を前の話の口調へ引き戻すので)。前に拾った行と手番の行は、本文を直してもそのまま残す。推敲で本文のセリフを変え、人物役に前の言い回しを覚えさせたくないときは、行を `UpdateCharacterSpeech` で直す。人物役は `ReadKnowledge` で、前の話で自分が言ったセリフを、言ってからの人物の暦の日数で原文(`constants.SPEECH_VERBATIM_DAYS` まで)・鮮明(`constants.SPEECH_VIVID_DAYS` まで)・あやふや(それより後)のどれか一つで読む。
+[deprecated] セリフ(`character_speech`)は、手番を回した話では手番の行のセリフを手番の順にそのまま入れ、鮮明・あやふやの覚えも言ったとおりにする(行の `source_hash` は今の本文にそろえる)。
+手番を回していない話(`ReflectEpisode`)と、推敲・GUI で本文を直した話では、本文からセリフを拾わない(本文の言い回しが、口調の行を直しても人物役を前の話の口調へ引き戻すので)。前に拾った行と手番の行は、本文を直してもそのまま残す。推敲で本文のセリフを変え、人物役に前の言い回しを覚えさせたくないときは、行を `UpdateCharacterSpeech` で直す。人物役には前の話のセリフを渡さない(`character/knowledge.py`)。前の言い回しを渡すと、口調の欄と書き方より前のセリフに寄って、言いよどみ・口癖が話ごとに濃くなるので。
 出来事の候補は、出来事の種(`event_seed` テーブル)からランダムに引いた種か、直前の出来事からの連想で立てる。
 種は作品の本文・話のプロット(`plot_text`、無ければ本文)・人物の `plot`・出来事の本文から、時代・場所・固有名詞を抜いて抜き出したもの
 (`data_access_logic/flows/event_seed.py` の `refresh`。似た種は `consolidate` でまとめる)。
@@ -616,12 +615,9 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 Claude が直すのは、出来事の中身を話に取り込むとき・本文や材料と食い違うとき・作者に頼まれたときで、直した所は報告する(各スキル)。
 AI の書き手(作者モード `ai`・人物モード `ai_append`)は話の行に触れない(守り `db/guard.py` の `AI_FORBIDDEN_TABLES`)。
 
-**名前だけ出る人物**: 登場人物でなく、プロット・本文に名前が出る人物・対象は、`episode_character` に
-`mentioned=true` の行として持つ(`data_access_logic/episode/mentions.py` の `save_mentions`)。
-`CommitEpisode` / `CastEpisode` で確定したときに、今のプロット・本文から拾い直して置き換える。名前は、前後が名前の端と同じ字種(カタカナ・漢字・英数)で
-続かない所だけを語として数え(「セラ」は「セラフィナ」に当たらない)、一字の名前は拾わない。
-話の場所と時刻があれば、その時刻の居場所がどれも別の星にある人物は、同じ名の別人として拾わない
-(居場所の無い人物・星の分からない居場所のある人物は拾う)。
+**名前だけ出る人物**: 登場人物でなく、話題・回想・噂に名前だけ出る人物は、`episode_character` に
+`mentioned=true` の行として持つ。本文を書く前に Claude がプロットから推して、`CastEpisode` の `mentioned_character_ids` で結ぶ。
+プロット・本文の字面からは拾わず(同じ名の別人・語の途中の一致を拾うので)、確定のあとも結び直さない。
 登場人物の `character_ids` は `mentioned` でない行だけで、置き換えても `mentioned` の行は残す(登場人物にした人物の行だけ消す)。
 本文を書く材料には「名前だけ出る人物」として、その時点の歳・種別・口調・人物像を渡す(直近の出来事・相関は渡さない)。
 話のレコードでは `mentioned_character_ids` に並ぶ。

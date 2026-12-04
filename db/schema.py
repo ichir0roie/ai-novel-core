@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+from warnings import deprecated
 import enum
 from functools import cache
 from typing import Any
@@ -1290,10 +1291,12 @@ class EpisodeCharacter(OriginMixin, Base):
     character: Mapped["Character"] = relationship(lazy="noload")
 
 
+@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
 class CharacterSpeech(Base):
-    """人物が話で言ったセリフ。人物役には、言ってからの日数で原文・鮮明・あやふやのどれか一つを渡す
-    (`data_access_logic/character/knowledge.py`)。人物役が手番で言ったセリフを、話を締めるとき(`ApplyOutcomes`)に書く。
-    本文からは拾わない(本文の言い回しが人物役の口調を前の話へ引き戻すので)。本文を直しても行は残す。"""
+    """人物が話で言ったセリフ。列のコメントの「渡す」は、渡していたころのまま。
+    消すときは、書き込む `_save_speeches` と直す `UpdateCharacterSpeech` も一緒に消す。
+    人物役が手番で言ったセリフを、話を締めるとき(`ApplyOutcomes`)に書く。
+    本文からは拾わない。本文を直しても行は残す。"""
 
     __tablename__ = "character_speech"
 

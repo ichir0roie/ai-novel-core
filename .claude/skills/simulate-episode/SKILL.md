@@ -19,7 +19,7 @@ description: 作者が画面で時刻とプロットを入れた話(本文の無
 | --- | --- | --- |
 | 話を読む | `episode.read_episode_texts.ReadEpisodeTexts` | `{'episode_ids': [<話id>]}` |
 | 登場人物・場所と周りの人物を読む | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |
-| 登場人物・場所を結ぶ | `episode.cast_episode.CastEpisode` | `{'episode_id': …, 'character_ids': […], 'location_id': …, 'viewpoint_character_id': …}` |
+| 登場人物・場所を結ぶ | `episode.cast_episode.CastEpisode` | `{'episode_id': …, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …, 'viewpoint_character_id': …}` |
 | 人物たちの一日を動かす | `expansion.simulate_day.SimulateDay` | `{'character_ids': […], 'date': '<人物の暦の日付>', 'nudge': <作者の方向づけ。無ければ省く>}` |
 | 話の周りの出来事を読む | `episode_session.read_stage.ReadStage` | `{'episode_id': …}` |
 | プロットの書き方を読む | `style_preference.read_writing_style.ReadWritingStyle` | `{'writing_style': {'scope': 'プロット'}}` |

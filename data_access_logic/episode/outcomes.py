@@ -10,6 +10,7 @@ AI が本文から一度に書く(`outcomes_draft`、流れ `flows/episode.py` �
 """
 from __future__ import annotations
 
+from warnings import deprecated
 import logging
 from typing import Any
 
@@ -250,6 +251,7 @@ def _motivate(s: Session, changes: list[MotivationChange], cast: dict[int, Chara
             applied.ended_motivations.append(f"{cast[row.character_id].name}: {row.text}")
 
 
+@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
 def _save_speeches(s: Session, episode_id: int, main_text: str, speeches: list[SessionSpeech],
                    cast: dict[int, Character]) -> int:
     """話の行を置き換える。覚え(鮮明・あやふや)も言ったとおりにする(本文から AI で作り直さない損失は許す)。"""

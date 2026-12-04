@@ -403,7 +403,7 @@ export interface paths {
         };
         /**
          * Get Overview
-         * @description `since`〜`until`(章の暦。省けば章の期間)に掛かる話と出来事。画面(`/overview`)が話の列と出来事の列に並べ、スクロールした先を足して読む
+         * @description `since`〜`until`(章の暦。省けば章の期間)に掛かる話と出来事。画面(`/overview`)が話の列と出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す
          */
         get: operations["get_overview_api_overview_get"];
         put?: never;

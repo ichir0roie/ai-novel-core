@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from functools import total_ordering
 
 _DIGITS = re.compile(r"\A\d+\Z")
+_NEGATIVE_YEAR = re.compile(r"\A-\d")
 
 # 月ごとの日数(平年)と、グレゴリオ暦の四百年の日数
 _MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
@@ -294,16 +295,21 @@ def _parse_digits(value: str) -> Digits | None:
     text = value.strip()
     if not text:
         return None
+    # 暦の 0 年より前は年が負になり、`str` は `-44/05/12 …` と書く。頭の `-` を区切りとして読み捨てると 44 年になる
+    sign = -1 if _NEGATIVE_YEAR.match(text) else 1
+    if sign < 0:
+        text = text[1:]
     if _DIGITS.match(text):
         if len(text) > _YEAR_DIGITS:
             raise StampError(
                 f"年として長すぎる: {text}。"
                 f"日付まで書くなら y/mm/dd hh:mm:ss の形にする(db の列の整数なら {_STORED_DIGITS} 桁以上のまま渡す)")
-        return int(text), 1, 1, 0, 0, 0
+        return sign * int(text), 1, 1, 0, 0, 0
     parts = [p for p in re.split(r"[-/ :T]", text) if p != ""]
     if not parts or not all(p.isdigit() for p in parts):
         raise StampError(f"時刻として読めない: {value!r}")
     numbers = [int(p) for p in parts[:6]]
+    numbers[0] *= sign
     defaults = [1, 1, 1, 0, 0, 0]
     return tuple(numbers + defaults[len(numbers):])  # type: ignore[return-value]
 

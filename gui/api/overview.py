@@ -46,7 +46,7 @@ def _invited_names(prompt: str) -> list[str]:
 
 
 def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp | None = None) -> OverviewResponse:
-    """`since`〜`until` に掛かる話と出来事。省いた端は章の話の始まり・終わり。画面はスクロールした先の期間を足して読む"""
+    """`since`〜`until` に掛かる話と出来事。省いた端は章の話の始まり・終わり。画面は章の期間だけを軸に並べる"""
     story = common_query.get_row(s, Story, story_id)
     chapter_ids = common_query.descendant_story_ids(s, story_id)
     episode_spans = s.execute(select(Episode.start, Episode.end)

@@ -35,8 +35,7 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 | 登場人物・場所を決める材料を読む | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |
 | 登場人物が関わった直近の話を読む(本文は人物ごとの一番新しい話だけ) | `episode.read_cast_episodes.ReadCastEpisodes` | `{'episode_id': …}`(話の登場人物と名前だけ出る人物)か、`'character_ids': […]` を足してその人物だけ |
 | 話を id で読む(本文まで) | `episode.read_episode_texts.ReadEpisodeTexts` | `{'episode_ids': […]}` |
-| 名前だけ出る人物を拾い直す | `episode.refresh_mentions.RefreshMentions` | `{}`(すべての話)か `{'episode_ids': […]}` |
-| 登場人物・場所・視点を結ぶ | `episode.cast_episode.CastEpisode` | `{'episode_id': …, 'character_ids': […], 'location_id': …, 'viewpoint_character_id': …}` |
+| 登場人物・場所・視点を結ぶ | `episode.cast_episode.CastEpisode` | `{'episode_id': …, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …, 'viewpoint_character_id': …}` |
 | 本文の材料を読む(登場人物・場所を結んだあと) | `episode.read_episode_brief.ReadEpisodeBrief` | `{'episode_id': …}` |
 | 手番を回していない話を世界に反映する | `episode.reflect_episode.ReflectEpisode` | `{'episode_id': …}`(`reflect.md`) |
 | 話に出た新しい語を足す | `episode_session.add_ideas.AddIdeas` | `{'episode_id': …, 'ideas': [{'keyword': …, 'variants': […], 'description': …, 'kind': …}]}`(`turns.md` の「新しい語を足す」) |
@@ -84,7 +83,6 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
    - 本文の付かない古い話は題と時刻だけ見る。プロットがその話の出来事を前提にしているときだけ、`ReadEpisodeTexts(episode_ids)` で本文を読む
    - 人物の設定と本文が食い違えば本文を正とし、ユーザに報告する(人物の設定を直すかはユーザが決める)
    - 本文に出てくるのに db にいない人物(上役・家族など)を使うときは、同じ名前で作る
-   - 関わった話が本文と比べて少なすぎる(名前が出ているのに挙がらない)ときは、`RefreshMentions()` で名前だけ出る人物を拾い直してから読み直す
 3. **プロットを確かめる・整える**
    - プロットが空か、本文に起こすには足りない(どの場面で誰が何をするかが読み取れない)ときは、足りない所を挙げて止まり、作者に画面で書いてもらうか、Claude が書くかを尋ねる。ユーザがチャットでプロットを渡したときは、それを `plot_text` に入れる
    - プロットの「## メモ」の節や本文に「〜は迷っている」の文(作者が決めかねているメモ)が残っていれば、どちらを取るかユーザに尋ねる
@@ -106,5 +104,5 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 8. **本文を書く**: `writing.md`。書いた本文はスクラッチパッドのファイルに置く。書き終えたら新しい語を足し、日本語を見直す
 9. **確定する**: `CommitEpisode` に `id`・`title`・`main_text`(ファイルの中身)を渡す
    - 題は、作者が決めた題があればそのまま、空なら付ける。登場人物・場所は 4 で結んであるので渡さなくてよい
-   - 確定すると、名前だけ出る人物が本文・プロットから拾い直される。本文は渡したまま入り、改行は整え直されない。AI は回らない
+   - 本文は渡したまま入り、改行は整え直されない。登場人物・名前だけ出る人物は本文から拾い直さない(書いた本文と結びがずれても、無理に揃えない)。AI は回らない
 10. **世界に反映する**: `reflect.md`。手番を回した話は、人物役の差分と手番のセリフを `tool.episode_session apply` で入れる。回していない話は `ReflectEpisode`。終えたら `reflect.md` の「報告する」のとおり報告する

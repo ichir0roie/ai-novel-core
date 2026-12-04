@@ -77,9 +77,6 @@ const EVENT_LANE_WIDTH = 150;
 const EVENT_LANE_PAD = 8;
 // 出来事の札を描くとき上下に空ける幅(px)。続けて置いた札どうしが接して見えないようにし、その間に親子の線を通せるようにする
 const EVENT_MARGIN = 2;
-// 画面に見えている期間の前後この画面数ぶんまでは、読んである状態を保つ。足りなければ、前後この画面数ぶんまでを読み足す
-const KEEP_SCREENS = 1;
-const LOAD_SCREENS = 2;
 
 type Filter = { origin: "all" | "ai" | "user"; minSize: number };
 const DEFAULT_FILTER: Filter = { origin: "all", minSize: 0 };
@@ -99,6 +96,8 @@ function savedFilter(): Filter {
 type Placed = { episode: OverviewEpisode; y: number; height: number; lane: number };
 type Packed = { placed: Placed[]; lanes: number };
 type TimeRange = { start: string; end: string | null };
+// 軸に並べる期間(日)。章の話の期間で、溜めた変更で章の話をその外へ動かしたら、そこまで広げる
+type Bounds = { from: number; to: number };
 // 掴んだ札。mode は、move が札ごと動かす、start・end が上端・下端を動かして期間を変える。
 // out・in は出来事の札の右・左の丸点から線を引く(out は落とした先を子に、in は落とした先を親にする。札は動かさない)。
 // over は重ねた先の出来事、blocked は重ねても結べない出来事(結ぶと親子が輪になる)
@@ -124,12 +123,18 @@ type Pending = { episodes: Map<number, TimeRange>; events: Map<number, EventChan
 const NO_PENDING: Pending = { episodes: new Map(), events: new Map() };
 const sameRange = (a: TimeRange, b: TimeRange) => a.start === b.start && a.end === b.end;
 
+/** 時刻を軸の期間の中に切り詰めた始まりと終わり(日)。期間をはみ出す章の外の話・出来事は、期間の端までを描く */
+function clipped(start: unknown, end: unknown, bounds: Bounds, calendar: Calendar | null) {
+  const clamp = (day: number) => Math.min(Math.max(day, bounds.from), bounds.to);
+  const last = dayOf(end, calendar);
+  return { start: clamp(dayOf(start, calendar) ?? 0), end: last === null ? null : clamp(last) };
+}
+
 /** 話の札を、重ならないよう筋に振り分ける(話のタイムラインと同じく、上から空いた筋に入れる) */
-function pack(episodes: OverviewEpisode[], scale: Scale, calendar: Calendar | null): Packed {
+function pack(episodes: OverviewEpisode[], scale: Scale, bounds: Bounds, calendar: Calendar | null): Packed {
   const laneEnds: number[] = [];
   const placed = episodes.map((episode) => {
-    const start = dayOf(episode.start, calendar) ?? 0;
-    const end = dayOf(episode.end, calendar);
+    const { start, end } = clipped(episode.start, episode.end, bounds, calendar);
     const y = scale.toY(start);
     const height = Math.max(ITEM_HEIGHT, end === null ? 0 : scale.toY(end) - y);
     let lane = laneEnds.findIndex((laneEnd) => laneEnd <= y);
@@ -146,20 +151,6 @@ function pack(episodes: OverviewEpisode[], scale: Scale, calendar: Calendar | nu
  */
 function toStoryCalendar(form: Rec, storyId: number, calendar: Calendar | null): Promise<Rec> {
   return convertForWrite(form, ["start", "end"], calendar, { story_id: storyId });
-}
-
-/** 読み足した期間の応答を、読んであった応答に足す。話・出来事・名前は id で一つにまとめ、後に読んだ方を取る */
-function mergeOverview(a: OverviewResponse, b: OverviewResponse, calendar: Calendar | null): OverviewResponse {
-  const byId = <T extends { id: number }>(x: T[], y: T[]) => [...new Map([...x, ...y].map((one) => [one.id, one])).values()];
-  const day = (stamp: string) => dayOf(stamp, calendar) ?? 0;
-  return {
-    ...b,
-    since: day(a.since) <= day(b.since) ? a.since : b.since,
-    until: day(a.until) >= day(b.until) ? a.until : b.until,
-    episodes: byId(a.episodes, b.episodes),
-    events: byId(a.events, b.events),
-    characters: byId(a.characters, b.characters),
-  };
 }
 
 type PlacedEvent = { event: OverviewEvent; y: number; height: number; lane: number };
@@ -180,6 +171,7 @@ const shiftCells = (cells: Cell[], by: number) => cells.map((cell) => ({ ...cell
 function packEvents(
   events: OverviewEvent[],
   scale: Scale,
+  bounds: Bounds,
   calendar: Calendar | null,
 ): { placed: PlacedEvent[]; lanes: number } {
   const startOf = (event: OverviewEvent) => dayOf(event.start, calendar) ?? 0;
@@ -196,8 +188,8 @@ function packEvents(
   /** 根を筋 0 に置いた家族の札。子の家族は、組み終えた札と重ならない一番左(親の右の筋から)へずらして足す */
   const family = (event: OverviewEvent): Cell[] => {
     seen.add(event.id);
-    const top = scale.toY(startOf(event));
-    const end = dayOf(event.end, calendar);
+    const { start, end } = clipped(event.start, event.end, bounds, calendar);
+    const top = scale.toY(start);
     const height = Math.max(ITEM_HEIGHT, end === null ? 0 : scale.toY(end) - top);
     const cells: Cell[] = [{ event, lane: 0, top, bottom: top + height }];
     for (const child of children.get(event.id) ?? []) {
@@ -315,9 +307,7 @@ export default function OverviewPage() {
   // 見取り図で話の枠を開いたときの右の出来事の札の枠。縦のスクロールを左の話の列と揃える
   const linked = useLinkedPane(scrollRef);
   const scrolledFor = useRef<number | null>(null);
-  // 読み足している最中か。スクロールのたびに重ねて読まないようにする
-  const loadingMore = useRef(false);
-  // 読み足す前に画面の上端にあった時刻。読み足して軸が伸びても、同じ時刻を上端に置き直す
+  // 軸を組み直す前に画面の上端にあった時刻。組み直しても、同じ時刻を上端に置き直す
   const keepDay = useRef<number | null>(null);
   const { tip, show, hide } = useTooltip();
   const zoomIn = zoomed(view, -1);
@@ -430,19 +420,32 @@ export default function OverviewPage() {
     [shown],
   );
 
-  const spans: Span[] = useMemo(() => {
-    const all: Span[] = [];
-    if (!scope || !data) return all;
-    // 読んだ期間は、話も出来事も無い所まで軸に含める(スクロールで読み足した先が空でも、その先へ進めるように)
+  // 軸は章の話の期間(API が読む期間)だけにする。章の外の話・出来事は、その期間に掛かるものだけを期間の中に切り詰めて置き、
+  // 軸を広げない(広げると、章と関わりの無い時期まで延びてスクロールしきれない)
+  const bounds: Bounds | null = useMemo(() => {
+    if (!scope || !data) return null;
     const since = dayOf(data.since, scope.calendar);
     const until = dayOf(data.until, scope.calendar);
-    if (since !== null && until !== null) all.push(timeSpan(since, until));
+    if (since === null || until === null) return null;
+    let [from, to] = [since, until];
+    for (const episode of episodes) {
+      const start = dayOf(episode.start, scope.calendar);
+      if (!episode.in_story || start === null) continue;
+      from = Math.min(from, start);
+      to = Math.max(to, dayOf(episode.end, scope.calendar) ?? start);
+    }
+    return { from, to };
+  }, [data, episodes, scope]);
+  const spans: Span[] = useMemo(() => {
+    if (!scope || !bounds) return [];
+    const all: Span[] = [timeSpan(bounds.from, bounds.to)];
     for (const item of [...episodes, ...events]) {
-      const start = dayOf(item.start, scope.calendar);
-      if (start !== null) all.push(timeSpan(start, dayOf(item.end, scope.calendar)));
+      if (dayOf(item.start, scope.calendar) === null) continue;
+      const { start, end } = clipped(item.start, item.end, bounds, scope.calendar);
+      all.push(timeSpan(start, end));
     }
     return all;
-  }, [data, episodes, events, scope]);
+  }, [bounds, episodes, events, scope]);
   const scale = useMemo(
     () => scaleOf(spans, null, view, box.viewport, calendar),
     [spans, view, box.viewport, calendar],
@@ -477,14 +480,15 @@ export default function OverviewPage() {
       .sort((a, b) => (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) || a.id - b.id);
   }, [columnEvents, wideKey, calendar]);
   const eventPack = useMemo(() => {
-    if (!scale || focus) return { placed: [], lanes: 1 };
+    if (!scale || !bounds || focus) return { placed: [], lanes: 1 };
     const wide = new Set(wideEvents.map((event) => event.id));
     return packEvents(
       columnEvents.filter((event) => !wide.has(event.id)),
       scale,
+      bounds,
       calendar,
     );
-  }, [columnEvents, wideEvents, scale, calendar, focus]);
+  }, [columnEvents, wideEvents, scale, bounds, calendar, focus]);
   // フォーカスの一覧。真ん中の枠で話を書いているあいだはその期間に重なる出来事、
   // ほかは話の列に見えている日付の範囲に始まりか終わりが入る出来事を、時刻の順に並べる
   const focusEvents = useMemo(() => {
@@ -505,12 +509,12 @@ export default function OverviewPage() {
   );
   // 話の列。どの作品の話も一つの列に並べ、章の外の話は灰色で描く
   const episodePack = useMemo(() => {
-    if (!scale) return { placed: [], lanes: 1 };
+    if (!scale || !bounds) return { placed: [], lanes: 1 };
     const byTime = [...episodes].sort(
       (a, b) => (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) || a.id - b.id,
     );
-    return pack(byTime, scale, calendar);
-  }, [scale, episodes, calendar]);
+    return pack(byTime, scale, bounds, calendar);
+  }, [scale, bounds, episodes, calendar]);
   // 話の列の幅。フォーカスでは左の三分の一の残りを埋め、空いた所を押して話を足しやすくする
   const episodeWidth = Math.max(episodePack.lanes * EPISODE_LANE_WIDTH, split ? box.rest : 0);
 
@@ -536,7 +540,7 @@ export default function OverviewPage() {
     element.scrollTop = Math.max(0, scale.toY(dayOf(first.start, calendar) ?? 0) - box.viewport / 4);
   }, [data, scale, storyId, box.viewport, calendar]);
 
-  // 読み足して軸が伸びたら、読み足す前に上端にあった時刻を上端に置き直す。画面の高さが変わって縮尺の px が変わったときも
+  // 見取り図とフォーカスを切り替えたら、切り替える前に上端にあった時刻を上端に置き直す。画面の高さが変わって縮尺の px が変わったときも
   // (見取り図とフォーカスで凡例の行数が変わるときなど)、前の縮尺で上端にあった時刻を上端に置き直す
   const scaleRef = useRef(scale);
   useLayoutEffect(() => {
@@ -551,37 +555,6 @@ export default function OverviewPage() {
     keepDay.current = null;
   }, [scale]);
 
-  /**
-   * 画面に見えている期間(前後に KEEP_SCREENS 枚の余白)が読んであるようにする。話の期間に関わらず、見えている所の出来事を出すため。
-   * 足りない端だけを、前後 LOAD_SCREENS 枚ぶんまで読み足す(両端とも足りなければ、その全体を読む)
-   */
-  const loadVisible = () => {
-    const element = scrollRef.current;
-    if (!element || !scale || !data || storyId === null || loadingMore.current || box.viewport === 0) return;
-    const since = dayOf(data.since, calendar);
-    const until = dayOf(data.until, calendar);
-    if (since === null || until === null) return;
-    const screen = box.viewport / scale.pxPerDay;
-    const top = scale.fromY(element.scrollTop);
-    const bottom = scale.fromY(element.scrollTop + box.viewport);
-    if (top - screen * KEEP_SCREENS >= since && bottom + screen * KEEP_SCREENS <= until) return;
-    const [lo, hi] = [top - screen * LOAD_SCREENS, bottom + screen * LOAD_SCREENS];
-    const stamp = (day: number) => formatStamp(fromDayNumber(day, calendar));
-    const range = { since: lo < since ? stamp(lo) : data.until, until: hi > until ? stamp(hi) : data.since };
-    loadingMore.current = true;
-    getOverview({ story_id: storyId, ...range })
-      .then((more) => {
-        // 読んでいるあいだにもスクロールするので、上端の時刻は読み終えたときのものを取る
-        const now = scaleRef.current;
-        if (now && scrollRef.current) keepDay.current = now.fromY(scrollRef.current.scrollTop);
-        setData((previous) => (previous?.story_id === more.story_id ? mergeOverview(previous, more, calendar) : previous));
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => {
-        loadingMore.current = false;
-      });
-  };
-
   const onScroll = () => {
     const element = scrollRef.current;
     if (!element || box.viewport === 0) return;
@@ -589,11 +562,7 @@ export default function OverviewPage() {
     setScrollTop(element.scrollTop);
     // 右の出来事の札の枠を、左の話の列と同じ高さに合わせる
     linked.follow(element.scrollTop);
-    loadVisible();
   };
-  // 開いたとき・縮尺や画面の高さを変えたとき・読み足して軸が伸びたときも、スクロールを待たずに見えている所を読む。
-  // 描くたびに確かめるが、読んであれば何もしない
-  useEffect(loadVisible);
 
   const draft = episodePanel?.draft ?? null;
   const saved = episodePanel?.saved ?? null;

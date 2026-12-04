@@ -15,7 +15,7 @@ export function useLinkedPane(mainRef: RefObject<HTMLDivElement | null>) {
     },
     [mainRef],
   );
-  /** 枠をスクロールしたら main も同じ高さにする(main のスクロールで読み足しも回る) */
+  /** 枠をスクロールしたら main も同じ高さにする */
   const onPaneScroll = () => {
     const pane = paneRef.current;
     const main = mainRef.current;

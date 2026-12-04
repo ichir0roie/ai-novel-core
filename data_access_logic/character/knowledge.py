@@ -18,9 +18,8 @@
 - 人物の範囲は本人と、その時刻に関係(`character_relation`)のある人物。本人には外見・芯・ミーム・行動原理・性格を、関係のある人物には
   外見と芯を渡し、plot はだれにも渡さない。話を渡したときは、関係のある人物の外見・芯・来歴をその話の登場人物・名前だけ出る人物の分だけ
   渡す(場にいない人物は関係の行の名前と間柄で足りる)。初対面の相手は、語り部が見た目(`appearance_of`)を差分で伝える。
-- 本人が前の話の手番で言ったセリフ(`character_speech`)は、その時刻までに始まった話のもの(演じている話は除く)を、言ってからの
-  人物の暦の日数で原文(`constants.SPEECH_VERBATIM_DAYS` 日まで)・鮮明(`SPEECH_VIVID_DAYS` 日まで)・あやふや(それより後)の
-  どれか一つにして、話ごとに渡す。
+- 本人が前の話で言ったセリフ(`character_speech`)は渡さない。前の言い回しを渡すと、人物役が口調の欄と書き方よりも前のセリフに
+  寄せて、言いよどみ・口癖が話ごとに濃くなる。何を言ったかは、居合わせた話の要約と出来事で覚える。
 - 本人が居合わせた出来事(`event_character` に本人がいる行)は、その時刻までのものを新しいほうから
   `constants.KNOWLEDGE_EVENT_LIMIT` 件、古い順に渡す。新しい `constants.KNOWLEDGE_EVENT_TEXT_COUNT` 件は本文で、それより前は要約で。
   話の外で人物が交わした会話(スキル `character-scenes`)を、話の中の人物役が覚えているようにするため。居合わせたので知る相手では絞らない。
@@ -41,7 +40,7 @@ from typing import Any
 
 from pydantic import Field, model_serializer
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from data_access_logic import constants
 from data_access_logic.character import skills
@@ -59,7 +58,7 @@ from data_access_logic.material import Material, Timestamp
 from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at
 from db.schema import (
-    Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkillHistory, CharacterSpeech, Episode,
+    Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkillHistory, Episode,
     Event, IdeaHistory, IdeaHistoryKnower, KnowerMixin, LocationHistory, LocationHistoryKnower, NuanceKind,
 )
 from db.stamp import Calendar, Stamp, active_calendar
@@ -228,18 +227,6 @@ class KnownIdea(Material):
     names: list[KnownName]
 
 
-class SpeechEpisode(Material):
-    id: int
-    start: Timestamp
-
-
-class KnownSpeech(Material):
-    verbatim: str
-    vivid: str
-    vague: str
-    episode: SpeechEpisode
-
-
 class KnownEvent(Material):
     name: str
     time: Timestamp
@@ -302,25 +289,6 @@ def _events_for_prompt(events: list[KnownEvent], sense: TimeSense, now: Stamp) -
             for event in events]
 
 
-def _speeches_for_prompt(speeches: list[KnownSpeech], sense: TimeSense, now: Stamp) -> list[dict[str, Any]]:
-    """話ごとに、言ってからの人物の暦の日数で原文・鮮明・あやふやのどれか一つを渡す。"""
-    by_episode: dict[int, list[KnownSpeech]] = {}
-    for speech in speeches:
-        by_episode.setdefault(speech.episode.id, []).append(speech)
-    recalled: list[dict[str, Any]] = []
-    for lines in by_episode.values():
-        start = lines[0].episode.start
-        days = sense.days(start, now)
-        if days <= constants.SPEECH_VERBATIM_DAYS:
-            recall, texts = "言ったとおりに覚えている", [line.verbatim for line in lines]
-        elif days <= constants.SPEECH_VIVID_DAYS:
-            recall, texts = "中身ははっきり覚えている", [line.vivid for line in lines]
-        else:
-            recall, texts = "おぼろげに覚えている", [line.vague for line in lines]
-        recalled.append({"いつ": sense.ago(start, now), "覚え": recall, "セリフ": texts})
-    return recalled
-
-
 class KnowledgeSerialized(Material):
     """ai プロンプトが理解しやすい形に整形したレスポンスを行う。"""
 
@@ -332,8 +300,6 @@ class KnowledgeSerialized(Material):
     characters: list[KnownCharacter]
     ideas: list[KnownIdea]
     places: list[KnownPlace]
-    # 本人が前の話で言ったセリフ(話の時刻・本文の順)。人物モードは台詞を書かせないので None にして、見出しごと出さない
-    speeches: list[KnownSpeech] | None = None
     # 本人が居合わせた出来事(古い順)。人物モード(`expansion/acting.py`)は出来事を別に渡すので None にして、見出しごと出さない
     events: list[KnownEvent] | None = None
     # 本人が登場人物だった前の話(古い順)。出来事と同じく、人物モードは None にして見出しごと出さない
@@ -371,7 +337,6 @@ class KnowledgeSerialized(Material):
                 "思い込み": [nuance.text for nuance in me.nuances if nuance.kind == NuanceKind.BELIEF],
                 "来歴(古い順)": _histories_for_prompt(me.histories, sense, now),
                 "スキル": _skills_for_prompt(me.skills, sense, now),
-                **({} if self.speeches is None else {"言ったセリフ(古い順)": _speeches_for_prompt(self.speeches, sense, now)}),
                 **episodes,
                 **events,
                 **motivations,
@@ -503,19 +468,6 @@ def _of_word(word: str) -> Callable[[list[str]], bool]:
     return lambda names: any(overlaps(name) for name in names)
 
 
-def _speeches(s: Session, character_id: int, time: Stamp, acting_episode_id: int | None) -> list[KnownSpeech]:
-    """`time` までに始まった話で言ったセリフ。演じている話のセリフは、本文を書き直すときに先回りになるので入れない。"""
-    query = (select(CharacterSpeech).join(Episode, CharacterSpeech.episode_id == Episode.id)
-             .where(CharacterSpeech.character_id == character_id, Episode.start.is_not(None), Episode.start <= time)
-             # 話は id と時刻だけを使う。本文ごと引くと、セリフの数だけ本文を運んで遅い
-             .options(contains_eager(CharacterSpeech.episode).load_only(Episode.id, Episode.start))
-             .order_by(Episode.start, Episode.id, CharacterSpeech.position)
-             .execution_options(populate_existing=True))
-    if acting_episode_id is not None:
-        query = query.where(Episode.id != acting_episode_id)
-    return [KnownSpeech.model_validate(row) for row in s.scalars(query).all()]
-
-
 def _events(s: Session, character_id: int, time: Stamp) -> list[KnownEvent]:
     """`time` までに本人が居合わせた出来事。古い順。"""
     rows = s.scalars(
@@ -562,14 +514,12 @@ def _motivations(s: Session, character_id: int, time: Stamp) -> list[KnownMotiva
 def knowledge_of(
     s: Session, character_id: int, time: Stamp, plot_text: str, scene_ids: set[int] | None,
     acting_episode_id: int | None, with_events: bool = False, with_motivations: bool = False, with_now: bool = True,
-    with_speeches: bool = True,
 ) -> KnowledgeSerialized:
     """アイデアは、`plot_text` に名前の出るものだけを入れる。
     知っている人物(外見・芯・来歴)は、関係のある人物のうち `scene_ids`(話の登場人物・名前だけ出る人物)にいる人物だけ。
     ほかの関係のある人物は「関係」の名前と間柄だけで足りる。`scene_ids` が None なら(話を渡さないとき)関係のある人物すべて。
-    言ったセリフは、`acting_episode_id`(演じている話)のものを除く。
-    居合わせた出来事は `with_events`、本人のモチベーションは `with_motivations`、今の時刻は `with_now`、言ったセリフは
-    `with_speeches` のときだけ入れる(人物モードは出来事・モチベーション・今の時刻を別に渡し、セリフは渡さない)。"""
+    居合わせた出来事は `with_events`、本人のモチベーションは `with_motivations`、今の時刻は `with_now` のときだけ入れる
+    (人物モードは出来事・モチベーション・今の時刻を別に渡す)。"""
     character = common_query.get_row(s, Character, character_id)
     viewer = viewer_of(s, character, time)
     other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
@@ -584,7 +534,6 @@ def knowledge_of(
         characters=_known_characters(s, viewer, other_ids, time),
         ideas=_ideas(s, viewer, _in_text(plot_text)),
         places=_places(s, viewer),
-        speeches=_speeches(s, character_id, time, acting_episode_id) if with_speeches else None,
         events=_events(s, character_id, time) if with_events else None,
         episodes=_episodes(s, character_id, time, acting_episode_id) if with_events else None,
         motivations=_motivations(s, character_id, time) if with_motivations else None,

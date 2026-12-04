@@ -1,3 +1,4 @@
+from warnings import deprecated
 from typing import Annotated, Any
 
 from pydantic import Field, field_validator, model_validator
@@ -264,6 +265,7 @@ class CharacterSkillHistoryChange(Form):
     knowers: list[KnowerRow] | None = None
 
 
+@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
 class CharacterSpeechChange(Form):
     """セリフの行一つの直し。渡した欄だけを直す(どれも空にはできない)。"""
 

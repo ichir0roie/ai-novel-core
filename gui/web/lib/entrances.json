@@ -888,6 +888,12 @@
           "required": false,
           "default": null,
           "annotation": "int | None"
+        },
+        {
+          "name": "mentioned_character_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
         }
       ],
       "writes": true
@@ -1074,21 +1080,6 @@
         }
       ],
       "writes": false
-    },
-    {
-      "id": "episode.refresh_mentions.RefreshMentions",
-      "area": "episode",
-      "name": "RefreshMentions",
-      "doc": "話に名前だけ出る人物(`episode_character` の `mentioned` の行)を、今のプロット・本文から拾い直す。",
-      "params": [
-        {
-          "name": "episode_ids",
-          "required": false,
-          "default": null,
-          "annotation": "list[int] | None"
-        }
-      ],
-      "writes": true
     },
     {
       "id": "episode.revise_episode.ReviseEpisode",

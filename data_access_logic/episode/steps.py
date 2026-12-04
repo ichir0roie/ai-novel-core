@@ -10,7 +10,6 @@ from data_access_logic.episode import brief, episode_memory, outcomes
 from data_access_logic.episode import summary as episode_summary
 from data_access_logic.episode.outcomes import AppliedOutcomes, OutcomesForm, ReflectMaterial
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm, set_characters
-from data_access_logic.episode.mentions import save_mentions
 from data_access_logic.episode.models import EpisodeBrief
 from data_access_logic.episode.record import EpisodeRecord
 from data_access_logic.idea.models import IdeaDraft
@@ -54,7 +53,6 @@ def commit_episode(s: Session, form: EpisodeCommitForm) -> EpisodeRecord:
     # 渡されなければ既存の登場人物はそのまま
     if form.character_ids is not None:
         set_characters(s, record.id, form.character_ids)
-    save_mentions(s, record.id)
     return record_of(s, EpisodeRecord, record)
 
 

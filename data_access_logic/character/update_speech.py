@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+from warnings import deprecated
 from sqlalchemy.orm import Session
 
 from data_access_logic.character.form import CharacterSpeechChange
@@ -16,6 +17,7 @@ from data_access_logic.query import common_query
 from db.schema import CharacterSpeech
 
 
+@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
 class UpdateCharacterSpeech(CommitEntrypoint):
     def __init__(self, character_speech_id: int, speech: CharacterSpeechChange):
         self.character_speech_id = character_speech_id

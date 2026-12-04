@@ -1,3 +1,4 @@
+from warnings import deprecated
 from pydantic import BaseModel, ConfigDict, Field
 
 from data_access_logic.knowers import KnowerRow
@@ -313,8 +314,9 @@ class KnownRows(Material):
     location_histories: list[KnownLocationHistory]
 
 
+@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
 class CharacterSpeechRow(Material):
-    """人物が話で言ったセリフの行。原文・鮮明・あやふやは、人物役が言ってからの日数でどれか一つを読む。"""
+    """人物が話で言ったセリフの行。"""
 
     id: int
     episode_id: int

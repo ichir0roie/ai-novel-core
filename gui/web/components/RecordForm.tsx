@@ -62,9 +62,8 @@ type Props = {
   hidden?: string[];
   /** 狭い画面で本文(section)欄を画面全体に広げたとき、✓ で閉じて保存する */
   onSave?: () => void;
-  /** 本文(section)欄を画面全体に広げたとき、db から読み直す。`discard` の欄は書きかけを捨てる。
-   * 書きかけのせいで新しい中身を入れなかった欄の名前を返す */
-  onRefresh?: (discard: string[]) => Promise<string[]>;
+  /** 本文(section)欄を画面全体に広げたときの ↻ で、`discard` の欄の書きかけを捨てて db から読み直す */
+  onRefresh?: (discard: string[]) => Promise<void>;
 };
 
 /** 見出しとして出す名前の欄。クリックすると入力欄になり、Enter・Esc・フォーカスが外れると見出しに戻る。 */

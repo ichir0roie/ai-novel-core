@@ -133,6 +133,7 @@ export const T = {
     refresh: "Load from db (discards your edits here) and resume auto update",
     refreshedAt: (time: string) => `Auto update · ${time}`,
     refreshBlocked: "Edited by hand · auto update paused (↻ discards your edits here and resumes)",
+    autoRefreshPaused: "Edited by hand · auto update paused (Save, or ↻ to discard all your edits and resume)",
     refreshFailed: (message: string) => `Reload failed: ${message}`,
     // 狭い画面で本文の欄を画面全体に広げたときの見出し
     sectionTitles: { plot_text: "プロット", main_text: "本文" } as Record<string, string>,
@@ -516,7 +517,7 @@ export const T = {
     size: (total: number) => `size ${total}`,
     participants: "Participants",
     arc: "Ongoing aim (parent event)",
-    legend: "card height = duration · grey episode = another story · grey event = added by AI · events longer than the screen are listed in the first events column · line = parent → child (children to the right) · the shown period follows the scroll · drag a card to move it, its top or bottom edge to change the period, or an event onto another event to make it a child · drag from an event's right dot onto another event to make that one its child, or from its left dot to make that one its parent · click a line to remove the link · click an episode to open it in the middle, and the event cards narrow to the right third with only those on its dates · changes are kept until you press Save at the bottom",
+    legend: "card height = duration · grey episode = another story · grey event = added by AI · events longer than the screen are listed in the first events column · line = parent → child (children to the right) · the axis covers only the chapter's episodes, and other stories' episodes and events within it · drag a card to move it, its top or bottom edge to change the period, or an event onto another event to make it a child · drag from an event's right dot onto another event to make that one its child, or from its left dot to make that one its parent · click a line to remove the link · click an episode to open it in the middle, and the event cards narrow to the right third with only those on its dates · changes are kept until you press Save at the bottom",
     childOf: (parent: string) => `child of ${parent}`,
     parentOf: (child: string) => `parent of ${child}`,
     linkOf: (parent: string, child: string) => `${parent} → ${child}`,
@@ -950,7 +951,7 @@ export const T = {
     },
 
     overview: {
-      intro: "章を一つ選び、その章の話の時期に重なる話と出来事を一本の時間軸に並べて見渡す。話の時期の外でも、画面に見えている期間の出来事は出す(スクロールや縮尺の変更に合わせて読み足す)。",
+      intro: "章を一つ選び、その章の話の時期に重なる話と出来事を一本の時間軸に並べて見渡す。軸は章の話の時期だけで、ほかの作品の話・出来事はその時期に掛かるものだけを出す。",
       sections: [
         {
           heading: "列",

@@ -950,7 +950,7 @@ def test_the_length_of_a_decided_action_is_capped(kind, hours, deeds, woke, expe
 
 
 def test_known_people_are_recalled_when_they_first_come_in_sight(world):
-    """初めの材料には、知っている人物の外見・芯・来歴と、言ったセリフを載せない(関係の名前と間柄だけ)。名前を知っている人物が
+    """初めの材料には、知っている人物の外見・芯・来歴を載せない(関係の名前と間柄だけ)。名前を知っている人物が
     目の前に初めて来たときに、その人物について知っていることを一度だけ渡す。"""
     _, market_id = _detail_places(world)
     first_id, second_id = sorted(world.character_ids)

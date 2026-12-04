@@ -11,13 +11,15 @@ export function parseStamp(value: unknown): StampParts | null {
   // 人物の来歴の始まりは年だけの整数
   if (typeof value === "number") value = String(value);
   if (typeof value !== "string" || value.trim() === "") return null;
-  const [year, month = 1, day = 1, hour = 0, minute = 0, second = 0] = value
-    .trim()
+  // 暦の 0 年より前は年が負になり、API は `-44/05/12 …` と書く。頭の `-` を区切りとして読み捨てると 44 年になる
+  const text = value.trim();
+  const sign = /^-\d/.test(text) ? -1 : 1;
+  const [year, month = 1, day = 1, hour = 0, minute = 0, second = 0] = (sign < 0 ? text.slice(1) : text)
     .split(/[-/ :T]/)
     .filter(Boolean)
     .map(Number);
   if (year === undefined || Number.isNaN(year)) return null;
-  return { year, month, day, hour, minute, second };
+  return { year: sign * year, month, day, hour, minute, second };
 }
 
 /** 大小比較できる数へ。空は最も古い扱い(始まりが無い=最初から)。 */

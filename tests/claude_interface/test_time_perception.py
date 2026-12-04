@@ -86,8 +86,8 @@ def test_knowledge_tells_now_and_how_old_things_are_in_the_story_calendar(long_d
     assert me["来歴(古い順)"] == ["2年前から、持ち物: 祖父の短刀", "1日前、門番に呼び止められる"]
     assert me["年齢"] == 22
     assert me["装い"] == [{"物": "外套", "姿": "灰色の外套", "いつから": "1年前"}]
-    # 前の話(暦で 1 か月と 5 日前)のセリフは、中身ははっきり覚えている
-    assert me["言ったセリフ(古い順)"] == [{"いつ": "1か月前", "覚え": "中身ははっきり覚えている", "セリフ": ["通してと頼んだ"]}]
+    # 前の話のセリフは、言い回しに口調が寄るので渡さない
+    assert "言ったセリフ(古い順)" not in me
 
 
 def test_session_turn_tells_now_and_the_gap_since_the_last_turn(long_day):

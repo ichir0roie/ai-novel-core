@@ -363,9 +363,8 @@ def day_brief(s: Session, form: DayBriefForm) -> DayBrief:
     prompt = DaySerialized(
         time=form.time,
         # 知っている人物の外見・芯・来歴は、目の前に初めて来たときに渡す(`known_people`)。関係のある人物を全員載せると、
-        # 主要人物ほど材料が重くなり、一日のあいだ毎回読み直すので。台詞は書かせないので、言ったセリフも渡さない
-        knowledge=knowledge_of(s, character.id, form.time, form.nudge or "", set(), None, with_now=False,
-                               with_speeches=False),
+        # 主要人物ほど材料が重くなり、一日のあいだ毎回読み直すので
+        knowledge=knowledge_of(s, character.id, form.time, form.nudge or "", set(), None, with_now=False),
         motives=motives_of(s, character, form.time), seeds=form.seeds, nudge=form.nudge,
     ).model_dump()
     return DayBrief(character_id=character.id, name=character.name, prompt=prompt,

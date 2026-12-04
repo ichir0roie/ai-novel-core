@@ -74,7 +74,6 @@ DB_ENTRANCES = frozenset({
     "episode.read_episode_text_history.ReadEpisodeTextHistory",
     "episode.read_episode_texts.ReadEpisodeTexts",
     "episode.read_episodes.ReadEpisodes",
-    "episode.refresh_mentions.RefreshMentions",
     "episode.revise_episode.ReviseEpisode",
     "episode_session.add_ideas.AddIdeas",
     "episode_session.read_knower_gaps.ReadKnowerGaps",

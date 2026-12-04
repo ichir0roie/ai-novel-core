@@ -225,12 +225,6 @@ MOTIVATION_MERGE_DAYS = 7
 # 一日で足す・終えるモチベーションの上限(人数をまたいで数える。動いた人物の分を先に残す)
 ACT_MOTIVATION_CHANGE_LIMIT = 6
 
-# data_access_logic/character/knowledge.py(人物役が読む、自分が言ったセリフ)
-# 言ってからこの日数までは原文、ここから鮮明の日数までは鮮明、それより後はあやふやを渡す。日は人物の暦の一日で数える
-# (`character/time_sense.py`。一日 27 時間の暦なら 27 時間)
-SPEECH_VERBATIM_DAYS = 3
-SPEECH_VIVID_DAYS = 365
-
 # data_access_logic/character/knowledge
 # 人物役に渡す、本人が居合わせた出来事の件数(新しいほうから)。そのうち新しい `KNOWLEDGE_EVENT_TEXT_COUNT` 件は本文で、
 # それより前は要約で渡す。出来事の本文は会話を写したもの(スキル `character-scenes`)で長く、全部を本文で渡すと材料が膨らむ

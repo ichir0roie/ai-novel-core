@@ -24,6 +24,15 @@ def test_offset_is_year_zero_of_the_calendar():
         assert Stamp(0, 1, 2).western_text() == "5000/01/02 03:00:00"
 
 
+def test_years_before_the_calendar_read_back_negative():
+    with using_calendar(LONG_DAY):
+        before = Stamp.western(4950, 6, 1)
+        text = str(before)
+        assert text.startswith("-")
+        assert Stamp.parse(text) == before
+        assert Stamp.parse("-3") == Stamp(-3, 1, 1)
+
+
 def test_order_follows_digits():
     digits = [(0, 1, 1, 0, 0, 0), (0, 1, 1, 26, 0, 0), (0, 1, 2, 0, 0, 0),
               (1592, 2, 31, 0, 0, 0), (1592, 3, 1, 0, 0, 0), (1592, 12, 31, 26, 59, 59), (1593, 1, 1, 0, 0, 0)]
