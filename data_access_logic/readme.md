@@ -187,7 +187,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「このプロットで話を書いて」「〇〇と△△が出る話を 1579/03/02 で」「この枠に本文を書いて」 | スキル `episode`。このセッションの Claude が `ReadEpisodeCasting` でプロットから登場人物・場所を推測して `CastEpisode` で結び、プロットの語を `ResolveIdeas` でアイデアと照らし(当たらない語は候補として足す)、そのあと材料を `ReadEpisodeBrief` で読んで自分で本文を書き、`CommitEpisode` で確定して、差分を入れる(新しい話は先に `CommitEpisode` で枠を足す) |
 | 「この話の登場人物・場所を決める材料を読ませて」 | `episode.read_episode_casting.ReadEpisodeCasting(episode_id)`。この話(題・時刻・場所・視点・プロット)・今の登場人物・名前だけ出る人物(筋書き・来歴は付けない)・登場人物の候補(登場人物と関係のある人物・話の場所にいる人物。名前と人物像だけ。プロット・本文に名前が出る人物は「名前だけ出る人物」に出る)・話の場所の中の既知の場所を、日本語の見出しと id 付きで返す。db だけで読み、AI は呼ばない。時刻が空なら止まる |
 | 「登場人物が関わった直近の話を読ませて」 | `episode.read_cast_episodes.ReadCastEpisodes(episode_id, character_ids=None)`。人物たち(省けば話の登場人物と名前だけ出る人物)がこの話より前に関わった話(作品を問わない)のうち、人物ごとに直近の `constants.EPISODE_RECENT_APPEARANCE_COUNT` 話を、話ごとにまとめて古い順に返す。本文は、どれかの人物の一番新しい話にだけ付く(ほかは題・時刻・出た人物だけ。プロットは返さない)。語り部が登場人物のこれまでを掴むのに使う |
-| 「人物を消して」 | `character.delete_character.DeleteCharacter(character_id)`。期間ごとの値・説明の変化・出自と居場所・相関・話に名前だけ出る行も消す。出来事の当事者か、話の登場人物・視点になっている人物は止まる |
+| 「人物を消して」 | `character.delete_character.DeleteCharacter(character_id)`。期間ごとの値・説明の変化・出自と居場所・相関・話に名前だけ出る行と、人物モードの行動(`event_action`)・一日の記録(`character_day`)も消す。人物モードで動いた展開は残し、主役(`actor_id`)だけ空にする。出来事の当事者か、話の登場人物・視点になっている人物は止まる |
 | 「この話を id で読ませて」「人物が関わった話の本文を読みたい」 | `episode.read_episode_texts.ReadEpisodeTexts(episode_ids)`。作品・題・時刻・プロット・本文を時刻の順に返す |
 | 「この話の本文の履歴を見せて」「前の本文に何があったか」 | `episode.read_episode_text_history.ReadEpisodeTextHistory(episode_id, version_count=3)`。直す前の本文と直した時刻を新しい順に返す |
 | 「この話の本文をどう直したか」「直近の直しの差分」 | `episode.read_episode_text_diffs.ReadEpisodeTextDiffs(episode_id, change_count=3, context_lines=0)`。直しごとの unified diff を新しい順に返す |
