@@ -1,9 +1,13 @@
 """世界の展開の記録・取り消し・食い違いと、一行ずつ足す入口・表をまたぐ検索。"""
 import pytest
+from sqlalchemy import select
 
 from data_access_logic.character.add_knower import AddKnower
 from data_access_logic.character.append_history import AppendCharacterHistory
 from data_access_logic.character.append_relation_history import AppendRelationHistory
+from data_access_logic.character.commit_character import CommitCharacter
+from data_access_logic.character.delete_character import DeleteCharacter
+from data_access_logic.character.form import CharacterCreateForm
 from data_access_logic.character.record import CharacterHistoryRow, CharacterRelationHistoryRow
 from data_access_logic.expansion.add_conflict import AddConflict
 from data_access_logic.expansion.finish_expansion import FinishExpansion
@@ -24,7 +28,8 @@ from data_access_logic.review.list_pending_reviews import ListPendingReviews
 from data_access_logic.world.search_world import SearchWorld
 from db.guard import ProtectedRowError
 from db.schema import (
-    Character, CharacterHistory, CharacterHistoryKnower, Event, LocationHistory, Meme, get_env_session,
+    Character, CharacterDay, CharacterHistory, CharacterHistoryKnower, Event, EventAction, Expansion, LocationHistory, Meme,
+    get_env_session,
 )
 from db.stamp import Stamp
 from db.writer import writing
@@ -77,6 +82,26 @@ def test_revert_expansion_undoes_adds_updates_and_deletes(shown, world):
         assert s.get(CharacterHistory, appended["id"]) is None
     with pytest.raises(ValueError):
         RevertExpansion(expansion_id=expansion_id).run()
+
+
+def test_delete_character_who_acted_in_character_mode(shown, world):
+    """人物モードで動いた人物も消せる。行動と一日の記録は消え、展開は主役を空にして記録として残る。"""
+    actor = shown(CommitCharacter(CharacterCreateForm(name="消える使い走り")))["id"]
+    expansion_id = shown(StartExpansion(ExpansionCreateForm(mode="character", actor_id=actor, time="1200/01/01")))["id"]
+    with writing("ai", expansion_id), get_env_session() as s, s.begin():
+        s.add(EventAction(character_id=actor, expansion_id=expansion_id, time="1200/01/01 08:00:00",
+                          location_id=world.location_id, kind="働く", text="荷を運ぶ", sleepiness=10, hunger=20, desire=0,
+                          load=1))
+        s.add(CharacterDay(character_id=actor, expansion_id=expansion_id, date="1200/01/01", food=90, sleep=90, touch=90,
+                           load=1, bedtime=22))
+
+    shown(DeleteCharacter(actor))
+
+    with get_env_session() as s:
+        assert s.get(Character, actor) is None
+        assert s.scalars(select(EventAction.id).where(EventAction.character_id == actor)).all() == []
+        assert s.scalars(select(CharacterDay.id).where(CharacterDay.character_id == actor)).all() == []
+        assert s.get_one(Expansion, expansion_id).actor_id is None
 
 
 def test_revert_stops_when_a_row_was_changed_later(shown, world):

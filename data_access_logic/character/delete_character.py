@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from data_access_logic.character.skills import skills_of
@@ -9,8 +9,9 @@ from data_access_logic.entrypoint import CommitEntrypoint
 from data_access_logic.material import Material
 from data_access_logic.query import common_query
 from db.schema import (
-    Character, CharacterHistoryKnower, CharacterMotivation, CharacterNuance, CharacterRelation, CharacterSkillHistoryKnower,
-    CharacterSpeech, Episode, EpisodeCharacter, EventCharacter, IdeaHistoryKnower, LocationHistoryKnower,
+    Character, CharacterDay, CharacterHistoryKnower, CharacterMotivation, CharacterNuance, CharacterRelation,
+    CharacterSkillHistoryKnower, CharacterSpeech, Episode, EpisodeCharacter, EventAction, EventCharacter, Expansion,
+    IdeaHistoryKnower, LocationHistoryKnower,
 )
 
 
@@ -22,7 +23,7 @@ class DeletedCharacter(Material):
 
 class DeleteCharacter(CommitEntrypoint):
     """人物を消す。期間ごとの値・説明の変化・出自と居場所・相関・スキル・モチベーション・話に名前だけ出る行・
-    来歴を知る人の行も消す。
+    来歴を知る人の行・人物モードの一時間ごとの行動と一日の記録も消す。人物モードで動いた展開は記録として残し、主役だけ空にする。
 
     出来事の当事者か、話の登場人物・視点になっている人物は止まる(先に出来事・話から外す)。
     """
@@ -57,5 +58,9 @@ class DeleteCharacter(CommitEntrypoint):
             CharacterNuance.character_id == record.id, CharacterNuance.target_character_id == record.id)))
         s.execute(delete(CharacterRelation).where(or_(
             CharacterRelation.character_1_id == record.id, CharacterRelation.character_2_id == record.id)))
+        s.execute(delete(EventAction).where(EventAction.character_id == record.id))
+        s.execute(delete(CharacterDay).where(CharacterDay.character_id == record.id))
+        # 展開は世界に足した行の記録なので消さない。取り消しは記録をたどるだけで、主役は使わない
+        s.execute(update(Expansion).where(Expansion.actor_id == record.id).values(actor_id=None))
         s.delete(record)
         return deleted
