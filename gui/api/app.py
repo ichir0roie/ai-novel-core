@@ -24,7 +24,6 @@ from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.episode.reading import EpisodeNeighbors
-from data_access_logic.episode.record import EpisodeRecord
 from data_access_logic.logs import configure_logging
 from data_access_logic.map.story_route import StoryRoute
 from db import story_scope, writer
@@ -433,16 +432,6 @@ def get_overview(story_id: int, since: str | None = None, until: str | None = No
     from gui.api import overview
 
     return overview.overview(s, story_id, Stamp.parse(since), Stamp.parse(until))
-
-
-@app.get("/api/previous_episode", response_model=EpisodeRecord | None)
-def previous_episode(story_id: int, before: str | None = None,
-                     s: Session = Depends(session_dep)) -> EpisodeRecord | None:
-    """作品の中で `before`(時刻)より前の一番後ろの話。`before` が無ければ作品の最後の話。
-    話を新しく足す画面が、場所・視点の初期値を写すのに使う"""
-    from data_access_logic.episode.reading import previous_episode
-
-    return previous_episode(s, story_id, before)
 
 
 @app.get("/api/episode_neighbors", response_model=EpisodeNeighbors)

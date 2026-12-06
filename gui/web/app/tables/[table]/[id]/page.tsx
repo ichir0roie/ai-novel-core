@@ -10,6 +10,7 @@ import { invalidateOptions, prefetchOptions } from "@/components/ReferenceSelect
 import Related from "@/components/Related";
 import StoryEpisodes, { type EpisodeLink } from "@/components/StoryEpisodes";
 import {
+  createRecord,
   deleteCharacterMotivation,
   deleteCharacterSkill,
   deleteEpisode,
@@ -191,6 +192,21 @@ export default function RecordPage() {
 
   useSaveShortcut(() => void save(false), loaded !== null && !busy);
 
+  /** プロットから話を作り、作った話のページへ移る。題・時刻はプロットのもの */
+  const createEpisode = async () => {
+    setBusy(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const created = await createRecord("episode", { plot_id: Number(id) });
+      invalidateOptions("episode");
+      router.push(`/tables/episode/${created.record.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
   const remove = async () => {
     if (!loaded) return;
     const label = T.nameId(loaded.label, id);
@@ -312,6 +328,27 @@ export default function RecordPage() {
                   {hasInstruction && (
                     <button onClick={() => setInstructing(true)} disabled={busy}>
                       {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
+                    </button>
+                  )}
+                  {table === "plot" && (
+                    // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る。話の付いたプロットにも、もう一つ作れる
+                    <button
+                      onClick={() => void createEpisode()}
+                      disabled={busy || dirty}
+                      title={dirty ? T.plotEpisode.saveFirst : undefined}
+                    >
+                      {T.plotEpisode.create}
+                    </button>
+                  )}
+                  {table === "plot" &&
+                    ((loaded.record.episode_ids as number[] | undefined) ?? []).map((episodeId) => (
+                      <button key={episodeId} onClick={(e) => openPage(`/tables/episode/${episodeId}`, e)}>
+                        {T.plotEpisode.open(episodeId)}
+                      </button>
+                    ))}
+                  {table === "episode" && (
+                    <button onClick={(e) => openPage(`/tables/plot/${loaded.record.plot_id}`, e)}>
+                      {T.plotEpisode.openPlot}
                     </button>
                   )}
                   {table === "character" && (

@@ -7,8 +7,8 @@ import { T } from "@/lib/text";
 
 /** プロットの枠で直す欄の値 */
 export type PlotForm = { name: string; text: string };
-/** 開いたプロット。id が null なら、プロットの列の空いた所を押して足すプロット(start は押した時刻)。saved は開いたときの値 */
-export type PlotEdit = { id: number | null; start: string; saved: PlotForm; form: PlotForm };
+/** 開いたプロット。id が null なら、札の列の空いた所を押して足すプロット(start は押した時刻)。episodeIds はプロットから作った話。saved は開いたときの値 */
+export type PlotEdit = { id: number | null; episodeIds: number[]; start: string; saved: PlotForm; form: PlotForm };
 
 type Props = {
   edit: PlotEdit;
@@ -20,21 +20,26 @@ type Props = {
   onChange: (form: PlotForm) => void;
   onSave: () => void;
   onDelete: () => void;
+  /** このプロットから話を作る(話の付いたプロットにも、もう一つ作れる) */
+  onCreateEpisode: () => void;
   onClose: () => void;
   onOpenPage: (e: OpenModifiers) => void;
 };
 
-/** 見取り図で押した、話の付かないプロットの名前と本文を直す・足すモーダル */
-export default function PlotModal({ edit, lines, error, saving, canSave, onChange, onSave, onDelete, onClose, onOpenPage }: Props) {
+/** 見取り図で押したプロットの名前と本文を直す・足すモーダル。プロットから話を作れる。話の付かないプロットだけ消せる */
+export default function PlotModal({ edit, lines, error, saving, canSave, onChange, onSave, onDelete, onCreateEpisode, onClose, onOpenPage }: Props) {
   const adding = edit.id === null;
+  // 話の付かない、すでにあるプロット
+  const bare = !adding && edit.episodeIds.length === 0;
   const { form } = edit;
+  const dirty = form.name !== edit.saved.name || form.text !== edit.saved.text;
   return (
     <Modal
       title={adding ? T.overview.newPlot : T.nameId(form.name, edit.id)}
       onClose={onClose}
       actions={
         <>
-          {!adding && (
+          {bare && (
             <button type="button" className="danger" disabled={saving} onClick={onDelete}>
               {T.overview.deletePlot}
             </button>
@@ -46,6 +51,17 @@ export default function PlotModal({ edit, lines, error, saving, canSave, onChang
           {!adding && (
             <button type="button" onClick={onOpenPage}>
               {T.openRecord}
+            </button>
+          )}
+          {!adding && (
+            // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る
+            <button
+              type="button"
+              disabled={saving || dirty}
+              title={dirty ? T.plotEpisode.saveFirst : undefined}
+              onClick={onCreateEpisode}
+            >
+              {T.plotEpisode.create}
             </button>
           )}
           <button type="button" className="primary" disabled={!canSave} onClick={onSave}>

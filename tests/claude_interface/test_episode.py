@@ -3,6 +3,8 @@ from sqlalchemy import select
 
 from data_access_logic.episode.apply_outcomes import ApplyOutcomes
 from data_access_logic.episode.commit_episode import CommitEpisode
+from data_access_logic.plot.commit_plot import CommitPlot
+from data_access_logic.plot.form import PlotForm
 from data_access_logic.episode.delete_episode import DeleteEpisode
 from data_access_logic.episode.read_episode_text_diffs import ReadEpisodeTextDiffs
 from data_access_logic.episode.read_episode_text_history import ReadEpisodeTextHistory
@@ -37,8 +39,9 @@ class _ReflectingAI(MockAIClient):
 
 def test_commit_episode(shown, world, mock_ai):
     memo = "夜に港で取引がまとまる"
+    plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テスト第二話の筋")))
     result = shown(CommitEpisode(EpisodeCommitForm(
-        story_id=world.story_id, title="テスト第二話", plot_text=memo, main_text="夜になった。\n取引がまとまった。",
+        plot_id=plot["id"], title="テスト第二話", plot_text=memo, main_text="夜になった。\n取引がまとまった。",
         start="1200/04/01 15:00:00", end="1200/04/01 20:00:00", viewpoint_character_id=world.character_ids[1],
         location_id=world.location_id, character_ids=world.character_ids)))
 
@@ -178,7 +181,8 @@ def test_text_history_skips_unchanged_and_empty_text(shown, world, mock_ai):
     assert _text_history(world.episode_id) == []
 
     # 枠だけの話(空の本文)に初めて書いたときは、残す本文が無い
-    frame = shown(CommitEpisode(EpisodeCommitForm(story_id=world.story_id, title="枠")))
+    plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="枠")))
+    frame = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"])))
     CommitEpisode(EpisodeCommitForm(id=frame["id"], main_text="初めて書いた")).run()
     assert _text_history(frame["id"]) == []
 

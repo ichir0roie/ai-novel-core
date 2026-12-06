@@ -274,13 +274,16 @@ class EpisodeFactory(_ModelFactory):
     class Meta:
         model = Episode
 
+    class Params:
+        # 題・時刻は話のプロットが持つ
+        title = factory.Faker("sentence", nb_words=4, locale=_LOCALE)
+        start = _optional_stamp()
+        end = _end_after_start()
+
     story_id = _pool(Story, "StoryFactory")
-    title = factory.Faker("sentence", nb_words=4, locale=_LOCALE)
     main_text = _text()
-    start = _optional_stamp()
-    end = _end_after_start()
     viewpoint_character_id = _pool(Character, "CharacterFactory", p_none=0.3)
-    # 話とプロットは一対一なので、話ごとに一つ足して結ぶ
+    # 話はプロットから作るので、話ごとにプロットを一つ足して結ぶ
     plot_id = factory.LazyAttribute(lambda o: PlotFactory(story_id=o.story_id, name=o.title, start=o.start, end=o.end).id)
 
 

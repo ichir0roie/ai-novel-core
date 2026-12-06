@@ -158,6 +158,8 @@ class OverviewEpisode(BaseModel):
     story_name: str | None
     # 選んだ章(とその子孫)の話か。false は同じ期間のほかの作品の話
     in_story: bool
+    # 話のプロット。見取り図は話をこのプロットの子に置く
+    plot_id: int
     # 話に結んだ出来事(`episode_event`)。期間の外の出来事も入る
     event_ids: list[int]
 
@@ -195,14 +197,15 @@ class OverviewEvent(BaseModel):
 
 
 class OverviewPlot(BaseModel):
-    """プロット。話の付いたプロットは話の時刻に置く(プロット自身の時刻は話の付かないものだけ使う)。"""
+    """プロット。話の題・時刻はプロットの名前・時刻なので、話の付いたプロットも話もプロットの時刻に置く。"""
 
     id: int
     name: str
     start: str
     end: str | None
     parent_plot_id: int | None
-    episode_id: int | None
+    # プロットから作った話(id の順)。題はどれもプロットの名前
+    episode_ids: list[int]
     story_id: int
     in_story: bool
     location_name: str | None
@@ -221,7 +224,7 @@ class OverviewCharacter(BaseModel):
 class OverviewResponse(BaseModel):
     story_id: int
     story_name: str | None
-    # 章の話の始まりから終わりまで
+    # 章の話・プロットの始まりから終わりまで
     chapter_since: str
     chapter_until: str
     # この応答に入れた期間

@@ -8,6 +8,9 @@ import { T } from "./text";
 // 表の列・子の一覧は API に聞かず、書き出した JSON(`gui/api/dump_static.py`)を画面に持つ
 export const TABLES: TableMeta[] = (tablesJson as unknown as TablesResponse).tables;
 
+// 一覧・足す画面から足せない表。話はいつもプロットから作る(プロットの画面・見取り図のプロットの枠の Create episode)
+export const NOT_CREATABLE = new Set(["episode"]);
+
 export function tableMeta(name: string): TableMeta | undefined {
   return TABLES.find((table) => table.name === name);
 }

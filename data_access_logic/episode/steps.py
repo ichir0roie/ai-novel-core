@@ -10,14 +10,14 @@ from data_access_logic.episode import brief, episode_memory, outcomes
 from data_access_logic.episode import summary as episode_summary
 from data_access_logic.episode.outcomes import AppliedOutcomes, OutcomesForm, ReflectMaterial
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
-from data_access_logic.plot.cast import plot_of, set_characters
+from data_access_logic.plot.cast import set_characters
 from data_access_logic.episode.models import EpisodeBrief
 from data_access_logic.episode.record import EpisodeRecord
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.step import RowId, db_step
 from data_access_logic.summary_targets import SummaryTargets
 from data_access_logic.query import common_query
-from db.schema import Character, Episode, Location, Story
+from db.schema import Character, Episode, Location, Plot, Story
 
 
 class BriefForm(BaseModel):
@@ -45,15 +45,21 @@ def commit_episode(s: Session, form: EpisodeCommitForm) -> EpisodeRecord:
         CommitEntrypoint.check_exists(s, Character, character_id, "character_ids")
 
     if form.id is None:
-        record = Episode(title="")
+        record = _episode_of_plot(s, form)
         s.add(record)
     else:
         record = common_query.get_row(s, Episode, form.id)
     form.write_changes_to(record)
+    # 題・時刻はプロットの列で、作品・暦もプロットと揃える(プロットの時刻はプロットの暦で読む)
+    plot = record._plot_row()
+    for name in _PLOT_FIELDS:
+        if name in form.model_fields_set:
+            setattr(record, name, getattr(form, name))
+    plot.story_id, plot.custom_stamp_id = record.story_id, record.custom_stamp_id
+    CommitEntrypoint.finalize(s, plot)
     CommitEntrypoint.finalize(s, record)
-    # プロット・場所・登場人物は話のプロットが持つ。渡されなければ今のまま(プロットも足さない)
+    # プロット・場所・登場人物は話のプロットが持つ。渡されなければ今のまま
     if form.plot_text is not None or form.location_id is not None or form.character_ids is not None:
-        plot = plot_of(s, record)
         if form.plot_text is not None:
             plot.text = form.plot_text
         if form.location_id is not None:
@@ -62,6 +68,19 @@ def commit_episode(s: Session, form: EpisodeCommitForm) -> EpisodeRecord:
         if form.character_ids is not None:
             set_characters(s, plot.id, form.character_ids)
     return record_of(s, EpisodeRecord, record)
+
+
+# 話の欄のうち、話のプロットの列に書くもの(題はプロットの名前)
+_PLOT_FIELDS = ("title", "start", "end")
+
+
+def _episode_of_plot(s: Session, form: EpisodeCommitForm) -> Episode:
+    """`plot_id` のプロットから作る話。作品・暦はプロットのもの。題・時刻はプロットが持つ(フォームに渡されれば、プロットに書く)。
+    話の付いたプロットにも足せ、同じプロットの話は題・時刻を共にする。"""
+    plot = common_query.get_row(s, Plot, form.plot_id)
+    if form.story_id is not None and form.story_id != plot.story_id:
+        raise ValueError(f"story_id={form.story_id} がプロットの作品 story_id={plot.story_id} と違う。話はプロットの作品に作る")
+    return Episode(story_id=plot.story_id, custom_stamp_id=plot.custom_stamp_id, plot_id=plot.id, plot=plot)
 
 
 @db_step

@@ -140,7 +140,7 @@ export const T = {
     ageInYear: (age: number) => `(age ${age})`,
     delete: "Delete",
     confirmDeleteEpisode: (label: string) =>
-      `Delete episode "${label}"? Its cast is removed too. Events, ideas and memes taken from its text stay. This cannot be undone.`,
+      `Delete episode "${label}"? Its plot (with its cast) stays as a plot without an episode. Events, ideas and memes taken from its text stay. This cannot be undone.`,
     confirmDeleteIdea: (label: string, childCount: number) =>
       childCount > 0
         ? `"${label}" has ${childCount} child idea${childCount === 1 ? "" : "s"}. They will be detached (moved to root) and then "${label}" will be deleted. Continue?`
@@ -181,6 +181,10 @@ export const T = {
     title: (label: string) => `New ${label}`,
     cancel: "Cancel",
     add: "Add",
+    notCreatable: (table: string) =>
+      table === "episode"
+        ? "Episodes are created from a plot: open a plot and press Create episode."
+        : `${table} cannot be added here.`,
   },
 
   endpoints: {
@@ -256,7 +260,6 @@ export const T = {
     moveDown: "Move down among its siblings",
     collapseAll: "Collapse all",
     addChild: "Add child story",
-    addEpisode: "Add episode",
   },
 
   characterTree: {
@@ -290,6 +293,14 @@ export const T = {
     nextEpisode: "Next ▶",
     noPreviousEpisode: "No earlier episode in this story",
     noNextEpisode: "No later episode in this story",
+  },
+
+  // プロットから話を作る・プロットの話を開く(プロットの画面と見取り図のプロットの枠)
+  plotEpisode: {
+    create: "Create episode",
+    saveFirst: "Save the plot first",
+    open: (id: number) => `Open ep${id}`,
+    openPlot: "Open plot",
   },
 
   picker: {
@@ -452,14 +463,10 @@ export const T = {
           ? `${Math.round(days / monthDays)}mo`
           : `${Math.round(days)}d`,
     openForm: "Open the full form",
-    newEpisode: "New episode",
-    newEpisodeIn: (story: string) => `Story: ${story}`,
     start: "Start",
     end: "End (empty for a point in time)",
     newEpisodeTitle: "title",
     newEpisodePlot: "plot_text",
-    newEpisodeNoStory: "Pick a story row to add here, or open the full form",
-    addEpisode: "Add",
     saved: (label: string) => `Saved ${label}`,
     confirmDiscardEdit: "Discard the unsaved time / plot_text?",
   },
@@ -515,15 +522,12 @@ export const T = {
     originAi: "AI",
     originUser: "Author",
     minSize: "Min size",
-    episodes: "Episodes",
-    plots: "Plots",
-    plotsOn: (n: number) => `${n} plot${n === 1 ? "" : "s"} on this episode's date`,
-    events: "Events",
     gap: "No episodes, plots or events (squeezed)",
     size: (total: number) => `size ${total}`,
     participants: "Participants",
     arc: "Ongoing aim (parent event)",
-    legend: "episodes | plots (green) | events (grey) · card height = duration · grey episode = another story · line = parent → child (children to the right) · events are made by character mode and are read-only here · drag an episode, or a plot without an episode, to move it, or its top or bottom edge to change the period · a plot with an episode follows the episode's time · drag from a plot's right dot onto another plot to make that one its child, or from its left dot to make that one its parent, or drop a plot onto another to make it a child · click a plot line to remove the link · click an empty spot in the plot column to add a plot · click an episode (or its plot) to open it in the middle, and the plot and event cards narrow to the right third with only those on its dates · changes are kept until you press Save at the bottom",
+    tree: "Plots · episodes · events",
+    legend: "plots (green) and episodes (blue = a plot with an episode) → events (grey) in one column, each child to the right of its parent · card height = duration · faded card = another story · an event linked to an episode sits under that episode, other events stand alone (under their parent event) · events are made by character mode and are read-only here · drag a card to move it, or its top or bottom edge to change the period (an episode's time is its plot's time) · drag from a card's right dot onto another card to make that one its child, or from its left dot to make that one its parent, or drop a card onto another to make it a child · click a line between plots to remove the link · click an empty spot to add a plot · click a plot or an episode to edit its name and text, or to create an episode from it (a plot may have several episodes; their numbers are listed under its name) · changes are kept until you press Save at the bottom",
     childOf: (parent: string) => `child of ${parent}`,
     parentOf: (child: string) => `parent of ${child}`,
     linkOf: (parent: string, child: string) => `${parent} → ${child}`,
@@ -535,8 +539,8 @@ export const T = {
     counts: (plots: number, events: number) =>
       `${plots} plot${plots === 1 ? "" : "s"} · ${events} event${events === 1 ? "" : "s"}`,
     hidden: "hidden",
-    confirmDiscardEpisode: "Discard the unsaved time / title / plot_text?",
     added: (label: string) => `Added ${label}`,
+    createdEpisode: (label: string) => `Created episode ${label} from the plot`,
     addedPlotOutside: (since: string, until: string) =>
       `Added the plot. It is outside this period (${since} – ${until}), so it is not shown here.`,
     newPlot: "New plot",
@@ -547,18 +551,6 @@ export const T = {
     confirmDeletePlot: (label: string) => `Delete ${label}? (It fails while it still has child plots.)`,
     deletedPlot: (label: string) => `Deleted ${label}`,
     confirmDiscardPlot: "Discard the unsaved plot name / text?",
-    noEventsInPeriod: "(no events in this period with the current filters)",
-    mode: "View",
-    focus: "Focus",
-    focusScale: "The scale stays at 1day (one row per day) in Focus",
-    focusLegend: "episodes · new episode · events, side by side · click an empty spot in the episode column to add an episode in the middle, and the events on the right narrow to its dates · otherwise the events are those that start or end within the dates on screen · grey = added by AI (name only) · the arrow on the left shows or hides an event's text (remembered on this device) · click an event or an episode to open its page",
-    focusPanelHint: "Click an empty spot in the episode column to add an episode at that time. The events on the right then show only that date.",
-    focusEventsOn: (n: number) => `${n} event${n === 1 ? "" : "s"} on this episode's date`,
-    noEventsOnScreen: "(no events start or end within the dates on screen)",
-    wideEvents: (n: number) => `${n} longer than the screen`,
-    expandEvent: "Show the text",
-    collapseEvent: "Show the name only",
-    noCharacters: "(no characters)",
   },
 
   episodeSheet: {
@@ -681,7 +673,7 @@ export const T = {
         {
           heading: "ツリー表示",
           points: [
-            "story: 作品と、その章・話。▲▼ で兄弟の中の順を変え、親を付け替えてから Apply で保存する。押すまで何も保存しない。作品の行から子の作品・話を足せる。",
+            "story: 作品と、その章・話。▲▼ で兄弟の中の順を変え、親を付け替えてから Apply で保存する。押すまで何も保存しない。作品の行から子の作品を足せる(話はプロットから作る)。",
             "idea: アイデアを親の下に並べる。別のアイデアの下(か根)へ移す・子を足す・消すができる。消したアイデアの子は根へ移る。",
             "character: 人物を住む場所ごとにまとめる。場所と時刻(At)を選ぶと、そのときそこにいる人物を出す。",
           ],
@@ -728,7 +720,7 @@ export const T = {
           heading: "メモ",
           points: [
             "時刻は、行の属する作品の暦で読む。新しい人物・アイデア・場所は、Menu で選んでいる作品から始まる。",
-            "新しい話は、同じ作品の前の話の場所と視点を写す。自分で入れた欄は上書きしない。",
+            "話はここでは足せない。プロットの画面か、Overview のプロットの枠の Create episode で、プロットから作る。",
             "「Add child」などから開くと、親などの欄が初めから埋まっている。",
           ],
         },
@@ -937,7 +929,6 @@ export const T = {
           heading: "直す",
           points: [
             "札にかざすと中身が出る。押すとその場で時刻と plot_text を直せる。ほかの欄は「Open the full form」から。",
-            "作品の列の空いた所を押すと、その時刻に新しい話を足す。",
             "Edit: 札を上下に動かすと時刻が、横の作品の列へ動かすと作品が変わる。Apply を押すまで保存しない。Cancel で動かしたものを捨てる。",
           ],
         },
@@ -966,16 +957,15 @@ export const T = {
     },
 
     overview: {
-      intro: "章を一つ選び、その章の話の時期に重なる話・プロット・出来事を一本の時間軸に並べて見渡す。左から話・プロット・出来事の三つの列を並べる。軸は章の話の時期だけで、ほかの作品の話・プロット・出来事はその時期に掛かるものだけを出す。",
+      intro: "章を一つ選び、その章の話・プロットの時期に重なるプロット・話・出来事を一本の時間軸の一つの列に並べて見渡す。軸は章の話・プロットの時期だけで、ほかの作品のプロット・話と出来事はその時期に掛かるものだけを出す。",
       sections: [
         {
-          heading: "列",
+          heading: "札",
           points: [
-            "Episodes(左): 話の札。どの作品の話も一つの列に並べ、選んだ章の外の話は灰色で出す。札の高さが期間。",
-            "Plots(真ん中、緑): プロットの札。話の付いたプロット(名前は話のタイトル、印は ep)は話の時刻に置き、話の付かないプロット(世界の動き・章の筋。印は pl)はプロット自身の時刻に置く。親から子へ線で結び、子は親の右に置く。ほかの作品のプロットは薄く出す。",
-            "Events(右、灰): 出来事の札。出来事は人物モード(AI)が作るもので、この画面では読むだけ。親から子へ線で結び、子は親の右に置く。重視度(1〜10、既定 5)の大きい出来事ほど左に置く。出来事は章に結ばないので、期間の重なるものをすべて出す。始まりも終わりも画面の外にある、画面より長い出来事は、札にせず出来事の最初の列に一覧で出す(出し方は Focus の一覧と同じ。スクロールで画面に端が入ると札に戻る)。",
-            "上の一行の凡例が、この見方の短い版。",
-            "Overview / Focus: Focus は、画面を三等分して、左に話の列、真ん中に話を足す枠、右に出来事の一覧を並べる。出来事の一覧は、話の列に見えている日付の範囲に始まりか終わりが入る出来事を、時刻の順に上から出し、時刻・場所・名前・本文を出す(AI が足した出来事は灰色で名前だけ)。出来事の左端の矢印で本文の開き閉じを変え(灰色は時刻・場所・本文まで出し、ほかは名前だけに畳む)、この端末に覚える。出来事を押すと出来事のページへ移る。話の列の空いた所を押して話を足す枠を開いているあいだは、一覧をその話の日付に重なる出来事だけに絞る。一覧は時間の軸とは別にスクロールする。Focus に入ると縮尺を 1day にし、Overview に戻しても 1day のまま。",
+            "プロット(緑、印は pl): プロットの時刻に置く。親から子へ線で結び、子は親の右に置く。ほかの作品のプロットは薄く出す。",
+            "話(青、印は ep): 話の付いたプロット。話の題・時刻はプロットの名前・時刻なので、話の札はプロットの札そのもの。プロットの行(pl)の下に、そのプロットから作った話の番号(ep)を一行に並べる。",
+            "出来事(灰、印は ev): 人物モード(AI)が作るもので、この画面では読むだけ。話に結んだ出来事(episode_event)はその話の子に、どの話にも結んでいない出来事は親の出来事の子か、親を持たない札として置く。出来事は章に結ばないので、期間の重なるものをすべて出す。親を持たない出来事は、重視度(1〜10、既定 5)の大きいものほど左に置く。",
+            "札の高さが期間。上の一行の凡例が、この見方の短い版。",
           ],
         },
         {
@@ -983,19 +973,18 @@ export const T = {
           points: [
             "Origin: AI が足したプロットだけ、か作者のプロットだけを出す。",
             "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数 + 移動 + 新しい場所 + 新しい人物 + アイデア。",
-            "Scale と Squeeze empty stretches は Timeline と同じ。Focus のあいだは縮尺を 1day に固定する。",
+            "Scale と Squeeze empty stretches は Timeline と同じ。",
           ],
         },
         {
           heading: "操作",
           points: [
-            "話の札と、話の付かないプロットの札を掴んで上下に動かすと時刻が変わる。上端・下端を掴むと期間を変える。話の付いたプロットは話の時刻に従うので、動かすときは話の札を動かす。",
+            "プロットの札(話の札も)を掴んで上下に動かすと時刻が変わる。上端・下端を掴むと期間を変える。話の時刻はプロットの時刻なので、話の札を動かすと話の時刻が変わる。",
             "札を動かす・親子を結ぶ・外すのは、すぐには保存しない。変えた札は赤い破線で出し、画面の下の真ん中に出る Save でまとめて保存する(Ctrl+S でも)。Discard で捨てる。保存せずに章を変える・画面を離れるときは確かめる。",
-            "プロットの札を別のプロットの札に重ねて離すと、その子にする(時刻は動かさない)。プロットの親子の線を押して Remove link を押すと、親を外す。",
+            "プロットの札を別のプロットの札に重ねて離すと、その子にする(時刻は動かさない)。プロットどうしの親子の線を押して Remove link を押すと、親を外す。出来事への線は外せない。",
             "プロットの札の左右の丸点(マウスでは札に乗せると出る)から線を引き、別のプロットの札で離すと親子を結ぶ。右の点からなら離した札を子に、左の点からなら離した札を親にする。親子が輪になる札とは結べない。",
-            "話の札か、話の付いたプロットの札を押すと、Overview では Focus と同じく画面を三等分し、真ん中にその話を開いて時刻・タイトル・プロットを直せるようにする。その話のプロットの札と、話に結んだ出来事の札を強調する。プロットと出来事の札は右の三分の一に縮め、その話の日付に重なるものだけを置く(札の出し方はそのまま。縦のスクロールは左の話の列と揃う)。枠を閉じると元の見取り図に戻る。Focus では話の札を押すと話のページへ移る(どちらも Ctrl(⌘)を押しながらなら別タブで開く)。話の列の空いた所を押すと、その時刻に足す話を真ん中の枠に出す。",
-            "話の付かないプロットの札を押すと、名前と本文を直す枠が出る。Delete で消す(子のプロットが残っていれば消せない)。",
-            "プロットの列の空いた所を押すと、その時刻に話の付かないプロットを足す(選んだ章の作品に足す)。章の時期の外に足したプロットは、読み直すとこの画面には出ない。",
+            "プロットの札(話の青い札も)を押すと、名前と本文を直す枠が出る。話の札の名前は話の題、本文は話のプロット。Create episode でそのプロットから話を作る(題・時刻はプロットのもの。一つのプロットに話がいくつ付いてもよく、札にはプロットの行の下に話の番号を並べる)。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。書きかけの名前・本文は先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
+            "札の列の空いた所を押すと、その時刻に話の付かないプロットを足す(選んだ章の作品に足す)。章の時期の外に足したプロットは、読み直すとこの画面には出ない。",
             "出来事の札を押すと、時刻・親・場所・重視度・当事者・本文を読むだけの枠で出す。そこから出来事のページを開ける。",
           ],
         },

@@ -24,6 +24,12 @@ def _call(entrance_id: str, args: dict, story_id: int | None = None):
     return interface.call(interface.entrance_class(entrance_id), args, story_id)
 
 
+def _new_episode(story_id: int, title: str, **episode):
+    """話はプロットから作るので、作品に空のプロットを足してから、そのプロットの話を作る。"""
+    plot = _call("plot.commit_plot.CommitPlot", {"plot": {"story_id": story_id, "name": title}})
+    return _call("episode.commit_episode.CommitEpisode", {"episode": {"plot_id": plot["id"], **episode}})
+
+
 @dataclass
 class Saga:
     custom_stamp_id: int
@@ -57,8 +63,7 @@ def test_commit_custom_stamp_rejects_an_offset_that_is_not_a_western_time():
 
 
 def test_new_episode_takes_the_calendar_of_its_story(saga):
-    record = _call("episode.commit_episode.CommitEpisode",
-                   {"episode": {"story_id": saga.chapter_id, "title": "長い夜", "start": "1592/03/15 26:00:00"}})
+    record = _new_episode(saga.chapter_id, "長い夜", start="1592/03/15 26:00:00")
 
     assert record["start"] == "1592/03/15 26:00:00"
     assert record["custom_stamp_id"] == saga.custom_stamp_id
@@ -73,9 +78,10 @@ def test_record_created_without_a_scope_takes_the_calendar_of_its_story(saga):
     from data_access_logic.episode.record import EpisodeRecord
     from gui.api import records, tables
 
+    plot = _call("plot.commit_plot.CommitPlot", {"plot": {"story_id": saga.chapter_id, "name": "文脈の無い話"}})
     with writer.writing("user"), get_env_session() as s, s.begin():
         created = records.create_record(s, tables.spec_of("episode"),
-                                        {"story_id": saga.chapter_id, "start": "1592/03/15 26:00:00"})
+                                        {"plot_id": plot["id"], "start": "1592/03/15 26:00:00"})
         assert isinstance(created, EpisodeRecord)
         created_id = created.id
 
@@ -88,19 +94,16 @@ def test_record_created_without_a_scope_takes_the_calendar_of_its_story(saga):
 
 
 def test_episode_refuses_a_western_text_given_as_the_calendar_time(saga):
-    first = _call("episode.commit_episode.CommitEpisode",
-                  {"episode": {"story_id": saga.chapter_id, "title": "長い夜", "start": "1592/03/15 26:00:00"}})
+    first = _new_episode(saga.chapter_id, "長い夜", start="1592/03/15 26:00:00")
     with get_env_session() as s:
         stored = s.get_one(Episode, first["id"]).start
     assert stored is not None
 
     # 素の SQL・ORM で読んだ西暦の表記をそのまま渡すと、暦の表記として読まれて遠い先に飛ぶので、書かずに止める
     with pytest.raises(StampError, match=str(stored.to_int())):
-        _call("episode.commit_episode.CommitEpisode",
-              {"episode": {"story_id": saga.chapter_id, "title": "次の夜", "start": stored.western_text()}})
+        _new_episode(saga.chapter_id, "次の夜", start=stored.western_text())
     # db の列の整数はそのまま受け、暦で書き出す
-    copied = _call("episode.commit_episode.CommitEpisode",
-                   {"episode": {"story_id": saga.chapter_id, "title": "次の夜", "start": stored.to_int()}})
+    copied = _new_episode(saga.chapter_id, "次の夜", start=stored.to_int())
     assert copied["start"] == "1592/03/15 26:00:00"
 
 
@@ -129,14 +132,11 @@ def test_history_entrance_reads_time_in_the_calendar_of_the_owner(saga):
 
 
 def test_api_shows_each_row_in_its_own_calendar(saga):
-    long_day = _call("episode.commit_episode.CommitEpisode",
-                     {"episode": {"story_id": saga.story_id, "title": "長い昼", "start": "1592/01/01 25:00:00"}})
+    long_day = _new_episode(saga.story_id, "長い昼", start="1592/01/01 25:00:00")
     with get_env_session() as s:
         western_id = western_stamp_id(s)
     # 同じ作品でも、西暦の行は西暦で読み書きする
-    earth = _call("episode.commit_episode.CommitEpisode",
-                  {"episode": {"story_id": saga.story_id, "custom_stamp_id": western_id, "title": "地球の朝",
-                               "start": "4990/06/01 08:00:00"}})
+    earth = _new_episode(saga.story_id, "地球の朝", custom_stamp_id=western_id, start="4990/06/01 08:00:00")
     with TestClient(app) as client:
         shown = client.get(f"/api/tables/episode/records/{long_day['id']}").json()
         found = client.get("/api/scope", params={"table": "episode", "id": earth["id"]}).json()

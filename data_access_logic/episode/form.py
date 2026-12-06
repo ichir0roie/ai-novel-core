@@ -6,14 +6,17 @@ from db.schema import EpisodeEventUse
 
 
 class EpisodeCommitForm(Form):
-    """`id` を渡せばその話の渡した欄だけを直し、省けば `story_id` の作品に新しい話を足す。"""
+    """`id` を渡せばその話の渡した欄だけを直し、省けば `plot_id` のプロットから新しい話を作る。"""
 
     id: int | None = None
+    # 話を作るプロット(話の付いたプロットからも作れる)。作品・暦はプロットのもの、題・時刻はプロットが持つ。
+    # 話はいつもプロットから作り、作ったあとは付け替えない
+    plot_id: Annotated[int | None, References("plot")] = Field(default=None, description="話を作るプロット")
     story_id: int | None = None
     custom_stamp_id: Annotated[int | None, References("custom_stamp")] = Field(
         default=None, description="この行の時刻を数える暦。足すとき省けば作品の暦")
     title: str | None = None
-    # 話のプロット(`plot`)の文。プロットがまだ無ければ、話の作品・時刻で足して結ぶ
+    # 話のプロット(`plot`)の文
     plot_text: str | None = None
     main_text: str | None = None
     # この話の本文・プロットを書くときに足す指示
@@ -28,9 +31,11 @@ class EpisodeCommitForm(Form):
         default=None, description="登場人物の id")
 
     @model_validator(mode="after")
-    def _story_of_new_episode(self) -> "EpisodeCommitForm":
-        if self.id is None and self.story_id is None:
-            raise ValueError("story_id は必須(id を渡さず新しい話を足すとき)")
+    def _plot_of_new_episode(self) -> "EpisodeCommitForm":
+        if self.id is None and self.plot_id is None:
+            raise ValueError("plot_id は必須(id を渡さず新しい話を作るとき。話はプロットから作る)")
+        if self.id is not None and self.plot_id is not None:
+            raise ValueError("話のプロットは付け替えない(plot_id は新しい話を作るときだけ渡す)")
         return self
 
 
@@ -53,10 +58,10 @@ class EpisodeEventLinkForm(Form):
 
 
 class EpisodeCreateForm(EpisodeCommitForm):
-    """新しい話を足すときの `EpisodeCommitForm`(GUI の足す画面が必須の欄を示すのに使う)。"""
+    """新しい話を作るときの `EpisodeCommitForm`(GUI の表の口が必須の欄を示すのに使う)。"""
 
     id: None = None
-    story_id: int = Field(...)
+    plot_id: Annotated[int, References("plot")] = Field(..., description="話を作るプロット")
 
 
 

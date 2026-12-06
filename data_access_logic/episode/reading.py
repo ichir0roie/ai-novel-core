@@ -4,8 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from data_access_logic.entrypoint import record_of
-from data_access_logic.episode.record import EpisodeHead, EpisodeRecord, EpisodeRow
+from data_access_logic.episode.record import EpisodeHead, EpisodeRow
 from data_access_logic.material import Material, Named, Timestamp
 from data_access_logic.query import common_query
 from db.schema import Episode, Story
@@ -49,13 +48,6 @@ def episodes(s: Session, story_id: int, count: int = 10, before: Stamp | str | N
     rows = s.scalars(
         common_query.episodes_select(story_id, count=count, before=before)).all()
     return [(EpisodeRow if text else EpisodeHead).model_validate(episode) for episode in reversed(rows)]
-
-
-def previous_episode(s: Session, story_id: int, before: Stamp | str | None = None) -> EpisodeRecord | None:
-    """作品の中で start が `before` より前の、一番後ろの話。`before` が無ければ作品の並び(`common_query.episode_order`)で
-    一番後ろの話。新しい話の場所・視点の初期値にする。"""
-    row = s.scalars(common_query.episodes_select(story_id, count=1, before=before)).first()
-    return None if row is None else record_of(s, EpisodeRecord, row)
 
 
 def neighbor_episodes(s: Session, episode_id: int) -> EpisodeNeighbors:

@@ -1039,70 +1039,6 @@
         }
       }
     },
-    "/api/previous_episode": {
-      "get": {
-        "summary": "Previous Episode",
-        "description": "作品の中で `before`(時刻)より前の一番後ろの話。`before` が無ければ作品の最後の話。\n話を新しく足す画面が、場所・視点の初期値を写すのに使う",
-        "operationId": "previous_episode_api_previous_episode_get",
-        "parameters": [
-          {
-            "name": "story_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Story Id"
-            }
-          },
-          {
-            "name": "before",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Before"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/EpisodeRecord"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response Previous Episode Api Previous Episode Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/episode_neighbors": {
       "get": {
         "summary": "Episode Neighbors",
@@ -1350,24 +1286,6 @@
         ],
         "title": "DetailMapResponse"
       },
-      "EpisodeCharacterLink": {
-        "properties": {
-          "character_id": {
-            "type": "integer",
-            "title": "Character Id"
-          },
-          "mentioned": {
-            "type": "boolean",
-            "title": "Mentioned",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "character_id"
-        ],
-        "title": "EpisodeCharacterLink"
-      },
       "EpisodeNeighbors": {
         "properties": {
           "previous": {
@@ -1394,139 +1312,6 @@
         "type": "object",
         "title": "EpisodeNeighbors",
         "description": "作品の中の並び(`common_query.episode_order`)で、その話のすぐ前とすぐ後の話。"
-      },
-      "EpisodeRecord": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "origin": {
-            "type": "string",
-            "title": "Origin",
-            "default": "user"
-          },
-          "story_id": {
-            "type": "integer",
-            "title": "Story Id"
-          },
-          "custom_stamp_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Custom Stamp Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "start": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start"
-          },
-          "end": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End"
-          },
-          "viewpoint_character_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Viewpoint Character Id"
-          },
-          "location_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location Id"
-          },
-          "letters": {
-            "type": "integer",
-            "title": "Letters"
-          },
-          "plot_text": {
-            "type": "string",
-            "title": "Plot Text"
-          },
-          "instruction": {
-            "type": "string",
-            "title": "Instruction",
-            "default": ""
-          },
-          "main_text": {
-            "type": "string",
-            "title": "Main Text"
-          },
-          "plot_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Plot Id"
-          },
-          "character_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Character Ids",
-            "readOnly": true
-          },
-          "mentioned_character_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Mentioned Character Ids",
-            "description": "この話に登場せず、プロット・本文に名前が出るだけの人物",
-            "readOnly": true
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "story_id",
-          "title",
-          "letters",
-          "plot_text",
-          "main_text",
-          "character_ids",
-          "mentioned_character_ids"
-        ],
-        "title": "EpisodeRecord"
       },
       "EpisodeTitle": {
         "properties": {
@@ -1994,6 +1779,10 @@
             "type": "boolean",
             "title": "In Story"
           },
+          "plot_id": {
+            "type": "integer",
+            "title": "Plot Id"
+          },
           "event_ids": {
             "items": {
               "type": "integer"
@@ -2011,6 +1800,7 @@
           "story_id",
           "story_name",
           "in_story",
+          "plot_id",
           "event_ids"
         ],
         "title": "OverviewEpisode"
@@ -2198,16 +1988,12 @@
             ],
             "title": "Parent Plot Id"
           },
-          "episode_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Episode Id"
+          "episode_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Episode Ids"
           },
           "story_id": {
             "type": "integer",
@@ -2251,7 +2037,7 @@
           "start",
           "end",
           "parent_plot_id",
-          "episode_id",
+          "episode_ids",
           "story_id",
           "in_story",
           "location_name",
@@ -2260,7 +2046,7 @@
           "character_ids"
         ],
         "title": "OverviewPlot",
-        "description": "プロット。話の付いたプロットは話の時刻に置く(プロット自身の時刻は話の付かないものだけ使う)。"
+        "description": "プロット。話の題・時刻はプロットの名前・時刻なので、話の付いたプロットも話もプロットの時刻に置く。"
       },
       "OverviewResponse": {
         "properties": {

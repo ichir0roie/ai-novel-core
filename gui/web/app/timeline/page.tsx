@@ -10,12 +10,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
   type PointerEvent,
 } from "react";
 import EpisodeFields from "@/components/EpisodeFields";
 import Modal from "@/components/Modal";
-import NewEpisodeModal from "@/components/NewEpisodeModal";
 import ReferenceSelect from "@/components/ReferenceSelect";
 import StampInput from "@/components/StampInput";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
@@ -58,7 +56,6 @@ import {
   savedView,
   scaleOf,
   SCROLL_SETTLE_MS,
-  snapDay,
   spanDays,
   timeSpan,
   zoomed,
@@ -455,11 +452,6 @@ export default function TimelinePage() {
   const [edit, setEdit] = useState<EpisodeEdit | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
-  // 空いた所を押して足す話の初期値・作品の名前
-  const [adding, setAdding] = useState<{
-    initial: Rec;
-    storyLabel: string | null;
-  } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // スクロールの位置を合わせ済みの中心(at)と軸(scale)と暦。スクロールから URL へ書いた at はここに入れ、位置を合わせ直さない。
@@ -987,25 +979,6 @@ export default function TimelinePage() {
     } else if (changes.size > 0) void apply();
   });
 
-  /** 空いた所を押したら、その日・その列の作品で話を足す(時刻・タイトル・プロットだけならその場で、ほかの欄も書くなら追加ページへ移る) */
-  const onTrackClick = (e: MouseEvent<HTMLDivElement>, row: Row) => {
-    if (pxPerDay === 0) return;
-    const snapped = snapDay(
-      fromY(e.clientY - e.currentTarget.getBoundingClientRect().top),
-      pxPerDay,
-      calendar,
-    );
-    const initial: Rec = {
-      start: formatStamp(fromDayNumber(snapped, calendar)),
-    };
-    const story = row.storyId ?? storyId;
-    if (story !== null) initial.story_id = story;
-    setAdding({
-      initial,
-      storyLabel: story === null ? null : storyLabel(story),
-    });
-  };
-
   /** 吹き出しと押したときのモーダルに出す、時刻・作品・場所の行 */
   const detailLines = (item: Item) => {
     const r = item.record;
@@ -1083,7 +1056,6 @@ export default function TimelinePage() {
       <div
         className="timeline-track"
         style={{ width: lanesOf(row) * row.laneWidth, height: scale?.height }}
-        onClick={(e) => onTrackClick(e, row)}
       >
         {row.items.map((item) => {
           const days = dragDays(item);
@@ -1371,15 +1343,6 @@ export default function TimelinePage() {
             />
           )}
         </Modal>
-      )}
-      {adding && (
-        <NewEpisodeModal
-          initial={adding.initial}
-          storyLabel={adding.storyLabel}
-          onClose={() => setAdding(null)}
-          onAdded={() => setReloads((n) => n + 1)}
-          onOpenPage={leaveTo}
-        />
       )}
       <Tooltip tip={tip} />
     </div>

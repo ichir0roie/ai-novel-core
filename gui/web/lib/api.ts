@@ -187,10 +187,9 @@ export const updateEvents = (events: Rec[]) => runBatch(eventRequests(events));
 /** プロットを足す・直す(`plot.commit_plot.CommitPlot`)。`id` を渡せば渡した欄だけを直し、省けば `story_id` の作品に足す。 */
 export const commitPlot = (plot: Rec) => runEntrance("plot.commit_plot.CommitPlot", { plot });
 
-/** 話とプロットを、一つのトランザクションでまとめて直す(`updateEpisodes`・`commitPlot` と同じ入口)。
- * プロットの親子が輪にならないかは、全部書いてから確かめる */
-export const updateEpisodesAndPlots = (episodes: Rec[], plots: Rec[]) =>
-  runBatch([...episodeRequests(episodes), ...plots.map((plot) => ({ entrance: "plot.commit_plot.CommitPlot", args: { plot } }))]);
+/** プロットを、一つのトランザクションでまとめて直す(一件ずつは `commitPlot` と同じ入口)。 */
+export const commitPlots = (plots: Rec[]) =>
+  runBatch(plots.map((plot) => ({ entrance: "plot.commit_plot.CommitPlot", args: { plot } })));
 
 /** プロットを消す(子のプロットが残っていると失敗する)。`plot.delete_plot.DeletePlot` を呼ぶ。 */
 export const deletePlot = (plotId: number) => runEntrance("plot.delete_plot.DeletePlot", { plot_id: plotId });
@@ -319,14 +318,6 @@ export type StoryCharactersResponse = components["schemas"]["StoryCharactersResp
 
 export const getStoryCharacters = (storyId: number) =>
   api<StoryCharactersResponse>(`/api/story_characters?${new URLSearchParams({ story_id: String(storyId) })}`);
-
-export type EpisodeRecord = components["schemas"]["EpisodeRecord"];
-
-export const getPreviousEpisode = (storyId: number, before: string | null) => {
-  const query = new URLSearchParams({ story_id: String(storyId) });
-  if (before !== null) query.set("before", before);
-  return api<EpisodeRecord | null>(`/api/previous_episode?${query}`);
-};
 
 export type EpisodeNeighbors = components["schemas"]["EpisodeNeighbors"];
 

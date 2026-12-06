@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from data_access_logic import constants
 from data_access_logic.episode.models import CastAppearance, CharacterEpisodeText
-from db.schema import Episode, Plot, PlotCharacter, Story
+from db.schema import Episode, PlotCharacter, Story
 from db.stamp import Stamp
 
 
@@ -41,16 +41,16 @@ def latest_past_episode(s: Session, episode: Episode) -> Episode | None:
 def recent_appearances(s: Session, episode: Episode, character_id: int) -> list[CharacterEpisodeText]:
     """人物がこの話より前に関わった話(作品を問わない)のうち、新しい `constants.EPISODE_RECENT_APPEARANCE_COUNT` 話を
     本文つきで。新しい順。プロットは読まない。"""
-    links = s.scalars(
-        _past(select(PlotCharacter).join(PlotCharacter.plot).join(Episode, Episode.plot_id == Plot.id), episode)
+    # 一つのプロットに話がいくつか付くこともあるので、登場人物の行と話の組で読む
+    rows = s.execute(
+        _past(select(PlotCharacter, Episode).join(Episode, Episode.plot_id == PlotCharacter.plot_id), episode)
         .where(PlotCharacter.character_id == character_id)
-        .options(joinedload(PlotCharacter.plot).joinedload(Plot.episode).joinedload(Episode.story),
-                 joinedload(PlotCharacter.character))
+        .options(joinedload(PlotCharacter.character), joinedload(Episode.story))
         .limit(constants.EPISODE_RECENT_APPEARANCE_COUNT)
         .execution_options(populate_existing=True)
     ).all()
-    return [CharacterEpisodeText(character=link.character, mentioned=link.mentioned, episode=link.plot.episode)
-            for link in links]
+    return [CharacterEpisodeText(character=link.character, mentioned=link.mentioned, episode=appeared)
+            for link, appeared in rows]
 
 
 def cast_appearances(s: Session, episode: Episode, character_ids: list[int]) -> list[CastAppearance]:

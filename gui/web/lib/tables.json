@@ -164,10 +164,55 @@
           "comment": null
         },
         {
+          "key": "title",
+          "type": "string",
+          "nullable": false,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "side": false,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": null
+        },
+        {
+          "key": "start",
+          "type": "stamp",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "side": false,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "時刻。話の付いたプロットでは話の時刻(話の題はプロットの名前)"
+        },
+        {
+          "key": "end",
+          "type": "stamp",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "side": false,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": null
+        },
+        {
           "key": "story_id",
           "type": "integer",
           "nullable": false,
-          "required": true,
+          "required": false,
           "section": false,
           "markdown": true,
           "side": false,
@@ -194,51 +239,6 @@
           "comment": "この行と子の行の時刻を数える暦"
         },
         {
-          "key": "title",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": false,
-          "create_only": false,
-          "comment": "サブタイトル。本文の見出しから読む"
-        },
-        {
-          "key": "start",
-          "type": "stamp",
-          "nullable": true,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": false,
-          "create_only": false,
-          "comment": "話が立つ時刻。作品の中の話はこの順に並ぶ(空の話は後ろに id 順)"
-        },
-        {
-          "key": "end",
-          "type": "stamp",
-          "nullable": true,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": false,
-          "create_only": false,
-          "comment": null
-        },
-        {
           "key": "viewpoint_character_id",
           "type": "integer",
           "nullable": true,
@@ -256,8 +256,8 @@
         {
           "key": "plot_id",
           "type": "integer",
-          "nullable": true,
-          "required": false,
+          "nullable": false,
+          "required": true,
           "section": false,
           "markdown": true,
           "side": false,
@@ -266,7 +266,7 @@
           "references": "plot",
           "readonly": true,
           "create_only": false,
-          "comment": "この話のプロット(一対一)。登場人物・場所もプロットが持つ"
+          "comment": "この話のプロット。一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所もプロットが持つ"
         },
         {
           "key": "letters",
@@ -455,7 +455,7 @@
           "references": null,
           "readonly": false,
           "create_only": false,
-          "comment": "見取り図に置く時刻。話の時刻とは揃えない(話の付いたプロットも、話の時刻が正)"
+          "comment": "時刻。話の付いたプロットでは話の時刻(話の題はプロットの名前)"
         },
         {
           "key": "end",

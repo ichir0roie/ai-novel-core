@@ -33,7 +33,9 @@ from sqlalchemy.orm import (
     mapped_column,
     relationship,
     validates,
+    object_session,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 
 from sqlalchemy import func
 from sqlalchemy import inspect as sa_inspect
@@ -1216,7 +1218,8 @@ class Story(OriginMixin, TextBase):
 
 class Plot(OriginMixin, TextBase):
     """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む。
-    話とは一対一(`episode.plot_id`)。登場人物・場所はプロットが持ち、話はプロットから読む。"""
+    話はプロットから作り(`episode.plot_id`)、一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所はプロットが持ち、
+    話はプロットから読む(同じプロットの話は題・時刻を共にする)。"""
 
     __tablename__ = "plot"
 
@@ -1225,7 +1228,7 @@ class Plot(OriginMixin, TextBase):
         Integer, ForeignKey("story.id"), index=True, comment="属する作品(章)", sort_order=210)
     custom_stamp_id: Mapped[int] = _calendar_column(215)
     start: Mapped[Stamp | None] = mapped_column(
-        StampType, index=True, comment="見取り図に置く時刻。話の時刻とは揃えない(話の付いたプロットも、話の時刻が正)", sort_order=220)
+        StampType, index=True, comment="時刻。話の付いたプロットでは話の時刻(話の題はプロットの名前)", sort_order=220)
     end: Mapped[Stamp | None] = mapped_column(StampType, sort_order=230)
     parent_plot_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("plot.id"), index=True, comment="上位のプロット(このプロットを含む大きな流れ)", sort_order=240)
@@ -1236,7 +1239,8 @@ class Plot(OriginMixin, TextBase):
     plot_characters: Mapped[list["PlotCharacter"]] = relationship(
         back_populates="plot", lazy="noload", cascade="all, delete-orphan", order_by="PlotCharacter.id")
     parent_plot: Mapped["Plot | None"] = relationship(remote_side="Plot.id", lazy="noload", viewonly=True)
-    episode: Mapped["Episode | None"] = relationship(back_populates="plot", lazy="noload", viewonly=True, uselist=False)
+    episodes: Mapped[list["Episode"]] = relationship(
+        back_populates="plot", lazy="noload", viewonly=True, order_by="Episode.id")
 
 
 class PlotCharacter(OriginMixin, Base):
@@ -1257,7 +1261,7 @@ class PlotCharacter(OriginMixin, Base):
 
 
 class Episode(OriginMixin, ContentBase):
-    """話。時刻・視点と本文を持つ。プロット・登場人物・場所は、一対一のプロット(`plot_id`)が持つ。"""
+    """話。視点と本文を持つ。題・時刻・プロット・登場人物・場所は、話のプロット(`plot_id`)が持つ(一つのプロットに話がいくつか付くこともある)。"""
 
     __tablename__ = "episode"
 
@@ -1272,21 +1276,16 @@ class Episode(OriginMixin, ContentBase):
         sort_order=200)
     custom_stamp_id: Mapped[int] = _calendar_column(205)
     story: Mapped[Story] = relationship(back_populates="episodes", lazy="noload")
-    title: Mapped[str] = mapped_column(
-        String,  comment="サブタイトル。本文の見出しから読む", sort_order=220)
-
-    start: Mapped[Stamp | None] = mapped_column(
-        StampType, comment="話が立つ時刻。作品の中の話はこの順に並ぶ(空の話は後ろに id 順)", sort_order=250)
-    end: Mapped[Stamp | None] = mapped_column(StampType, sort_order=260)
     viewpoint_character_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("character.id"), comment="視点。誰に寄って語るか", sort_order=270)
     viewpoint_character: Mapped["Character | None"] = relationship(
         foreign_keys="Episode.viewpoint_character_id", lazy="noload")
-    plot_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("plot.id", ondelete="SET NULL"), unique=True,
-        comment="この話のプロット(一対一)。登場人物・場所もプロットが持つ", sort_order=285)
+    # 話はいつもプロットから作るので、プロットの無い話は無い。話が付いている間はプロットを消せない
+    plot_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("plot.id"), index=True, nullable=False,
+        comment="この話のプロット。一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所もプロットが持つ", sort_order=285)
     # 話を読むところはどこもプロットの文・場所を使うので、いつも一緒に読む
-    plot: Mapped["Plot | None"] = relationship(back_populates="episode", lazy="selectin")
+    plot: Mapped["Plot"] = relationship(back_populates="episodes", lazy="selectin")
     summary: Mapped["EpisodeSummary | None"] = relationship(lazy="noload", viewonly=True)
 
     letters: Mapped[int] = mapped_column(
@@ -1301,23 +1300,72 @@ class Episode(OriginMixin, ContentBase):
         self.letters = len(value or "")
         return value
 
+    def _plot_row(self) -> "Plot":
+        # 足したばかりで plot_id だけを入れた行も、プロットを読んで返す
+        if self.plot is None:
+            s = object_session(self)
+            assert s is not None and self.plot_id is not None, "話のプロットが無い"
+            self.plot = s.get_one(Plot, self.plot_id)
+        return self.plot
+
+    # 題・時刻は話のプロットが持つ(題はプロットの名前)。話の列には持たず、プロットの列を読み書きする。
+    # 問い合わせの中では、話のプロットの列を引く副問い合わせになる(作品の中の話は時刻の順に並び、空の話は後ろに id 順)
+    @hybrid_property
+    def title(self) -> str:
+        return self._plot_row().name
+
+    @title.inplace.setter
+    def _title_setter(self, value: str) -> None:
+        self._plot_row().name = value
+
+    @title.inplace.expression
+    @classmethod
+    def _title_expression(cls):
+        return select(Plot.name).where(Plot.id == cls.plot_id).correlate_except(Plot).scalar_subquery()
+
+    @hybrid_property
+    def start(self) -> Stamp | None:
+        return self._plot_row().start
+
+    @start.inplace.setter
+    def _start_setter(self, value: Stamp | None) -> None:
+        self._plot_row().start = value
+
+    @start.inplace.expression
+    @classmethod
+    def _start_expression(cls):
+        return select(Plot.start).where(Plot.id == cls.plot_id).correlate_except(Plot).scalar_subquery()
+
+    @hybrid_property
+    def end(self) -> Stamp | None:
+        return self._plot_row().end
+
+    @end.inplace.setter
+    def _end_setter(self, value: Stamp | None) -> None:
+        self._plot_row().end = value
+
+    @end.inplace.expression
+    @classmethod
+    def _end_expression(cls):
+        return select(Plot.end).where(Plot.id == cls.plot_id).correlate_except(Plot).scalar_subquery()
+
     @property
     def plot_text(self) -> str:
-        return self.plot.text if self.plot is not None else ""
+        return self.plot.text
 
     @property
     def location_id(self) -> int | None:
-        return self.plot.location_id if self.plot is not None else None
+        return self.plot.location_id
 
     @property
     def plot_characters(self) -> list["PlotCharacter"]:
         """プロットの登場人物と名前だけ出る人物(`Plot.plot_characters` を読んだときだけ入る)。"""
-        return self.plot.plot_characters if self.plot is not None else []
+        return self.plot.plot_characters
 
     @property
     def location(self) -> Location | None:
         """プロットの場所(`Plot.location` を読んだときだけ入る)。"""
-        return self.plot.location if self.plot is not None else None
+        return self.plot.location
 
 
 class EpisodeTextHistory(Base):

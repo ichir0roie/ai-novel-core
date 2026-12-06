@@ -5,8 +5,7 @@ import { useEffect, useState } from "react";
 import RecordForm, { emptyRecord } from "@/components/RecordForm";
 import { invalidateOptions } from "@/components/ReferenceSelect";
 import { createRecord, type Rec, type TableMeta } from "@/lib/api";
-import { useCopyFromPreviousEpisode } from "@/lib/previousEpisode";
-import { PageTitle, tableMeta } from "@/lib/meta";
+import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, useArgsScope } from "@/lib/scope";
@@ -59,7 +58,6 @@ export default function NewRecordPage() {
     if (meta && value === null) setValue(initialValue(meta, searchParams));
   }, [meta, value, searchParams]);
 
-  useCopyFromPreviousEpisode(value?.story_id, value?.start, setValue, table === "episode");
   // 足す行の時刻は、API が行の欄(作品・人物など)から決める作品の暦で読む。暦が読めるまで欄を出さない
   const scope = useArgsScope(meta && hasStamps(meta) ? value : null);
 
@@ -84,6 +82,7 @@ export default function NewRecordPage() {
 
   useSaveShortcut(() => void submit(), meta !== undefined && value !== null && !busy);
 
+  if (NOT_CREATABLE.has(table)) return <div className="status info">{T.create.notCreatable(table)}</div>;
   if (!meta || value === null || scope === undefined) return <div className="status info">{T.loading}</div>;
 
   const content = (

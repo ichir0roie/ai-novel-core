@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""プロットの登場人物・名前だけ出る人物・場所と、話とプロットの一対一の結び。
+"""プロットの登場人物・名前だけ出る人物・場所。
 
 登場人物も名前だけ出る人物も、本文を書く前に Claude がプロットから決めて結ぶ(`CastEpisode`・`CommitPlot`)。
 本文・プロットの字面からは拾わない(同じ名の別人・語の途中の一致を拾うので)。確定のあとも結び直さない。
@@ -9,23 +9,7 @@ from __future__ import annotations
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
-from db.schema import Character, Episode, Plot, PlotCharacter
-
-
-def plot_of(s: Session, episode: Episode) -> Plot:
-    """話のプロット。まだ無ければ、話の作品・暦・題・時刻で足して結ぶ。"""
-    if episode.plot is not None:
-        return episode.plot
-    if episode.id is None:
-        s.flush()
-    plot = Plot(story_id=episode.story_id, custom_stamp_id=episode.custom_stamp_id, name=episode.title or "", text="",
-                start=episode.start, end=episode.end)
-    s.add(plot)
-    s.flush()
-    episode.plot_id = plot.id
-    episode.plot = plot
-    s.flush()
-    return plot
+from db.schema import Character, Plot, PlotCharacter
 
 
 def cast_characters(plot: Plot | None) -> list[Character]:

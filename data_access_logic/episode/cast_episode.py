@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import CommitEntrypoint, record_of
-from data_access_logic.plot.cast import plot_of, set_characters, set_mentions
+from data_access_logic.plot.cast import set_characters, set_mentions
 from data_access_logic.episode.record import EpisodeRecord
 from data_access_logic.query import common_query
 from db.schema import Character, Episode, Location
@@ -32,7 +32,7 @@ class CastEpisode(CommitEntrypoint):
         record = common_query.get_row(s, Episode, self.episode_id)
         for character_id in [*self.character_ids, *(self.mentioned_character_ids or []), self.viewpoint_character_id]:
             self.check_exists(s, Character, character_id, "character_id")
-        plot = plot_of(s, record)
+        plot = record.plot
         if self.location_id is not None:
             plot.location_id = self.location_id
         if self.viewpoint_character_id is not None:

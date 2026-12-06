@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteMemes, getRecord, labelOf, listRecords, type RecordList } from "@/lib/api";
-import { PageTitle, tableMeta } from "@/lib/meta";
+import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
 import StoryTree from "@/components/StoryTree";
@@ -37,6 +37,7 @@ export default function TablePage() {
   const [reload, setReload] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const bulkDelete = BULK_DELETE[table];
+  const creatable = !NOT_CREATABLE.has(table);
 
   // 並びの既定はテーブルごと(TableMeta.sort / order)。meta が来るまでは決められない
   const params = useMemo(() => {
@@ -224,11 +225,13 @@ export default function TablePage() {
             ))}
           </span>
         )}
-        <Link href={`/tables/${table}/new`}>
-          <button type="button" className="primary">
-            {T.list.add}
-          </button>
-        </Link>
+        {creatable && (
+          <Link href={`/tables/${table}/new`}>
+            <button type="button" className="primary">
+              {T.list.add}
+            </button>
+          </Link>
+        )}
         {bulkDelete && (
           <button type="button" className="danger" disabled={selected.size === 0 || deleting} onClick={removeSelected}>
             {T.list.deleteSelected(selected.size)}

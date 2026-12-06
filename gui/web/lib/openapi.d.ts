@@ -414,27 +414,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/previous_episode": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Previous Episode
-         * @description 作品の中で `before`(時刻)より前の一番後ろの話。`before` が無ければ作品の最後の話。
-         *     話を新しく足す画面が、場所・視点の初期値を写すのに使う
-         */
-        get: operations["previous_episode_api_previous_episode_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/episode_neighbors": {
         parameters: {
             query?: never;
@@ -537,16 +516,6 @@ export interface components {
             /** Bearings */
             bearings: string[];
         };
-        /** EpisodeCharacterLink */
-        EpisodeCharacterLink: {
-            /** Character Id */
-            character_id: number;
-            /**
-             * Mentioned
-             * @default false
-             */
-            mentioned: boolean;
-        };
         /**
          * EpisodeNeighbors
          * @description 作品の中の並び(`common_query.episode_order`)で、その話のすぐ前とすぐ後の話。
@@ -554,50 +523,6 @@ export interface components {
         EpisodeNeighbors: {
             previous?: components["schemas"]["EpisodeTitle"] | null;
             next?: components["schemas"]["EpisodeTitle"] | null;
-        };
-        /** EpisodeRecord */
-        EpisodeRecord: {
-            /** Id */
-            id: number;
-            /**
-             * Origin
-             * @default user
-             */
-            origin: string;
-            /** Story Id */
-            story_id: number;
-            /** Custom Stamp Id */
-            custom_stamp_id?: number | null;
-            /** Title */
-            title: string;
-            /** Start */
-            start?: string | null;
-            /** End */
-            end?: string | null;
-            /** Viewpoint Character Id */
-            viewpoint_character_id?: number | null;
-            /** Location Id */
-            location_id?: number | null;
-            /** Letters */
-            letters: number;
-            /** Plot Text */
-            plot_text: string;
-            /**
-             * Instruction
-             * @default
-             */
-            instruction: string;
-            /** Main Text */
-            main_text: string;
-            /** Plot Id */
-            plot_id?: number | null;
-            /** Character Ids */
-            readonly character_ids: number[];
-            /**
-             * Mentioned Character Ids
-             * @description この話に登場せず、プロット・本文に名前が出るだけの人物
-             */
-            readonly mentioned_character_ids: number[];
         };
         /** EpisodeTitle */
         EpisodeTitle: {
@@ -727,6 +652,8 @@ export interface components {
             story_name: string | null;
             /** In Story */
             in_story: boolean;
+            /** Plot Id */
+            plot_id: number;
             /** Event Ids */
             event_ids: number[];
         };
@@ -768,7 +695,7 @@ export interface components {
         };
         /**
          * OverviewPlot
-         * @description プロット。話の付いたプロットは話の時刻に置く(プロット自身の時刻は話の付かないものだけ使う)。
+         * @description プロット。話の題・時刻はプロットの名前・時刻なので、話の付いたプロットも話もプロットの時刻に置く。
          */
         OverviewPlot: {
             /** Id */
@@ -781,8 +708,8 @@ export interface components {
             end: string | null;
             /** Parent Plot Id */
             parent_plot_id: number | null;
-            /** Episode Id */
-            episode_id: number | null;
+            /** Episode Ids */
+            episode_ids: number[];
             /** Story Id */
             story_id: number;
             /** In Story */
@@ -1866,38 +1793,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OverviewResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    previous_episode_api_previous_episode_get: {
-        parameters: {
-            query: {
-                story_id: number;
-                before?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeRecord"] | null;
                 };
             };
             /** @description Validation Error */

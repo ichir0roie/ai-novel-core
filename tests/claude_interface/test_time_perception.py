@@ -10,7 +10,7 @@ from data_access_logic.step import run_json
 from db.guard import _jsonable, restored_value
 from db.schema import (
     Character, CharacterHistory, CharacterHistoryKnower, CharacterLocation, CharacterParameter, CharacterSkill, CharacterSkillHistory,
-    CharacterSpeech, Episode, Event, Location, Story, get_env_session,
+    CharacterSpeech, Event, Location, Plot, Story, get_env_session,
 )
 from db.stamp import Calendar, Stamp, using_calendar
 from gui.api import interface
@@ -110,7 +110,7 @@ def test_session_turn_tells_now_and_the_gap_since_the_last_turn(long_day):
 
 
 def test_revert_snapshots_keep_the_western_time_whatever_the_calendar(long_day):
-    column = Episode.__table__.columns["start"]
+    column = Plot.__table__.columns["start"]
     with using_calendar(long_day.calendar):
         start = Stamp(1592, 3, 15, 26)
         kept = _jsonable(start)

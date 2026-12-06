@@ -15,7 +15,7 @@ description: 登場人物を一人呼び出し、その人物が出た一番新�
 1. **人物の id を引く**: 名前から引く(web は `/api/tables/character/options?q=<名>`、手元は `select id, name from character where name like '%<名>%'`)。同じ名が複数あれば、どれかを尋ねる
 2. **一番新しい話を引く**: その人物が登場人物(`mentioned` でない)として結ばれ、本文のある話のうち、時刻(`start`)が一番新しいもの
    - web: `curl -sS -H "$h" "$api/api/tables/episode/records?sort=start&order=desc&limit=500" | jq -c '[.items[] | select((.character_ids | index(<人物id>)) and .letters > 0)][0] | {id, title, start, story_id}'`(`.total` が 500 を超えていれば `offset` で続きも読む)
-   - 手元: `select e.id, e.title, e.start, e.story_id from episode e join plot_character pc on pc.plot_id = e.plot_id where pc.character_id = <人物id> and not pc.mentioned and e.main_text <> '' order by e.start desc limit 1`
+   - 手元: `select e.id, p.name as title, p.start, e.story_id from episode e join plot p on p.id = e.plot_id join plot_character pc on pc.plot_id = e.plot_id where pc.character_id = <人物id> and not pc.mentioned and e.main_text <> '' order by p.start desc limit 1`(話の題・時刻は話のプロットの `name`・`start`)
    - ユーザが話を名指ししたら(「call ep61 イルウェン」「ep61 のイルウェンを呼んで」)、その話を使う
    - 本文のある話が一つも無ければ始めず、そう伝え、「call <人物名> <歳>」なら呼べると添える
 3. **その話で人物の身に起きたことをまとめる**: `episode.read_episode_texts.ReadEpisodeTexts` `{"episode_ids":[<話id>]}` で本文(`main_text`)を読み、その人物が見た・聞いた・したことだけを、その人物の目から数行にまとめる(ほかの人物の内心、その人物のいない場面は入れない)。年の数は書かない(人物役は `knowledge` の「いま」で月日・時間帯を受け取る)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""動きの見取り図(`/overview`)の元データ。選んだ章の話の期間を軸に、その期間の話・プロット(どの作品のものも)と出来事を俯瞰する。
+"""動きの見取り図(`/overview`)の元データ。選んだ章の話・プロットの期間を軸に、その期間の話・プロット(どの作品のものも)と出来事を俯瞰する。
 
-出来事は作品に結ばないので、章に関わらず期間の重なるものをすべて出す。プロットは話の付いたものも付かないものも出し、
-話の付いたプロットは話の時刻に置く。
+出来事は作品に結ばないので、章に関わらず期間の重なるものをすべて出す。プロットは話の付いたものも付かないものも、
+プロット自身の時刻に置く(話は話の時刻に、プロットの子として置く)。
 """
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from collections import Counter, defaultdict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from data_access_logic.plot.timing import PLOT_END, PLOT_START, plot_span, plots_select
 from data_access_logic.query import common_query
 from db.schema import (
     ChangeOp, Character, CharacterLocation, Episode, EpisodeEvent, Event, Expansion, ExpansionChange, IdeaHistory, Location,
@@ -39,7 +38,7 @@ def _text(value: Stamp | None) -> str | None:
 
 def _window(spans: list[tuple[Stamp, Stamp | None]]) -> tuple[Stamp, Stamp]:
     if not spans:
-        raise ValueError("この章には時刻のある話が無いので、期間を決められない")
+        raise ValueError("この章には時刻のある話もプロットも無いので、期間を決められない")
     return min(start for start, _ in spans), max(end or start for start, end in spans)
 
 
@@ -51,12 +50,14 @@ def _invited_names(prompt: str) -> list[str]:
 
 
 def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp | None = None) -> OverviewResponse:
-    """`since`〜`until` に掛かる話と出来事。省いた端は章の話の始まり・終わり。画面は章の期間だけを軸に並べる"""
+    """`since`〜`until` に掛かる話・プロットと出来事。省いた端は章の話・プロットの始まり・終わり。画面は章の期間だけを軸に並べる"""
     story = common_query.get_row(s, Story, story_id)
     chapter_ids = common_query.descendant_story_ids(s, story_id)
-    episode_spans = s.execute(select(Episode.start, Episode.end)
-                              .where(Episode.story_id.in_(chapter_ids), Episode.start.is_not(None))).all()
-    chapter_since, chapter_until = _window([(start, end) for start, end in episode_spans if start is not None])
+    spans = [*s.execute(select(Episode.start, Episode.end)
+                        .where(Episode.story_id.in_(chapter_ids), Episode.start.is_not(None))).all(),
+             *s.execute(select(Plot.start, Plot.end)
+                        .where(Plot.story_id.in_(chapter_ids), Plot.start.is_not(None))).all()]
+    chapter_since, chapter_until = _window([(start, end) for start, end in spans if start is not None])
     since = since or chapter_since
     until = until or chapter_until
 
@@ -72,20 +73,19 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
         linked[episode_id].append(event_id)
     episodes = [OverviewEpisode(id=episode.id, title=episode.title, start=str(episode.start), end=_text(episode.end),
                                 story_id=episode.story_id, story_name=story_names.get(episode.story_id),
-                                in_story=episode.story_id in chapter_ids, event_ids=linked[episode.id])
+                                in_story=episode.story_id in chapter_ids, plot_id=episode.plot_id, event_ids=linked[episode.id])
                 for episode in found if episode.start is not None]
 
     found_plots = s.scalars(
-        plots_select().options(selectinload(Plot.plot_characters), selectinload(Plot.episode), joinedload(Plot.location))
-        .where(PLOT_START.is_not(None), PLOT_START <= until, PLOT_END >= since)
-        .order_by(PLOT_START, Plot.id).execution_options(populate_existing=True)).all()
+        select(Plot).options(selectinload(Plot.plot_characters), selectinload(Plot.episodes), joinedload(Plot.location))
+        .where(Plot.start.is_not(None), Plot.start <= until, func.coalesce(Plot.end, Plot.start) >= since)
+        .order_by(Plot.start, Plot.id).execution_options(populate_existing=True)).all()
     plots = []
     for plot in found_plots:
-        start, end = plot_span(plot)
-        assert start is not None
+        assert plot.start is not None
         plots.append(OverviewPlot(
-            id=plot.id, name=plot.episode.title if plot.episode is not None else plot.name, start=str(start), end=_text(end),
-            parent_plot_id=plot.parent_plot_id, episode_id=plot.episode.id if plot.episode is not None else None,
+            id=plot.id, name=plot.name, start=str(plot.start), end=_text(plot.end),
+            parent_plot_id=plot.parent_plot_id, episode_ids=[episode.id for episode in plot.episodes],
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
             location_name=None if plot.location is None else plot.location.name, origin=plot.origin, text=plot.text,
             character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned]))

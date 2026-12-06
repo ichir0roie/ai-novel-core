@@ -348,16 +348,6 @@ export default function StoryTree() {
             >
               {T.storyTree.addChild}
             </button>
-            <button
-              type="button"
-              className="context-menu-item"
-              onClick={(e) => {
-                setMenu(null);
-                openPage(`/tables/episode/new?story_id=${menu.node.id}`, e);
-              }}
-            >
-              {T.storyTree.addEpisode}
-            </button>
           </div>
         </>
       )}

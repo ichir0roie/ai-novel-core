@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, SerializeAsAny, model_serializer
 from sqlalchemy import Column, ColumnElement, func, inspect as sa_inspect, or_, select
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from data_access_logic.character.location_characters import location_character_ids
@@ -158,7 +159,8 @@ def _filter_value(column: Column, value: str) -> Any:
 
 def _ordering(model: type[Base], sort: str, order: str) -> list[ColumnElement[Any] | InstrumentedAttribute[Any]]:
     column = model.__table__.columns.get(sort)
-    if column is None:
+    # 話の題・時刻は話のプロットの列を写した属性(`Episode.start` など)で、列ではないが並べられる
+    if column is None and not isinstance(sa_inspect(model).all_orm_descriptors.get(sort), hybrid_property):
         raise UnknownFieldError(f"{model.__tablename__} に列 {sort} は無い")
     key = getattr(model, sort)
     desc = order == "desc"

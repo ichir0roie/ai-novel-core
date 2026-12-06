@@ -67,7 +67,9 @@ def column_meta(column: Column, field: FieldInfo | None, section: bool = False, 
         readonly=readonly or column.primary_key, comment=column.comment)
 
 
-# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の画面で今までどおり直せるよう、話の入口が受けてプロットに書く
+# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の画面で今までどおり直せるよう、話の入口が受けてプロットに書く。
+# 題・時刻は欄の頭に、プロットの文・場所は後ろに置く
+_PLOT_HEAD_COLUMNS = {"title": Plot.__table__.c.name, "start": Plot.__table__.c.start, "end": Plot.__table__.c.end}
 _PLOT_COLUMNS = {"plot_text": Plot.__table__.c.text, "location_id": Plot.__table__.c.location_id}
 
 
@@ -79,7 +81,7 @@ _SHOWN_IN_CHILD_LISTS = {"character": ("start", "end")}
 def _extra_columns(spec: TableSpec) -> list[ColumnMeta]:
     """入口が列の外で受け取る欄(出来事の当事者など)。足す入口にしか無い欄は足すときだけ渡せる。"""
     skipped = {"id", *spec.model.__table__.columns.keys(), *spec.model.CHILD_LISTS, *_SHOWN_IN_CHILD_LISTS.get(spec.name, ()),
-               *(_PLOT_COLUMNS if spec.name == "episode" else ())}
+               *((*_PLOT_COLUMNS, *_PLOT_HEAD_COLUMNS) if spec.name == "episode" else ())}
     writer = writer_of(spec.name)
     create_fields, update_fields = writer.create_form.model_fields, writer.update_form.model_fields
     extras = [field_meta(key, field, create_only=key not in update_fields)
@@ -120,6 +122,10 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
                            markdown=column.key not in plain_text_columns, side=column.key in side_columns)
         (long if meta.section else plain).append(meta)
     if spec.name == "episode":
+        head = [column_meta(column, create_fields.get(key)).model_copy(update={"key": key})
+                for key, column in _PLOT_HEAD_COLUMNS.items()]
+        # id の後ろに置く
+        plain = [*(meta for meta in plain if meta.key == "id"), *head, *(meta for meta in plain if meta.key != "id")]
         for key, column in _PLOT_COLUMNS.items():
             meta = column_meta(column, create_fields.get(key), section=key == "plot_text", side=key in side_columns)
             (long if meta.section else plain).append(meta.model_copy(update={"key": key}))

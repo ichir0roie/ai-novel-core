@@ -83,7 +83,7 @@ db の作品・話より先になろうに投稿してあった小説・部分�
    .venv/bin/python -m tool.narou post --episode <話id>
    ```
 
-   入力の画面にサブタイトル(`episode.title`)と本文(`episode.main_text`)を入れ(編集なら確認の画面まで進み)、スクショを `.cache/narou/episode-<話id>-confirm.png` に撮って止まる
+   入力の画面にサブタイトル(話のプロットの `name`。入口では話の `title`)と本文(`episode.main_text`)を入れ(編集なら確認の画面まで進み)、スクショを `.cache/narou/episode-<話id>-confirm.png` に撮って止まる
 2. スクショを Read で見て、サブタイトル・本文の頭と終わりが入っているかを確かめる。投稿してよいかはユーザに聞かない(投稿・書き換えを頼まれた時点で認められている)。入っていなければ止めて知らせる
 3. `--submit` を付けて回し直す
 

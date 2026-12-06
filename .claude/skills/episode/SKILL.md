@@ -31,7 +31,7 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 
 | すること | 入口の id | 引数 |
 | --- | --- | --- |
-| 話の枠を足す・プロットを直す・本文を確定する | `episode.commit_episode.CommitEpisode` | `{'episode': {…}}`。新しい枠は `{'story_id': …, 'start': '<年/月/日>', 'character_ids': […]}`、既存の話は `'id': …` と変える欄だけ(渡した欄だけが直る)。`plot_text` はプロットの全文(スクラッチパッドのファイルに置いて読む)。確定のあとに AI は回らない |
+| 話の枠を足す・プロットを直す・本文を確定する | `episode.commit_episode.CommitEpisode` | `{'episode': {…}}`。新しい枠はプロットから作る `{'plot_id': …}`(作品・暦はプロットのもの、題・時刻は省けばプロットのもの。プロットは先に `plot.commit_plot.CommitPlot` `{'plot': {'story_id': …, 'name': …, 'start': '<年/月/日>', 'character_ids': […]}}` で足す)、既存の話は `'id': …` と変える欄だけ(渡した欄だけが直る)。`plot_text` はプロットの全文(スクラッチパッドのファイルに置いて読む)。確定のあとに AI は回らない |
 | 登場人物・場所を決める材料を読む | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |
 | 登場人物が関わった直近の話を読む(本文は人物ごとの一番新しい話だけ) | `episode.read_cast_episodes.ReadCastEpisodes` | `{'episode_id': …}`(話の登場人物と名前だけ出る人物)か、`'character_ids': […]` を足してその人物だけ |
 | 話を id で読む(本文まで) | `episode.read_episode_texts.ReadEpisodeTexts` | `{'episode_ids': […]}` |
@@ -76,7 +76,7 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 
 1. **話の行を用意する**
    - 本文の無い枠(id を頼まれた): その行を使う。時刻(`start`)が空なら、前後の話から決めて先に入れる
-   - 新しい話: 作品の話の並び(`ReadEpisodes`)を引き、同じ時刻の話が無いか確かめてから、`CommitEpisode` で枠を足す(`story_id`・`start`・頼まれた人物の `character_ids`。作者がチャットでプロットを渡したか、書くよう頼んだときは、`plot_text` に入れる)
+   - 新しい話: 作品の話の並び(`ReadEpisodes`)を引き、同じ時刻の話が無いか確かめてから、`CommitPlot` でプロットを足し(`story_id`・`name`・`start`・頼まれた人物の `character_ids`。作者がチャットでプロットを渡したか、書くよう頼んだときは、`text` に入れる)、`CommitEpisode` に `plot_id` を渡して枠を作る。作者が置いた話の付いていないプロットから書くよう頼まれたら、そのプロットの `plot_id` で枠を作る
    - 出来事から話を起こすときは、出来事の時刻・場所・当事者を写し、本文をプロットにする(時刻は `.claude/docs/db.md` の「時刻を読む・写す」)。元の出来事は手順 4 で「取り込み」として結ぶ
    - 作品・人物・場所は名前で頼まれても、引いた id を使う
 2. **人物の関わった話を読む**

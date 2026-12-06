@@ -35,7 +35,7 @@ class EpisodeCharacterLink(Material):
 class EpisodeRecord(EpisodeRow):
     LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Episode.plot).selectinload(Plot.plot_characters),)
 
-    plot_id: int | None = None
+    plot_id: int
     # 登場人物は話のプロットが持つ
     plot_characters: list[EpisodeCharacterLink] = Field(exclude=True)
 
@@ -44,7 +44,7 @@ class EpisodeRecord(EpisodeRow):
     def _from_dumped(cls, value: Any) -> Any:
         if isinstance(value, Episode):
             return {**{key: getattr(value, key) for key in EpisodeRow.model_fields}, "plot_id": value.plot_id,
-                    "plot_characters": value.plot.plot_characters if value.plot is not None else []}
+                    "plot_characters": value.plot.plot_characters}
         # API(`/api/steps`)が JSON にして返した形(`character_ids`)からも読み直せるように
         if isinstance(value, dict) and "plot_characters" not in value and "character_ids" in value:
             return {**value, "plot_characters": [
