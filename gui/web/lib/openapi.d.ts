@@ -589,6 +589,8 @@ export interface components {
             instruction: string;
             /** Main Text */
             main_text: string;
+            /** Plot Id */
+            plot_id?: number | null;
             /** Character Ids */
             readonly character_ids: number[];
             /**

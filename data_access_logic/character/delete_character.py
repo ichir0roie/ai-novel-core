@@ -11,7 +11,7 @@ from data_access_logic.query import common_query
 from db.schema import (
     Character, CharacterDay, CharacterHistoryKnower, CharacterMotivation, CharacterNuance, CharacterRelation,
     CharacterSkillHistoryKnower, CharacterSpeech, Episode, EpisodeCharacter, EventAction, EventCharacter, Expansion,
-    IdeaHistoryKnower, LocationHistoryKnower,
+    IdeaHistoryKnower, LocationHistoryKnower, PlotCharacter,
 )
 
 
@@ -35,15 +35,18 @@ class DeleteCharacter(CommitEntrypoint):
         record = common_query.get_row(s, Character, self.character_id)
         if s.scalars(select(EventCharacter.id).where(EventCharacter.character_id == record.id)).first() is not None:
             raise ValueError(f"character_id={record.id} は出来事の当事者になっている。先に出来事から外す")
-        episode_id = s.scalars(select(Episode.id).where(or_(
-            Episode.viewpoint_character_id == record.id,
-            Episode.id.in_(select(EpisodeCharacter.episode_id).where(
-                EpisodeCharacter.character_id == record.id, EpisodeCharacter.mentioned.is_(False)))))).first()
+        episode_id = s.scalars(select(Episode.id).where(Episode.viewpoint_character_id == record.id)).first()
         if episode_id is not None:
-            raise ValueError(f"character_id={record.id} は話 id={episode_id} の登場人物か視点になっている。先に話から外す")
+            raise ValueError(f"character_id={record.id} は話 id={episode_id} の視点になっている。先に話から外す")
+        plot_id = s.scalars(select(PlotCharacter.plot_id).where(
+            PlotCharacter.character_id == record.id, PlotCharacter.mentioned.is_(False))).first()
+        if plot_id is not None:
+            raise ValueError(f"character_id={record.id} はプロット id={plot_id} の登場人物になっている。先にプロットから外す")
 
         deleted = DeletedCharacter.model_validate(record)
         # 期間ごとの値・説明の変化・出自と居場所は selectin で読まれ、cascade で消える。それ以外は先に消す
+        s.execute(delete(PlotCharacter).where(PlotCharacter.character_id == record.id))
+        # プロットへ写す前の結びの表が消えるまでは、そちらの行も消す
         s.execute(delete(EpisodeCharacter).where(EpisodeCharacter.character_id == record.id))
         # 話から外した人物のセリフの行も、話の登場人物の結びとは別に残っている
         s.execute(delete(CharacterSpeech).where(CharacterSpeech.character_id == record.id))

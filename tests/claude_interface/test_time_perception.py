@@ -10,10 +10,11 @@ from data_access_logic.step import run_json
 from db.guard import _jsonable, restored_value
 from db.schema import (
     Character, CharacterHistory, CharacterHistoryKnower, CharacterLocation, CharacterParameter, CharacterSkill, CharacterSkillHistory,
-    CharacterSpeech, Episode, EpisodeCharacter, Event, Location, Story, get_env_session,
+    CharacterSpeech, Episode, Event, Location, Story, get_env_session,
 )
 from db.stamp import Calendar, Stamp, using_calendar
 from gui.api import interface
+from tool.test.episodes import episode_with_plot
 
 CALENDAR = {"name": "テスト長日暦", "offset": "5000/01/01", "hours_per_day": 27, "days_per_week": 7,
             "months": [{"days": 31}] * 12}
@@ -58,12 +59,9 @@ def long_day() -> Iterator[LongDay]:
                              knowers=[CharacterHistoryKnower(knower_id=character.id)])]
         s.add(CharacterSkill(character_id=character.id, name="外套", kind="装い", text="", histories=[
             CharacterSkillHistory(start="1591/03/15 26:00", description="灰色の外套")]))
-        previous = Episode(story_id=story.id, custom_stamp_id=record["id"], title="前の夜", plot_text="", main_text="", start="1592/02/10 10:00")
-        episode = Episode(story_id=story.id, custom_stamp_id=record["id"], title="長い夜", plot_text="", main_text="", start="1592/03/15 26:00",
-                          location_id=town.id)
-        s.add_all([previous, episode])
-        s.flush()
-        s.add(EpisodeCharacter(episode_id=episode.id, character_id=character.id))
+        previous = episode_with_plot(s, story.id, "前の夜", custom_stamp_id=record["id"], start="1592/02/10 10:00")
+        episode = episode_with_plot(s, story.id, "長い夜", location_id=town.id, character_ids=[character.id],
+                                    custom_stamp_id=record["id"], start="1592/03/15 26:00")
         s.add(CharacterSpeech(episode_id=previous.id, character_id=character.id, position=0, verbatim="ここを通して",
                               vivid="通してと頼んだ", vague="何か頼んだ", source_hash=""))
         s.add(Event(name="市の喧嘩", text="市で喧嘩があった", hidden=False, custom_stamp_id=record["id"], time="1592/03/15 25:00",

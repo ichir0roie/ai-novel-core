@@ -11,15 +11,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from data_access_logic.query import common_query
-from db.schema import Episode, EpisodeCharacter, Event, EventCharacter
+from db.schema import Episode, Event, EventCharacter, Plot, PlotCharacter
 
 
 def story_character_ids(s: Session, story_id: int) -> list[int]:
-    """作品の話の登場人物と、話の期間の出来事の当事者。出てくる回数(話と出来事の数)の多い順、同じ回数は id の順"""
+    """作品のプロットの登場人物と、話の期間の出来事の当事者。出てくる回数(プロットと出来事の数)の多い順、同じ回数は id の順"""
     story_ids = common_query.descendant_story_ids(s, common_query.story_path_ids(s, story_id)[0])
     counts = Counter(s.scalars(
-        select(EpisodeCharacter.character_id).join(Episode, Episode.id == EpisodeCharacter.episode_id)
-        .where(Episode.story_id.in_(story_ids))).all())
+        select(PlotCharacter.character_id).join(Plot, Plot.id == PlotCharacter.plot_id)
+        .where(Plot.story_id.in_(story_ids), PlotCharacter.mentioned.is_(False))).all())
     since, until = s.execute(
         select(func.min(Episode.start), func.max(func.coalesce(Episode.end, Episode.start)))
         .where(Episode.story_id.in_(story_ids))).one()

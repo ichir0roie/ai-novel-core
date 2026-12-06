@@ -13,20 +13,20 @@ from data_access_logic.event.summary import events_of
 from data_access_logic.location.models import LocationMaterial
 from data_access_logic.query import common_query
 from data_access_logic.summary_targets import SummaryTargets
-from db.schema import Episode, EpisodeCharacter, Event, Location
+from db.schema import Episode, Event, Location, Plot, PlotCharacter
 from db.stamp import Stamp
 
 
 def load_episode(s: Session, episode_id: int) -> Episode:
-    """作品・場所・視点・登場人物(名前だけ出る人物も)を読んだ話の行。"""
+    """作品・視点と、プロットの場所・登場人物(名前だけ出る人物も)を読んだ話の行。"""
     episode = s.scalar(
         select(Episode)
         .where(Episode.id == episode_id)
         .options(
             joinedload(Episode.story),
-            joinedload(Episode.location),
             joinedload(Episode.viewpoint_character),
-            selectinload(Episode.episode_characters).joinedload(EpisodeCharacter.character),
+            selectinload(Episode.plot).options(
+                joinedload(Plot.location), selectinload(Plot.plot_characters).joinedload(PlotCharacter.character)),
         )
         .execution_options(populate_existing=True)
     )

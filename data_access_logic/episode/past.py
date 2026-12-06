@@ -1,11 +1,11 @@
 """話より前の話の読み出し(前後の話の時刻・人物が関わった話)。"""
 
 from sqlalchemy import Select, or_, select
-from sqlalchemy.orm import Session, defer, joinedload
+from sqlalchemy.orm import Session, joinedload
 
 from data_access_logic import constants
 from data_access_logic.episode.models import CastAppearance, CharacterEpisodeText
-from db.schema import Episode, EpisodeCharacter, Story
+from db.schema import Episode, Plot, PlotCharacter, Story
 from db.stamp import Stamp
 
 
@@ -42,14 +42,15 @@ def recent_appearances(s: Session, episode: Episode, character_id: int) -> list[
     """人物がこの話より前に関わった話(作品を問わない)のうち、新しい `constants.EPISODE_RECENT_APPEARANCE_COUNT` 話を
     本文つきで。新しい順。プロットは読まない。"""
     links = s.scalars(
-        _past(select(EpisodeCharacter).join(EpisodeCharacter.episode), episode)
-        .where(EpisodeCharacter.character_id == character_id)
-        .options(joinedload(EpisodeCharacter.episode).options(defer(Episode.plot_text), joinedload(Episode.story)),
-                 joinedload(EpisodeCharacter.character))
+        _past(select(PlotCharacter).join(PlotCharacter.plot).join(Episode, Episode.plot_id == Plot.id), episode)
+        .where(PlotCharacter.character_id == character_id)
+        .options(joinedload(PlotCharacter.plot).joinedload(Plot.episode).joinedload(Episode.story),
+                 joinedload(PlotCharacter.character))
         .limit(constants.EPISODE_RECENT_APPEARANCE_COUNT)
         .execution_options(populate_existing=True)
     ).all()
-    return [CharacterEpisodeText.model_validate(link) for link in links]
+    return [CharacterEpisodeText(character=link.character, mentioned=link.mentioned, episode=link.plot.episode)
+            for link in links]
 
 
 def cast_appearances(s: Session, episode: Episode, character_ids: list[int]) -> list[CastAppearance]:

@@ -98,7 +98,7 @@ with writing('user', <展開id>), get_env_session() as s, s.begin():
 この段では行を直さない。
 
 1. **作品を読む**: 作品の名前・筋書き(`text`)すべてと、子の章・外伝(`ListStories` の `parent_story_id`)を読む
-2. **話の並びを読む**: `ReadEpisodes` `{'story_id': …, 'count': 500, 'text': False}`(子の作品のぶんも)。登場人物・名前だけ出る人物は、web は表の API の `episode` の行の `character_ids`・`mentioned_character_ids`、手元は `episode_character`。プロットは `ReadEpisodeTexts` `{'episode_ids': […]}` の `plot_text` で読む(本文も返るので、出力はスクラッチパッドへ書き出す)
+2. **話の並びを読む**: `ReadEpisodes` `{'story_id': …, 'count': 500, 'text': False}`(子の作品のぶんも)。登場人物・名前だけ出る人物は、web は表の API の `episode` の行の `character_ids`・`mentioned_character_ids`、手元は話のプロット(`episode.plot_id`)の `plot_character`。プロットは `ReadEpisodeTexts` `{'episode_ids': […]}` の `plot_text` で読む(本文も返るので、出力はスクラッチパッドへ書き出す)
 3. **人物・関係・場所・筋を読む**: 話の人物と `ReadCast` `{'story_id': …}` の顔ぶれを時刻を渡さない `ReadCharacter` で、関係を `ListCharacterRelations` で、話の場所とその親を表の API の `location` で、人物・場所の出来事を `ReadEvents` で読む。これまでの作者の一言(`ListExpansions`)も読む
 4. **整理する**: `<scratchpad>/expand/<作品id>-map.md` に、年表(話と筋の出来事を時刻の順に一行ずつ)・人物・関係・場所・作者の一言・気になる所(下の 2 の 5 の観点で見つけた食い違い)をまとめる。展開のたびに読み直し、変えた分を書き換える
 5. **返す**: 筋書きの要点(三行ほど)・年表・主な人物と関係・気になる所を返し、一言を待つ

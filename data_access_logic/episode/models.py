@@ -39,7 +39,7 @@ class AppearedEpisodeText(AppearedEpisode):
 
 
 class CharacterEpisodeText(Material):
-    """人物が関わった話(`episode_character` の一行)を、本文つきで。"""
+    """人物が関わった話(話のプロットの `plot_character` の一行)を、本文つきで。"""
 
     character: Named
     mentioned: bool

@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, Field, SerializeAsAny, model_serializer
-from sqlalchemy import Column, ColumnElement, func, or_, select
+from sqlalchemy import Column, ColumnElement, func, inspect as sa_inspect, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from data_access_logic.character.location_characters import location_character_ids
@@ -27,7 +27,7 @@ from data_access_logic.story.record import StoryRecord
 from data_access_logic.story.story_characters import story_character_ids
 from db import story_scope
 from db.child_lists import child_model
-from db.schema import Base, Character, Episode, Event, Story
+from db.schema import Base, Character, Episode, Event, Plot, Story
 from db.stamp import using_calendar
 from gui.api.models import Labels, Option, RecordList, RecordResponse
 from gui.api.tables import TABLE_BY_NAME, TableSpec, spec_of, writer_of
@@ -98,7 +98,8 @@ class LocationRelated(Related):
 
 
 def _preview(spec: TableSpec, row: Base) -> str:
-    for name in spec.model.TEXT_COLUMNS:
+    # 話は、話のプロットの文を本文より先に見る
+    for name in (*(("plot_text",) if spec.name == "episode" else ()), *spec.model.TEXT_COLUMNS):
         value = (getattr(row, name) or "").strip()
         if value:
             return clipped(value)
@@ -106,7 +107,9 @@ def _preview(spec: TableSpec, row: Base) -> str:
 
 
 def _summary(spec: TableSpec, row: Base) -> RecordSummary:
-    return RecordSummary(record=spec.record_model.model_validate(row), text_columns=(*spec.model.TEXT_COLUMNS, "text"),
+    # 話のプロットの文(`plot_text`)は話の列ではないが、一覧には載せない長い文
+    return RecordSummary(record=spec.record_model.model_validate(row),
+                         text_columns=(*spec.model.TEXT_COLUMNS, "text", "plot_text"),
                          label=label_of(spec.model, row), preview=_preview(spec, row))
 
 
@@ -119,10 +122,16 @@ def summaries_of(s: Session, spec: TableSpec, rows: Sequence[Base]) -> tuple[lis
 def reference_labels(s: Session, spec: TableSpec, records: list[Material]) -> Labels:
     """参照先(`*_id` の列と、出来事の当事者・話の登場人物)の名前を、参照先のテーブルごとに一回の select で引く。"""
     wanted: dict[str, dict[str, set[int]]] = {}
+    legacy = set(getattr(spec.model, "LEGACY_COLUMNS", ()))
     for column in spec.model.__table__.columns:
+        if column.key in legacy:
+            continue
         for foreign_key in column.foreign_keys:
             ids = {getattr(record, column.key) for record in records} - {None}
             wanted.setdefault(foreign_key.column.table.name, {})[column.key] = ids
+    if spec.model is Episode:
+        wanted.setdefault("location", {})["location_id"] = {
+            record.location_id for record in records if isinstance(record, EpisodeRecord)} - {None}
     if spec.model in (Event, Episode):
         wanted.setdefault("character", {})["character_ids"] = {
             id_ for record in records if isinstance(record, (EventRecord, EpisodeRecord)) for id_ in record.character_ids}
@@ -167,7 +176,10 @@ def _search_condition(spec: TableSpec, q: str) -> ColumnElement[bool]:
         relation, _, column = name.rpartition(".")
         if relation:
             child = child_model(spec.model, relation)
-            conditions.append(getattr(spec.model, relation).any(getattr(child, column).contains(q, autoescape=True)))
+            matched = getattr(child, column).contains(q, autoescape=True)
+            related = getattr(spec.model, relation)
+            conditions.append(related.any(matched) if sa_inspect(spec.model).relationships[relation].uselist
+                              else related.has(matched))
         else:
             conditions.append(getattr(spec.model, name).contains(q, autoescape=True))
     return or_(*conditions)
@@ -231,9 +243,9 @@ def _context_block(s: Session, table: str, rows: Sequence[Base]) -> ContextBlock
 
 
 def _episode_context(s: Session, episode: EpisodeRecord) -> EpisodeContext:
-    """話の時期(start〜end)・場所(location_id)に重なる出来事と、同じ場所に話を置く他の作品。
+    """話の時期(start〜end)・場所(location_id)に重なる出来事と、同じ場所にプロットを置く他の作品。
 
-    人物・場所はここでは拾わない(話の人物は `episode_character`、場所は `location_id` がそのまま持つ)。
+    人物・場所はここでは拾わない(話の人物と場所は、話のプロットが持つ)。
     """
     since = episode.start
     until = episode.end or since
@@ -247,7 +259,7 @@ def _episode_context(s: Session, episode: EpisodeRecord) -> EpisodeContext:
 
     story_conditions = [Story.id != episode.story_id]
     if location_ids:
-        story_conditions.append(Story.id.in_(select(Episode.story_id).where(Episode.location_id.in_(location_ids))))
+        story_conditions.append(Story.id.in_(select(Plot.story_id).where(Plot.location_id.in_(location_ids))))
     stories = s.scalars(select(Story).where(*story_conditions)
                         .order_by(Story.id).limit(_CONTEXT_LIMIT)).all()
 

@@ -1,11 +1,8 @@
 from typing import Annotated
 
 from pydantic import Field, model_validator
-from sqlalchemy import delete, or_
-from sqlalchemy.orm import Session
-
 from data_access_logic.material import Form, References, Timestamp
-from db.schema import EpisodeCharacter, EpisodeEventUse
+from db.schema import EpisodeEventUse
 
 
 class EpisodeCommitForm(Form):
@@ -16,6 +13,7 @@ class EpisodeCommitForm(Form):
     custom_stamp_id: Annotated[int | None, References("custom_stamp")] = Field(
         default=None, description="この行の時刻を数える暦。足すとき省けば作品の暦")
     title: str | None = None
+    # 話のプロット(`plot`)の文。プロットがまだ無ければ、話の作品・時刻で足して結ぶ
     plot_text: str | None = None
     main_text: str | None = None
     # この話の本文・プロットを書くときに足す指示
@@ -23,8 +21,9 @@ class EpisodeCommitForm(Form):
     start: Timestamp | None = None
     end: Timestamp | None = None
     viewpoint_character_id: int | None = None
-    location_id: int | None = None
-    # 渡すと登場人物(`episode_character`)をまるごと置き換える
+    # 話のプロットの場所
+    location_id: Annotated[int | None, References("location")] = None
+    # 渡すと話のプロットの登場人物(`plot_character`)をまるごと置き換える
     character_ids: Annotated[list[int] | None, References("character")] = Field(
         default=None, description="登場人物の id")
 
@@ -59,14 +58,5 @@ class EpisodeCreateForm(EpisodeCommitForm):
     id: None = None
     story_id: int = Field(...)
 
-
-def set_characters(s: Session, episode_id: int, character_ids: list[int]) -> None:
-    """登場人物を置き換える。名前だけ出る人物(`mentioned`)の行は、登場人物になった人物の分だけ消す。"""
-    s.execute(delete(EpisodeCharacter).where(
-        EpisodeCharacter.episode_id == episode_id,
-        or_(EpisodeCharacter.mentioned.is_(False), EpisodeCharacter.character_id.in_(character_ids))))
-    s.add_all([EpisodeCharacter(episode_id=episode_id, character_id=character_id)
-               for character_id in dict.fromkeys(character_ids)])
-    s.flush()
 
 

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from data_access_logic.character.knowledge import KnowledgeSerialized, knowing_time, knowledge_of
 from data_access_logic.entrypoint import SessionEntrypoint
 from data_access_logic.query import common_query
-from db.schema import Episode, EpisodeCharacter
+from db.schema import Episode, PlotCharacter
 from db.stamp import Stamp
 
 
@@ -32,8 +32,9 @@ class ReadKnowledge(SessionEntrypoint):
         plot_text = ""
         scene_ids = None
         if self.episode_id is not None:
-            plot_text = common_query.get_row(s, Episode, self.episode_id).plot_text or ""
+            episode = common_query.get_row(s, Episode, self.episode_id)
+            plot_text = episode.plot_text
             scene_ids = set(s.scalars(
-                select(EpisodeCharacter.character_id).where(EpisodeCharacter.episode_id == self.episode_id)).all())
+                select(PlotCharacter.character_id).where(PlotCharacter.plot_id == episode.plot_id)).all())
         return knowledge_of(s, self.character_id, knowing_time(s, self.episode_id, self.time), plot_text, scene_ids,
                             self.episode_id, with_events=True, with_motivations=True)

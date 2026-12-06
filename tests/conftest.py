@@ -10,7 +10,7 @@ from tool.test import ensure_test_db  # schema より先に読む(db をテス�
 from tool.test.mock_ai_client import MockAIClient
 from db.schema import (
     Character, CharacterHistory, CharacterParameter, CharacterLocation, CharacterRelation, Episode,
-    EpisodeCharacter, Event, EventCharacter, EventSeed, Idea, IdeaHistory, Location, Meme, MemeCategory, Oracle,
+    Event, EventCharacter, EventSeed, Idea, IdeaHistory, Location, Meme, MemeCategory, Oracle, Plot, PlotCharacter,
     Story, engine, get_env_session,
 )
 from data_access_logic.entrypoint import Entrypoint
@@ -117,12 +117,16 @@ def world() -> Iterator[World]:
         child_event = Event(name="テスト取引", text="取引がまとまった",
                             time="1200/04/01 15:00:00", location_id=location.id, parent_event_id=event.id)
         s.add(child_event)
-        episode = Episode(story_id=story.id, title="テスト第一話", plot_text="市で出会う", main_text="市で二人が出会った。",
+        plot = Plot(story_id=story.id, name="テスト第一話", text="市で出会う", location_id=location.id,
+                    start="1200/04/01 12:00:00", end="1200/04/01 18:00:00",
+                    plot_characters=[PlotCharacter(character_id=character.id) for character in characters])
+        s.add(plot)
+        s.flush()
+        episode = Episode(story_id=story.id, title="テスト第一話", main_text="市で二人が出会った。",
                           start="1200/04/01 12:00:00", end="1200/04/01 18:00:00",
-                          viewpoint_character_id=characters[0].id, location_id=location.id)
+                          viewpoint_character_id=characters[0].id, plot_id=plot.id)
         s.add(episode)
         s.flush()
-        s.add_all([EpisodeCharacter(episode_id=episode.id, character_id=character.id) for character in characters])
         idea = Idea(name="テスト魔導", kind="技術", text="テスト用の技術",
                     histories=[IdeaHistory(location_id=location.id, start="1150/01/01", name="テスト術",
                                            detail="都での呼び名")])

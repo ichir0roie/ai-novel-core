@@ -59,7 +59,7 @@ from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at
 from db.schema import (
     Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkillHistory, Episode,
-    Event, IdeaHistory, IdeaHistoryKnower, KnowerMixin, LocationHistory, LocationHistoryKnower, NuanceKind,
+    Event, IdeaHistory, IdeaHistoryKnower, KnowerMixin, LocationHistory, LocationHistoryKnower, NuanceKind, Plot,
 )
 from db.stamp import Calendar, Stamp, active_calendar
 
@@ -483,7 +483,7 @@ def _events(s: Session, character_id: int, time: Stamp) -> list[KnownEvent]:
 
 def _episodes(s: Session, character_id: int, time: Stamp, acting_episode_id: int | None) -> list[KnownEpisode]:
     rows = s.scalars(past_episodes_select(character_id, time, acting_episode_id)
-                     .options(selectinload(Episode.summary), selectinload(Episode.location))
+                     .options(selectinload(Episode.summary), selectinload(Episode.plot).joinedload(Plot.location))
                      .execution_options(populate_existing=True)).all()
     return [KnownEpisode.model_validate(row) for row in reversed(rows)]
 

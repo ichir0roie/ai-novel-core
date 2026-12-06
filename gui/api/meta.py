@@ -12,7 +12,7 @@ from sqlalchemy import inspect as sa_inspect
 
 from data_access_logic.label import LABEL_COLUMNS
 from db.child_lists import child_columns, child_model
-from db.schema import TIMESTAMP_COLUMNS, PolygonType, StampType
+from db.schema import TIMESTAMP_COLUMNS, Plot, PolygonType, StampType
 from gui.api.fields import choices_of, field_meta, members
 from gui.api.models import ChildListMeta, ColumnMeta, TableMeta
 from gui.api.tables import TABLES, TableSpec, writer_of
@@ -67,6 +67,10 @@ def column_meta(column: Column, field: FieldInfo | None, section: bool = False, 
         readonly=readonly or column.primary_key, comment=column.comment)
 
 
+# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の画面で今までどおり直せるよう、話の入口が受けてプロットに書く
+_PLOT_COLUMNS = {"plot_text": Plot.__table__.c.text, "location_id": Plot.__table__.c.location_id}
+
+
 # 表の列でない欄のうち、フォームに出さないもの。人物の誕生・死亡は専用の列を持たず parameters の期間で表すので、
 # 表・モーダルはそちらに出す(値自体は `CharacterRecord` の `start` / `end` として乗る)
 _SHOWN_IN_CHILD_LISTS = {"character": ("start", "end")}
@@ -74,7 +78,8 @@ _SHOWN_IN_CHILD_LISTS = {"character": ("start", "end")}
 
 def _extra_columns(spec: TableSpec) -> list[ColumnMeta]:
     """入口が列の外で受け取る欄(出来事の当事者など)。足す入口にしか無い欄は足すときだけ渡せる。"""
-    skipped = {"id", *spec.model.__table__.columns.keys(), *spec.model.CHILD_LISTS, *_SHOWN_IN_CHILD_LISTS.get(spec.name, ())}
+    skipped = {"id", *spec.model.__table__.columns.keys(), *spec.model.CHILD_LISTS, *_SHOWN_IN_CHILD_LISTS.get(spec.name, ()),
+               *(_PLOT_COLUMNS if spec.name == "episode" else ())}
     writer = writer_of(spec.name)
     create_fields, update_fields = writer.create_form.model_fields, writer.update_form.model_fields
     extras = [field_meta(key, field, create_only=key not in update_fields)
@@ -99,20 +104,26 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     model = spec.model
     sections = set(model.TEXT_COLUMNS)
     # 字数は本文から自動で数えるので、フォームでは直に書けない。出自は書き込むときに守り(`db/guard.py`)が決める
-    readonly_columns = {"origin", *({"letters"} if spec.name == "episode" else ())}
+    # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない
+    readonly_columns = {"origin", *({"letters", "plot_id"} if spec.name == "episode" else ())}
     # AI 生成前のプロットは、AI が書く本文とは並べず、左側の欄の下にスクロール欄で置く
     side_columns = {"plot_text"} if spec.name == "episode" else set()
     # 話の本文は小説の地の文なので、マークダウンとして解釈せずただのテキストとして扱う
     plain_text_columns = {"main_text"} if spec.name == "episode" else set()
     create_fields = writer_of(spec.name).create_form.model_fields
     plain, long = [], []
+    legacy = set(getattr(model, "LEGACY_COLUMNS", ()))
     for column in model.__table__.columns:
-        if column.key in TIMESTAMP_COLUMNS:
+        if column.key in TIMESTAMP_COLUMNS or column.key in legacy:
             continue
         meta = column_meta(column, create_fields.get(column.key), section=column.key in sections,
                            readonly=column.key in readonly_columns,
                            markdown=column.key not in plain_text_columns, side=column.key in side_columns)
         (long if meta.section else plain).append(meta)
+    if spec.name == "episode":
+        for key, column in _PLOT_COLUMNS.items():
+            meta = column_meta(column, create_fields.get(key), section=key == "plot_text", side=key in side_columns)
+            (long if meta.section else plain).append(meta.model_copy(update={"key": key}))
     extras = _extra_columns(spec)
     return plain + [meta for meta in extras if not meta.section] + long + [meta for meta in extras if meta.section]
 

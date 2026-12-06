@@ -1486,6 +1486,17 @@
             "type": "string",
             "title": "Main Text"
           },
+          "plot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plot Id"
+          },
           "character_ids": {
             "items": {
               "type": "integer"

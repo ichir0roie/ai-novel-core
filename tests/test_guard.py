@@ -1,10 +1,10 @@
 """書き手(`db/writer.py`)ごとの守りと、展開の中で変えた行の記録(`db/guard.py`)。"""
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 
 from db.guard import ProtectedRowError
 from db.schema import (
-    Character, CharacterHistory, CharacterLocation, Episode, Expansion, ExpansionChange, Meme, Story,
+    Character, CharacterHistory, CharacterLocation, Episode, Expansion, ExpansionChange, Meme, Plot, Story,
     get_env_session,
 )
 from db.stamp import Stamp
@@ -167,22 +167,42 @@ def _plot(episode_id: int) -> str:
 
 def _write_plot(episode_id: int, plot_text: str) -> None:
     with get_env_session() as s, s.begin():
-        s.get_one(Episode, episode_id).plot_text = plot_text
+        plot = s.get_one(Episode, episode_id).plot
+        assert plot is not None
+        plot.text = plot_text
 
 
 def test_claude_rewrites_the_plot(world):
     """作者の書き手(画面・手元の Claude・web のセッション)は、プロットの本文を書き換えられる。"""
     _write_plot(world.episode_id, "Claude が書き直したプロット")
     assert _plot(world.episode_id) == "Claude が書き直したプロット"
-    with get_env_session() as s, s.begin():
-        s.execute(update(Episode).where(Episode.id == world.episode_id).values(plot_text="一括で書いた"))
-    assert _plot(world.episode_id) == "一括で書いた"
 
 
-def test_ai_writers_cannot_touch_the_plot(world):
-    """AI の書き手(作者モード・人物モード)は、今までどおり話の行に触れない。"""
+def test_author_mode_writes_its_own_plots_only(world):
+    """作者モードの AI は、自分の足したプロットを直せるが、作者のプロットは直せない。"""
+    with writing("ai"), get_env_session() as s, s.begin():
+        plot = Plot(story_id=world.story_id, name="AI の筋", text="AI が足した")
+        s.add(plot)
+        s.flush()
+        plot.text = "AI が直した"
+        plot_id = plot.id
+    with get_env_session() as s:
+        assert s.get_one(Plot, plot_id).text == "AI が直した"
     before = _plot(world.episode_id)
-    for writer in ("ai", "ai_append"):
-        with pytest.raises(ProtectedRowError), writing(writer), get_env_session() as s, s.begin():
-            s.get_one(Episode, world.episode_id).plot_text = "AI が書いたプロット"
+    with pytest.raises(ProtectedRowError), writing("ai"), get_env_session() as s, s.begin():
+        plot = s.get_one(Episode, world.episode_id).plot
+        assert plot is not None
+        plot.text = "AI が書いたプロット"
+    assert _plot(world.episode_id) == before
+
+
+def test_character_mode_cannot_touch_plots(world):
+    """人物モードはプロットを足すことも直すこともできない(人物は出来事で動く)。"""
+    with pytest.raises(ProtectedRowError), writing("ai_append"), get_env_session() as s, s.begin():
+        s.add(Plot(story_id=world.story_id, name="人物の筋", text="足せない"))
+    before = _plot(world.episode_id)
+    with pytest.raises(ProtectedRowError), writing("ai_append"), get_env_session() as s, s.begin():
+        plot = s.get_one(Episode, world.episode_id).plot
+        assert plot is not None
+        plot.text = "人物モードが書いたプロット"
     assert _plot(world.episode_id) == before

@@ -34,13 +34,14 @@ from data_access_logic.expansion.act_models import (
     PeopleForm, PlacePeople, PresentPerson,
 )
 from data_access_logic.idea.context import resolve_ideas
+from data_access_logic.plot.timing import PLOT_END, PLOT_START, plot_span, plot_title, plots_select
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.query import common_query, expansion_query, world_creation_query
 from data_access_logic.summary_targets import SummaryTargets
 from db.schema import (
     CHARACTER_KIND_PERSON, Character, CharacterDay, CharacterLocation, CharacterMotivation, CharacterRelation,
-    CharacterRoutine, Episode, EpisodeCharacter, Event, EventAction, EventCharacter, IdeaHistory, IdeaHistoryKnower,
-    Location, Origin,
+    CharacterRoutine, Event, EventAction, EventCharacter, IdeaHistory, IdeaHistoryKnower,
+    Location, Origin, Plot, PlotCharacter,
 )
 from db.stamp import Stamp, active_calendar
 
@@ -53,8 +54,8 @@ def _cast_of_latest_episode(s: Session) -> list[Character]:
     if episode is None:
         raise ValueError("本文のある話が無いので、動かす人物を決められない。人物を渡す")
     return list(s.scalars(
-        select(Character).join(EpisodeCharacter, EpisodeCharacter.character_id == Character.id)
-        .where(EpisodeCharacter.episode_id == episode.id, EpisodeCharacter.mentioned.is_(False),
+        select(Character).join(PlotCharacter, PlotCharacter.character_id == Character.id)
+        .where(PlotCharacter.plot_id == episode.plot_id, PlotCharacter.mentioned.is_(False),
                Character.kind == CHARACTER_KIND_PERSON)
         .order_by(Character.id)).all())
 
@@ -140,26 +141,29 @@ def _span_hours(start: Stamp, end: Stamp | None) -> int:
 
 
 def _fixed_slots(s: Session, character_id: int, home_id: int, hours: list[Stamp], day_end: Stamp) -> list[FixedSlot]:
-    """作者の話(プロットのあるもの)と出来事のうち、その日に始まり、人物が登場人物・当事者のもの。話を先に埋め、重なる時間は先に埋めた方。"""
-    episodes = s.scalars(
-        select(Episode).where(
-            Episode.start >= hours[0], Episode.start < day_end, Episode.plot_text != "",
-            Episode.episode_characters.any(
-                (EpisodeCharacter.character_id == character_id) & EpisodeCharacter.mentioned.is_(False)))
-        .order_by(Episode.start, Episode.id)).all()
+    """プロット(文のあるもの。話の付かない世界の動きも)と作者の出来事のうち、その日に始まり、人物が登場人物・当事者のもの。
+    プロットを先に埋め、重なる時間は先に埋めた方。"""
+    plots = s.scalars(
+        plots_select().where(
+            PLOT_START >= hours[0], PLOT_START < day_end, Plot.text != "",
+            Plot.plot_characters.any(
+                (PlotCharacter.character_id == character_id) & PlotCharacter.mentioned.is_(False)))
+        .options(selectinload(Plot.episode)).order_by(PLOT_START, Plot.id)).all()
     events = s.scalars(
         select(Event).where(
             Event.origin == Origin.USER, Event.time >= hours[0], Event.time < day_end,
             Event.event_characters.any(EventCharacter.character_id == character_id))
         .order_by(Event.time, Event.id)).all()
     slots: dict[int, FixedSlot] = {}
-    for episode in episodes:
-        assert episode.start is not None
-        first = _hour_index(hours, episode.start)
-        for hour in range(first, min(first + _span_hours(episode.start, episode.end), len(hours))):
+    for plot in plots:
+        start, end = plot_span(plot)
+        assert start is not None
+        first = _hour_index(hours, start)
+        for hour in range(first, min(first + _span_hours(start, end), len(hours))):
             slots.setdefault(hour, FixedSlot(
-                hour=hour, location_id=episode.location_id or home_id, episode_id=episode.id,
-                label=f"話「{episode.title}」: {episode.plot_text[:constants.DAY_FIXED_LABEL_LETTERS]}"))
+                hour=hour, location_id=plot.location_id or home_id,
+                episode_id=plot.episode.id if plot.episode is not None else None,
+                label=f"{plot_title(plot)}: {plot.text[:constants.DAY_FIXED_LABEL_LETTERS]}"))
     for event in events:
         first = _hour_index(hours, event.time)
         for hour in range(first, min(first + _span_hours(event.time, event.end), len(hours))):
@@ -500,32 +504,35 @@ def need_motivations(s: Session, form: NeedMotivationForm) -> list[CharacterMoti
     return [CharacterMotivationRecord.model_validate(row) for row in added]
 
 
-def _distance_days(episode: Episode, time: Stamp) -> int:
-    assert episode.start is not None
-    end = episode.end or episode.start
-    if episode.start <= time <= end:
+def _distance_days(plot: Plot, time: Stamp) -> int:
+    start, end = plot_span(plot)
+    assert start is not None
+    end = end or start
+    if start <= time <= end:
         return 0
-    return min(abs(time.days_until(episode.start)), abs(time.days_until(end)))
+    return min(abs(time.days_until(start)), abs(time.days_until(end)))
 
 
 def related_episodes(s: Session, characters: list[Character], time: Stamp) -> list[NarratedEpisode]:
-    """その日の前後 `ACT_NARRATOR_EPISODE_DAYS` 日にかかる、プロットつきの話のうち、`characters` の誰かが登場人物に結ばれているか、
-    プロットに名前の出る話。近い話から上限まで取り、時刻の順に返す。作品は問わない(人物が出る話はどの章のプロットにも逆らわせない)。"""
+    """その日の前後 `ACT_NARRATOR_EPISODE_DAYS` 日にかかる、文のあるプロット(話の付かない世界の動きも)のうち、`characters` の誰かが
+    登場人物に結ばれているか、文に名前の出るもの。近いものから上限まで取り、時刻の順に返す。作品は問わない
+    (人物が出るプロットはどの章のものにも逆らわせない)。"""
     since = time.plus_days(-constants.ACT_NARRATOR_EPISODE_DAYS)
     until = time.plus_days(constants.ACT_NARRATOR_EPISODE_DAYS)
     ids = {character.id for character in characters}
     names = [character.name for character in characters if character.name]
-    episodes = [episode for episode in s.scalars(
-        select(Episode).options(selectinload(Episode.episode_characters))
-        .where(Episode.start.is_not(None), Episode.plot_text != "", Episode.start <= until,
-               func.coalesce(Episode.end, Episode.start) >= since)
-        .order_by(Episode.start, Episode.id).execution_options(populate_existing=True)).all()
-        if any(link.character_id in ids and not link.mentioned for link in episode.episode_characters)
-        or any(name in episode.plot_text for name in names)]
-    nearest = sorted(episodes, key=lambda episode: (_distance_days(episode, time), episode.id))
-    chosen = sorted(nearest[:constants.ACT_NARRATOR_EPISODE_LIMIT], key=lambda episode: (episode.start, episode.id))
-    return [NarratedEpisode(id=episode.id, title=episode.title, start=episode.start, end=episode.end,
-                            plot_text=episode.plot_text, written=bool(episode.main_text.strip())) for episode in chosen]
+    plots = [plot for plot in s.scalars(
+        plots_select().options(selectinload(Plot.plot_characters), selectinload(Plot.episode))
+        .where(PLOT_START.is_not(None), Plot.text != "", PLOT_START <= until, PLOT_END >= since)
+        .order_by(PLOT_START, Plot.id).execution_options(populate_existing=True)).all()
+        if any(link.character_id in ids and not link.mentioned for link in plot.plot_characters)
+        or any(name in plot.text for name in names)]
+    nearest = sorted(plots, key=lambda plot: (_distance_days(plot, time), plot.id))
+    chosen = sorted(nearest[:constants.ACT_NARRATOR_EPISODE_LIMIT], key=lambda plot: (plot_span(plot)[0], plot.id))
+    return [NarratedEpisode(id=plot.id, title=plot.episode.title if plot.episode is not None else plot.name,
+                            start=plot_span(plot)[0], end=plot_span(plot)[1], plot_text=plot.text,
+                            written=plot.episode is not None and bool(plot.episode.main_text.strip()))
+            for plot in chosen]
 
 
 def _arc_event(event: Event) -> ArcEvent:

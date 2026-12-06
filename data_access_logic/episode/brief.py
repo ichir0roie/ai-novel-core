@@ -60,7 +60,7 @@ def cast_episodes(s: Session, episode_id: int, character_ids: list[int] | None) 
     """人物たちがこの話より前に関わった直近の話。人物を渡さなければ、話の登場人物と名前だけ出る人物。"""
     episode = load_episode(s, episode_id)
     if character_ids is None:
-        character_ids = [link.character_id for link in episode.episode_characters]
+        character_ids = [link.character_id for link in episode.plot_characters]
     for character_id in character_ids:
         common_query.get_row(s, Character, character_id)
     return CastEpisodesSerialized(appearances=cast_appearances(s, episode, character_ids))

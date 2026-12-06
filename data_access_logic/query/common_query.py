@@ -13,7 +13,7 @@ from data_access_logic.query import dictionary_query
 from data_access_logic.query.period import Period, alive_at
 from db.schema import (
     Base, Character, CharacterLocation, CharacterRelation, CharacterSkill, Episode, Event, EventCharacter, Idea,
-    Location, Story,
+    Location, Plot, Story,
 )
 from db.stamp import Stamp, StampError, is_stored_text, period_end
 
@@ -263,8 +263,8 @@ def stories_select() -> Select:
 
 def story_location_id(s: Session, story_id: int, until: Stamp) -> int | None:
     """作品の立つ場所。時刻 `until` までで、場所の決まった一番後の話の場所(無ければ None)。"""
-    return s.scalar(select(Episode.location_id)
-                    .where(Episode.story_id == story_id, Episode.location_id.is_not(None), Episode.start <= until)
+    return s.scalar(select(Plot.location_id).join(Episode, Episode.plot_id == Plot.id)
+                    .where(Episode.story_id == story_id, Plot.location_id.is_not(None), Episode.start <= until)
                     .order_by(Episode.start.desc(), Episode.id.desc()).limit(1))
 
 

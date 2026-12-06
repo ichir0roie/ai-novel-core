@@ -10,7 +10,7 @@ from db.schema import (
     CHARACTER_KIND_PERSON,
     Base, Character, CharacterDay, CharacterHistory, CharacterMotivation, CharacterParameter, CharacterLocation,
     CharacterRelation, CharacterSkill, CharacterSkillHistory, Episode, Event, EventAction, EventCharacter, Idea,
-    IdeaHistory, Location, Story,
+    IdeaHistory, Location, Plot, Story,
 )
 from db.stamp import Stamp
 from randomizer.random_character_generator import _personality
@@ -258,18 +258,30 @@ class StoryFactory(_ModelFactory):
     text = _text()
 
 
+class PlotFactory(_ModelFactory):
+    class Meta:
+        model = Plot
+
+    story_id = _pool(Story, "StoryFactory")
+    name = factory.Faker("sentence", nb_words=4, locale=_LOCALE)
+    text = _text()
+    start = _optional_stamp()
+    end = _end_after_start()
+    location_id = _pool(Location, "LocationFactory", p_none=0.1)
+
+
 class EpisodeFactory(_ModelFactory):
     class Meta:
         model = Episode
 
     story_id = _pool(Story, "StoryFactory")
     title = factory.Faker("sentence", nb_words=4, locale=_LOCALE)
-    plot_text = _text()
     main_text = _text()
     start = _optional_stamp()
     end = _end_after_start()
     viewpoint_character_id = _pool(Character, "CharacterFactory", p_none=0.3)
-    location_id = _pool(Location, "LocationFactory", p_none=0.1)
+    # 話とプロットは一対一なので、話ごとに一つ足して結ぶ
+    plot_id = factory.LazyAttribute(lambda o: PlotFactory(story_id=o.story_id, name=o.title, start=o.start, end=o.end).id)
 
 
 class CharacterRelationFactory(_ModelFactory):
@@ -337,6 +349,7 @@ ALL_FACTORIES = (
     CharacterLocationFactory,
     IdeaFactory,
     StoryFactory,
+    PlotFactory,
     EpisodeFactory,
     CharacterRelationFactory,
     CharacterMotivationFactory,

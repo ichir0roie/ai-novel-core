@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, Select, false, or_, select
 
 from db.schema import (
     Base, Character, CharacterHistory, CharacterRelation, CharacterRelationHistory, CharacterSkill, Episode, Event,
-    Idea, IdeaHistory, Location, LocationHistory, Meme, Story,
+    Idea, IdeaHistory, Location, LocationHistory, Meme, Plot, Story,
 )
 
 
@@ -29,7 +29,8 @@ SEARCHED_TABLES: tuple[SearchedTable, ...] = (
     SearchedTable(CharacterRelation, ("relation", "text"), ("histories", ("description",))),
     SearchedTable(CharacterSkill, ("name", "text")),
     SearchedTable(Meme, ("text",)),
-    SearchedTable(Episode, ("title", "plot_text")),
+    SearchedTable(Episode, ("title",)),
+    SearchedTable(Plot, ("name", "text")),
     SearchedTable(Story, ("name", "text")),
 )
 
@@ -50,6 +51,8 @@ def hits_select(table: SearchedTable, words: list[str], story_ids: list[int] | N
     query = select(table.model).where(or_(*conditions) if conditions else false()).order_by(table.model.id)
     if story_ids is not None and table.model is Episode:
         query = query.where(Episode.story_id.in_(story_ids))
+    if story_ids is not None and table.model is Plot:
+        query = query.where(Plot.story_id.in_(story_ids))
     if story_ids is not None and table.model is Story:
         query = query.where(Story.id.in_(story_ids))
     return query

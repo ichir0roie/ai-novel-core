@@ -29,11 +29,12 @@ from data_access_logic.location.record import LocationRecord
 from data_access_logic.material import Material
 from data_access_logic.meme.record import MemeRecord
 from data_access_logic.oracle.record import OracleRecord
+from data_access_logic.plot.record import PlotRecord
 from data_access_logic.story.record import StoryRecord
 from data_access_logic.style_preference.record import StylePreferenceRecord
 from db.schema import (
     Character, CharacterMotivation, CharacterRelation, CharacterSkill, CustomStamp, Episode, Event, Idea, Location, Meme,
-    Oracle, Story, StylePreference,
+    Oracle, Plot, Story, StylePreference,
 )
 
 
@@ -64,7 +65,8 @@ class TableWriter:
 
 TABLES: tuple[TableSpec, ...] = (
     TableSpec("story", Story, StoryRecord, ("name", "text"), sort="display_order", order="asc"),
-    TableSpec("episode", Episode, EpisodeRecord, ("title", "plot_text"), sort="start", order="desc"),
+    TableSpec("episode", Episode, EpisodeRecord, ("title", "plot.text"), sort="start", order="desc"),
+    TableSpec("plot", Plot, PlotRecord, ("name", "text"), sort="start", order="desc", tree_parent_column="parent_plot_id"),
     TableSpec("character", Character, CharacterRecord,
               ("name", "appearance", "text", "meme", "principle", "plot", "histories.description")),
     TableSpec("character_relation", CharacterRelation, CharacterRelationRecord, ("relation", "text", "histories.description")),
@@ -100,6 +102,12 @@ def _episode() -> TableWriter:
     from data_access_logic.episode.commit_episode import CommitEpisode
     from data_access_logic.episode.form import EpisodeCommitForm, EpisodeCreateForm
     return TableWriter(CommitEpisode, CommitEpisode, EpisodeCreateForm, EpisodeCommitForm)
+
+
+def _plot() -> TableWriter:
+    from data_access_logic.plot.commit_plot import CommitPlot
+    from data_access_logic.plot.form import PlotCreateForm, PlotForm
+    return TableWriter(CommitPlot, CommitPlot, PlotCreateForm, PlotForm)
 
 
 def _character() -> TableWriter:
@@ -182,7 +190,7 @@ def _custom_stamp() -> TableWriter:
 
 
 _WRITERS: dict[str, Callable[[], TableWriter]] = {
-    "story": _story, "episode": _episode, "character": _character, "character_relation": _character_relation,
+    "story": _story, "episode": _episode, "plot": _plot, "character": _character, "character_relation": _character_relation,
     "character_skill": _character_skill, "character_motivation": _character_motivation, "event": _event, "location": _location, "idea": _idea, "meme": _meme,
     "oracle": _oracle, "style_preference": _style_preference, "custom_stamp": _custom_stamp,
 }

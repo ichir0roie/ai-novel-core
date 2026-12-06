@@ -24,7 +24,7 @@ from db.schema import (
     Base, Character, CharacterHistory, CharacterLocation, CharacterMotivation, CharacterNuance, CharacterRelation,
     CharacterRelationHistory,
     CharacterSkill, CharacterSkillHistory, CustomStamp, CustomStampMonth, Episode, Event, EventCharacter, Expansion, Idea,
-    IdeaHistory, Location, LocationHistory, Story, get_env_session,
+    IdeaHistory, Location, LocationHistory, Plot, Story, get_env_session,
 )
 from db.stamp import Calendar
 from db.story_scope import Scope
@@ -37,10 +37,10 @@ _KEY_MODELS: dict[str, type[Base]] = {
 _KEY_PATTERN = re.compile(r"\A(\w+?)_ids?\Z")
 # 同じ深さに行を指す欄がいくつもあるとき、先に見る表(小さいほど作品・暦を確かに決める。無い表は 4)
 _MODEL_RANKS: dict[type[Base], int] = {
-    CustomStamp: -1, Story: 0, Episode: 1, Expansion: 2, Event: 3, Character: 5, Idea: 6, Location: 7}
+    CustomStamp: -1, Story: 0, Episode: 1, Plot: 1, Expansion: 2, Event: 3, Character: 5, Idea: 6, Location: 7}
 # 入口の引数で、行をまるごと渡す欄(`{"character": {"id": 3, ...}}`)
 _FORM_MODELS: dict[str, type[Base]] = {
-    "story": Story, "episode": Episode, "event": Event, "character": Character, "idea": Idea, "location": Location,
+    "story": Story, "episode": Episode, "plot": Plot, "event": Event, "character": Character, "idea": Idea, "location": Location,
     "relation": CharacterRelation, "skill": CharacterSkill, "motivation": CharacterMotivation, "nuance": CharacterNuance,
     "expansion": Expansion,
     "character_location": CharacterLocation,
@@ -57,7 +57,7 @@ HISTORY_MODELS: dict[str, type[Base]] = {
 # 作品を持たない行がたどる親の行の表。分類の表(`personality_level` など)や作品の表そのものへは、たどらない
 _OWNER_MODELS: frozenset[type[Base]] = frozenset({
     Character, CharacterHistory, CharacterRelation, CharacterSkill, CharacterSkillHistory, Episode, Event, Expansion,
-    Idea, IdeaHistory, Location, LocationHistory,
+    Idea, IdeaHistory, Location, LocationHistory, Plot,
 })
 _MAX_DEPTH = 12
 # 暦は滅多に変わらないので、画面の一回の操作で何度も読まないよう少しだけ控える。暦の行を書いたら、その場で捨てる

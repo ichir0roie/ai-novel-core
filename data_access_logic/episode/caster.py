@@ -33,8 +33,8 @@ def _resident_ids(s: Session, location_id: int | None, time: Stamp) -> list[int]
 def candidate_characters(s: Session, episode: Episode, time: Stamp) -> list[Character]:
     """登場人物と関係のある人物・話の場所(とその中)にいる人物。話に結んだ人物(名前だけ出る人物も)は、別に出すので除く。
 
-    `episode` は `episode_characters` と `EpisodeCharacter.character` を読んだもの。"""
-    excluded_ids = {link.character_id for link in episode.episode_characters}
+    `episode` は `material.load_episode` で読んだもの。"""
+    excluded_ids = {link.character_id for link in episode.plot_characters}
     cast_ids = {character.id for character in cast_characters(episode)}
     candidate_ids = [*_related_ids(s, cast_ids, time), *_resident_ids(s, episode.location_id, time)]
     return list(s.scalars(

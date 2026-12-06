@@ -1,19 +1,16 @@
 """人物役が前の話を「居合わせた話」の要約で覚える(話の差分の来歴に、話の中でしたことの流れを積まない)。"""
 from data_access_logic.character.read_knowledge import ReadKnowledge
 from data_access_logic.episode.summarize_episodes import SummarizeEpisodes
-from db.schema import Episode, EpisodeCharacter, EpisodeSummary, get_env_session
+from db.schema import EpisodeSummary, get_env_session
+from tool.test.episodes import episode_with_plot
 from tool.test.mock_ai_client import MockAIClient
 
 
 def _past_episode(world, start: str, title: str, main_text: str = "港で二人が別れた。") -> int:
     taro = world.character_ids[0]
     with get_env_session() as s, s.begin():
-        episode = Episode(story_id=world.story_id, title=title, plot_text="", main_text=main_text, start=start,
-                          location_id=world.location_id)
-        s.add(episode)
-        s.flush()
-        s.add(EpisodeCharacter(episode_id=episode.id, character_id=taro))
-        return episode.id
+        return episode_with_plot(s, world.story_id, title, location_id=world.location_id, character_ids=[taro],
+                                 main_text=main_text, start=start).id
 
 
 def test_knowledge_gives_attended_episodes_with_summaries(shown, world):

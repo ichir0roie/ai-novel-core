@@ -25,10 +25,11 @@ from data_access_logic.flows import act
 from data_access_logic.query import expansion_query, world_creation_query
 from db.schema import (
     Character, CharacterDay, CharacterHistory, CharacterLocation, CharacterMotivation, CharacterNuance, CharacterParameter,
-    CharacterRoutine, Episode,
-    EpisodeCharacter, Event, EventAction, EventCharacter, Expansion, IdeaHistory, Location, get_env_session,
+    CharacterRoutine, Event, EventAction, EventCharacter, Expansion, IdeaHistory, Location, Plot, PlotCharacter,
+    get_env_session,
 )
 from db.stamp import Calendar, Stamp, using_calendar
+from tool.test.episodes import episode_with_plot
 from tool.test.mock_ai_client import MockAIClient
 
 _DAY = "1200/05/01"
@@ -227,6 +228,22 @@ def test_hours_of_an_author_event_are_filled_with_the_plan(world):
     assert all(action.kind == "予定" and action.location_id == home_id for action in fixed)
 
 
+def test_hours_of_a_plot_without_episode_are_filled_with_the_plan(world):
+    """話の付かないプロット(世界の動き)に登場人物として結ばれた人物も、その時間はプロットの場所で予定のことをしている。"""
+    home_id, market_id = _detail_places(world)
+    actor_id = world.character_ids[1]
+    with get_env_session() as s:
+        s.add(Plot(story_id=world.story_id, name="テストの寄り合い", text="家で寄り合いを開く", start=f"{_DAY} 14:00:00",
+                   end=f"{_DAY} 15:00:00", location_id=home_id, plot_characters=[PlotCharacter(character_id=actor_id)]))
+        s.commit()
+
+    act.simulate_day([actor_id], _DAY, seed=1, ai=ScriptedAI(market_id))
+
+    fixed = [action for action in _actions(actor_id) if action.kind == "予定" and "テストの寄り合い" in action.text]
+    assert [action.time for action in fixed] == [_stamp(f"{_DAY} 14:00:00")]
+    assert all(action.location_id == home_id for action in fixed)
+
+
 def test_a_day_is_moved_only_once_and_can_be_reverted(world):
     _home_id, market_id = _detail_places(world)
     actor_id = world.character_ids[1]
@@ -413,9 +430,8 @@ def test_a_left_behind_character_moves_to_the_present_of_its_own_story(world):
     actor_id, other_id = world.character_ids[1], world.character_ids[0]
     with get_env_session() as s:
         s.get_one(Character, actor_id).story_id = world.story_id
-        s.add(Episode(story_id=world.story_id, title="テスト後の話", plot_text="ずっと後", main_text="ずっと後の本文。",
-                      start="1200/12/01 09:00:00", location_id=world.location_id,
-                      episode_characters=[EpisodeCharacter(character_id=other_id)]))
+        episode_with_plot(s, world.story_id, "テスト後の話", "ずっと後", world.location_id, [other_id],
+                          main_text="ずっと後の本文。", start="1200/12/01 09:00:00")
         s.commit()
 
     with get_env_session() as s:

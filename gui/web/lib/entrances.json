@@ -863,7 +863,7 @@
       "id": "episode.cast_episode.CastEpisode",
       "area": "episode",
       "name": "CastEpisode",
-      "doc": "本文を書く前に、Claude がプロットから決めた登場人物・場所・視点を話に結ぶ。",
+      "doc": "本文を書く前に、Claude がプロットから決めた登場人物・場所・視点を話に結ぶ。登場人物・場所は話のプロットに書く",
       "params": [
         {
           "name": "episode_id",
@@ -1866,6 +1866,63 @@
         }
       ],
       "writes": true
+    },
+    {
+      "id": "plot.commit_plot.CommitPlot",
+      "area": "plot",
+      "name": "CommitPlot",
+      "doc": "プロットを足す・直す。`id` を渡せば渡した欄だけを直す。登場人物・名前だけ出る人物は、渡したときだけまるごと置き換える。",
+      "params": [
+        {
+          "name": "plot",
+          "required": true,
+          "default": null,
+          "annotation": "PlotForm"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "plot.delete_plot.DeletePlot",
+      "area": "plot",
+      "name": "DeletePlot",
+      "doc": "プロットを消す。子のプロットが残っていれば止まる。話に付いていたプロットを消すと、話はプロットの無い枠になる。",
+      "params": [
+        {
+          "name": "plot_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "plot.read_plots.ReadPlots",
+      "area": "plot",
+      "name": "ReadPlots",
+      "doc": "作品(章と子孫)のプロットを、時刻の順(時刻の無いものは後ろに id 順)に読む。`since`・`until` を渡せば、その期間に掛かるものだけ。",
+      "params": [
+        {
+          "name": "story_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "since",
+          "required": false,
+          "default": null,
+          "annotation": "Stamp | str | None"
+        },
+        {
+          "name": "until",
+          "required": false,
+          "default": null,
+          "annotation": "Stamp | str | None"
+        }
+      ],
+      "writes": false
     },
     {
       "id": "review.list_pending_reviews.ListPendingReviews",

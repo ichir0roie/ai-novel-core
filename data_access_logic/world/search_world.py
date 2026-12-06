@@ -22,7 +22,7 @@ from data_access_logic.query import common_query, world_search_query
 from data_access_logic.query.world_search_query import SearchedTable
 from data_access_logic.world.record import LinkedRow, WorldHit, WorldHits
 from db.schema import (
-    Base, Character, CharacterLocation, CharacterRelation, Event, EventCharacter, Location,
+    Base, Character, CharacterLocation, CharacterRelation, Episode, Event, EventCharacter, Location, Plot,
 )
 
 # 抜き書きに語の前後を何字ずつ添えるか
@@ -88,6 +88,13 @@ def _linked(s: Session, row: Base) -> list[LinkedRow]:
         case CharacterRelation():
             return [_ref(s.get_one(Character, row.character_1_id), "関係の主体"),
                     _ref(s.get_one(Character, row.character_2_id), "関係の相手")]
+        case Plot():
+            linked = [_ref(episode, "話") for episode in s.scalars(select(Episode).where(Episode.plot_id == row.id)).all()]
+            if row.location_id is not None:
+                linked.append(_ref(s.get_one(Location, row.location_id), "場所"))
+            if row.parent_plot_id is not None:
+                linked.append(_ref(s.get_one(Plot, row.parent_plot_id), "親のプロット"))
+            return linked
         case _:
             return []
 

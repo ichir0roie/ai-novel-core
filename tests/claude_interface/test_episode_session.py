@@ -44,10 +44,11 @@ from data_access_logic.idea.record import IdeaHistoryRow
 from data_access_logic.idea.update_idea import UpdateIdea
 from data_access_logic.knowers import KnowerRow
 from db.schema import (
-    PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterRelation, Episode, EpisodeCharacter, Event,
+    PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterRelation, Episode, Event,
     EventCharacter, Idea, IdeaHistory, Stamp, get_env_session,
 )
 from tool import episode_session
+from tool.test.episodes import episode_with_plot
 
 
 @pytest.fixture(autouse=True)
@@ -64,7 +65,9 @@ def _histories(person: dict) -> list[str]:
 def _set_plot(world, plot_text: str) -> None:
     """作者が画面でプロットを書いたことにする。"""
     with get_env_session() as s:
-        s.get_one(Episode, world.episode_id).plot_text = plot_text
+        plot = s.get_one(Episode, world.episode_id).plot
+        assert plot is not None
+        plot.text = plot_text
         s.commit()
 
 
@@ -84,10 +87,10 @@ def _member(members: list[dict], character_id: int) -> dict:
 PREVIOUS_LINE = "おっすテスト見本"
 
 
-def _previous_episode(world) -> Episode:
+def _add_previous_episode(s, world) -> Episode:
     """太郎の台詞が一つある、話の一月前の話。"""
-    return Episode(story_id=world.story_id, title="前の話", plot_text="前",
-                   main_text=f"「{PREVIOUS_LINE}」と太郎が笑った。", start="1200/03/01 12:00:00")
+    return episode_with_plot(s, world.story_id, "前の話", "前",
+                             main_text=f"「{PREVIOUS_LINE}」と太郎が笑った。", start="1200/03/01 12:00:00")
 
 
 def test_new_character_knows_its_history(shown):
@@ -563,11 +566,10 @@ def test_read_stage_events_around_the_episode(shown, world, add_events):
     taro, hanako = world.character_ids
     # world の話(1200 年)には回すたびに出来事が足されるので、出来事の無い年に話を置く
     with get_env_session() as s:
-        episodes = [Episode(story_id=world.story_id, title=title, plot_text=title, start=start, end=end)
+        episodes = [episode_with_plot(s, world.story_id, title, title, start=start, end=end)
                     for title, start, end in (("前の話", "1700/03/01 12:00:00", None),
                                               ("この話", "1700/04/01 12:00:00", None),
                                               ("次の話", "1700/05/01 12:00:00", None))]
-        s.add_all(episodes)
         s.commit()
         episode_id = episodes[1].id
     add_events(("前の話より前", "1700/02/20 12:00:00", [taro]),
@@ -658,7 +660,7 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
 
 def test_read_episode_brief_gives_no_style_samples(shown, world, mock_ai):
     with get_env_session() as s:
-        s.add(_previous_episode(world))
+        _add_previous_episode(s, world)
         s.commit()
 
     brief = shown(ReadEpisodeBrief(episode_id=world.episode_id))
@@ -1131,12 +1133,10 @@ def test_read_cast_episodes_texts_only_latest_per_character(shown, world, monkey
     monkeypatch.setattr(constants, "EPISODE_RECENT_APPEARANCE_COUNT", 2)
     with get_env_session() as s:
         for month, members in [("01", [taro]), ("02", [taro, hanako]), ("03", [taro])]:
-            episode = Episode(story_id=world.story_id, title=f"{month}月の話", plot_text=f"{month}月のプロット",
+            episode_with_plot(s, world.story_id, f"{month}月の話", f"{month}月のプロット",
+                              character_ids=[member for member in members if member != hanako],
+                              mentioned_ids=[member for member in members if member == hanako],
                               main_text=f"{month}月の本文。", start=f"1200/{month}/01 12:00:00")
-            s.add(episode)
-            s.flush()
-            for member in members:
-                s.add(EpisodeCharacter(episode_id=episode.id, character_id=member, mentioned=member == hanako))
         s.commit()
 
     result = shown(ReadCastEpisodes(episode_id=world.episode_id, character_ids=[taro, hanako]))

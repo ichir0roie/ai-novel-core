@@ -1214,12 +1214,56 @@ class Story(OriginMixin, TextBase):
         order_by="[Episode.start.asc().nulls_last(), Episode.id.asc()]")
 
 
+class Plot(OriginMixin, TextBase):
+    """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む。
+    話とは一対一(`episode.plot_id`)。登場人物・場所はプロットが持ち、話はプロットから読む。"""
+
+    __tablename__ = "plot"
+
+    name: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="", sort_order=200)
+    story_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("story.id"), index=True, comment="属する作品(章)", sort_order=210)
+    custom_stamp_id: Mapped[int] = _calendar_column(215)
+    start: Mapped[Stamp | None] = mapped_column(
+        StampType, index=True, comment="見取り図に置く時刻。話の時刻とは揃えない(話の付いたプロットも、話の時刻が正)", sort_order=220)
+    end: Mapped[Stamp | None] = mapped_column(StampType, sort_order=230)
+    parent_plot_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("plot.id"), index=True, comment="上位のプロット(このプロットを含む大きな流れ)", sort_order=240)
+    location_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("location.id"), index=True, comment="場所", sort_order=250)
+
+    location: Mapped[Location | None] = relationship(lazy="noload")
+    plot_characters: Mapped[list["PlotCharacter"]] = relationship(
+        back_populates="plot", lazy="noload", cascade="all, delete-orphan", order_by="PlotCharacter.id")
+    parent_plot: Mapped["Plot | None"] = relationship(remote_side="Plot.id", lazy="noload", viewonly=True)
+    episode: Mapped["Episode | None"] = relationship(back_populates="plot", lazy="noload", viewonly=True, uselist=False)
+
+
+class PlotCharacter(OriginMixin, Base):
+    """プロットの登場人物と、名前だけ出る人物。"""
+
+    __tablename__ = "plot_character"
+    __table_args__ = (UniqueConstraint("plot_id", "character_id"),)
+
+    plot_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, sort_order=100)
+    character_id: Mapped[int] = mapped_column(Integer, ForeignKey("character.id"), index=True, nullable=False, sort_order=110)
+    mentioned: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False,
+        comment="登場せず、プロット・本文に名前が出るだけの人物か", sort_order=120)
+
+    plot: Mapped["Plot"] = relationship(back_populates="plot_characters", lazy="noload")
+    character: Mapped["Character"] = relationship(lazy="noload")
+
+
 class Episode(OriginMixin, ContentBase):
-    """話。プロット・時刻・視点・場所と本文、本文の概要までを一行に持つ。"""
+    """話。時刻・視点と本文を持つ。プロット・登場人物・場所は、一対一のプロット(`plot_id`)が持つ。"""
 
     __tablename__ = "episode"
 
-    TEXT_COLUMNS = ("plot_text", "main_text", "instruction")
+    TEXT_COLUMNS = ("main_text", "instruction")
+    # プロットへ移す前の列。`ops/` の写しだけが読み、画面・入口には出さない。写し終えたら消す
+    LEGACY_COLUMNS = ("legacy_plot_text", "legacy_location_id")
 
     main_text: Mapped[str] = mapped_column(
         String, nullable=False, default="", server_default="",
@@ -1240,20 +1284,20 @@ class Episode(OriginMixin, ContentBase):
         Integer, ForeignKey("character.id"), comment="視点。誰に寄って語るか", sort_order=270)
     viewpoint_character: Mapped["Character | None"] = relationship(
         foreign_keys="Episode.viewpoint_character_id", lazy="noload")
-    location_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("location.id"), comment="場所", sort_order=280)
-    location: Mapped[Location | None] = relationship(
-        foreign_keys="Episode.location_id", lazy="noload")
-
-    episode_characters: Mapped[list["EpisodeCharacter"]] = relationship(
-        back_populates="episode", lazy="noload", cascade="all, delete-orphan", order_by="EpisodeCharacter.id")
+    legacy_location_id: Mapped[int | None] = mapped_column(
+        "location_id", Integer, ForeignKey("location.id"), key="legacy_location_id", comment="場所", sort_order=280)
+    plot_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="SET NULL"), unique=True,
+        comment="この話のプロット(一対一)。登場人物・場所もプロットが持つ", sort_order=285)
+    # 話を読むところはどこもプロットの文・場所を使うので、いつも一緒に読む
+    plot: Mapped["Plot | None"] = relationship(back_populates="episode", lazy="selectin")
     summary: Mapped["EpisodeSummary | None"] = relationship(lazy="noload", viewonly=True)
 
     letters: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False, comment="字数。本文から数える", sort_order=290)
 
-    plot_text: Mapped[str] = mapped_column(
-        String, nullable=False, default="", server_default="",
+    legacy_plot_text: Mapped[str] = mapped_column(
+        "plot_text", String, key="legacy_plot_text", nullable=False, default="", server_default="",
         comment="プロット。作者が入れる、AI 生成前の話の中身",
         sort_order=10010)
     instruction: Mapped[str] = mapped_column(
@@ -1264,6 +1308,24 @@ class Episode(OriginMixin, ContentBase):
     def _letters_follow_text(self, _key, value):
         self.letters = len(value or "")
         return value
+
+    @property
+    def plot_text(self) -> str:
+        return self.plot.text if self.plot is not None else ""
+
+    @property
+    def location_id(self) -> int | None:
+        return self.plot.location_id if self.plot is not None else None
+
+    @property
+    def plot_characters(self) -> list["PlotCharacter"]:
+        """プロットの登場人物と名前だけ出る人物(`Plot.plot_characters` を読んだときだけ入る)。"""
+        return self.plot.plot_characters if self.plot is not None else []
+
+    @property
+    def location(self) -> Location | None:
+        """プロットの場所(`Plot.location` を読んだときだけ入る)。"""
+        return self.plot.location if self.plot is not None else None
 
 
 class EpisodeTextHistory(Base):
@@ -1277,6 +1339,7 @@ class EpisodeTextHistory(Base):
     main_text: Mapped[str] = mapped_column(String, nullable=False, comment="直す前の本文", sort_order=110)
 
 
+@deprecated("episode_character はプロットへ移した(plot_character)。`ops/` の写しだけが読む。写し終えたら表ごと消す")
 class EpisodeCharacter(OriginMixin, Base):
     __tablename__ = "episode_character"
 
@@ -1287,9 +1350,6 @@ class EpisodeCharacter(OriginMixin, Base):
         comment="この話に登場せず、プロット・本文に名前が出るだけの人物か。"
                 "話の確定・プロット補完・枠の生成のたびに、プロット・本文から拾い直す",
         sort_order=120)
-
-    episode: Mapped["Episode"] = relationship(back_populates="episode_characters", lazy="noload")
-    character: Mapped["Character"] = relationship(lazy="noload")
 
 
 class EpisodeEventUse(enum.StrEnum):
@@ -1346,7 +1406,7 @@ class CharacterSpeech(Base):
 
 
 # 暦(`custom_stamp_id`)を持つ持ち主の行の表
-CALENDAR_OWNERS: tuple[type[Base], ...] = (Episode, Event, Character, Idea, Location, CharacterRelation)
+CALENDAR_OWNERS: tuple[type[Base], ...] = (Episode, Plot, Event, Character, Idea, Location, CharacterRelation)
 
 
 @cache

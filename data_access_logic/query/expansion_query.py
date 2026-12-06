@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from data_access_logic import constants
 from data_access_logic.query import common_query
 from db.schema import (
-    Character, ConflictStatus, Episode, EpisodeCharacter, Event, EventAction, EventCharacter, Expansion, ExpansionChange,
-    ExpansionConflict, Origin,
+    Character, ConflictStatus, Episode, Event, EventAction, EventCharacter, Expansion, ExpansionChange,
+    ExpansionConflict, Origin, Plot, PlotCharacter,
 )
 from db.stamp import Stamp
 
@@ -69,8 +69,8 @@ def latest_written_episode(s: Session, character_id: int | None = None,
     query = (select(Episode).where(Episode.start.is_not(None), Episode.main_text != "")
              .order_by(func.coalesce(Episode.end, Episode.start).desc(), Episode.id.desc()).limit(1))
     if character_id is not None:
-        query = query.where(Episode.episode_characters.any(
-            (EpisodeCharacter.character_id == character_id) & EpisodeCharacter.mentioned.is_(False)))
+        query = query.where(Episode.plot.has(Plot.plot_characters.any(
+            (PlotCharacter.character_id == character_id) & PlotCharacter.mentioned.is_(False))))
     if story_ids is not None:
         query = query.where(Episode.story_id.in_(story_ids))
     return s.scalars(query).first()

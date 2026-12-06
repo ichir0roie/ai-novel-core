@@ -29,7 +29,7 @@
   - 用意: `dev=$(bash infra_local/postgis.sh .venv/bin/python) && .venv/bin/python -m db.postgres.init_db --url "${dev%/*}/novel_test" --create-database`
   - `CREATE DATABASE novel_test TEMPLATE novel_dev` で写して作らない(連番が揃わず、行を足すと主キーが重なって落ちる)
   - 行を足す: `DEM_DEV_DATABASE_URL=$dev .venv/bin/python -m tool.test.seed_mock_db --n 100`(全部の表にモックの行)
-  - 話と人物の結び `episode_character` と作品の親 `parent_story_id` は足されない。登場人物・章の要る確かめでは自分で足す
+  - 話のプロットの登場人物 `plot_character` と作品の親 `parent_story_id` は足されない。登場人物・章の要る確かめでは自分で足す(話とプロットを一緒に足すのは `tool.test.episodes.episode_with_plot`)
   - 件数・時期をそろえたいときは、`tool.test` を先に import した使い捨てのスクリプトで `randomizer.mock_factories` に値を渡して足す
 
 使い捨てのスクリプトで `novel_test` を読み書きするとき:

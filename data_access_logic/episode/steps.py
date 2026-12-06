@@ -9,7 +9,8 @@ from data_access_logic.entrypoint import CommitEntrypoint, record_of
 from data_access_logic.episode import brief, episode_memory, outcomes
 from data_access_logic.episode import summary as episode_summary
 from data_access_logic.episode.outcomes import AppliedOutcomes, OutcomesForm, ReflectMaterial
-from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm, set_characters
+from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
+from data_access_logic.plot.cast import plot_of, set_characters
 from data_access_logic.episode.models import EpisodeBrief
 from data_access_logic.episode.record import EpisodeRecord
 from data_access_logic.idea.models import IdeaDraft
@@ -44,15 +45,22 @@ def commit_episode(s: Session, form: EpisodeCommitForm) -> EpisodeRecord:
         CommitEntrypoint.check_exists(s, Character, character_id, "character_ids")
 
     if form.id is None:
-        record = Episode(plot_text="", title="")
+        record = Episode(title="")
         s.add(record)
     else:
         record = common_query.get_row(s, Episode, form.id)
     form.write_changes_to(record)
     CommitEntrypoint.finalize(s, record)
-    # 渡されなければ既存の登場人物はそのまま
-    if form.character_ids is not None:
-        set_characters(s, record.id, form.character_ids)
+    # プロット・場所・登場人物は話のプロットが持つ。渡されなければ今のまま(プロットも足さない)
+    if form.plot_text is not None or form.location_id is not None or form.character_ids is not None:
+        plot = plot_of(s, record)
+        if form.plot_text is not None:
+            plot.text = form.plot_text
+        if form.location_id is not None:
+            plot.location_id = form.location_id
+        s.flush()
+        if form.character_ids is not None:
+            set_characters(s, plot.id, form.character_ids)
     return record_of(s, EpisodeRecord, record)
 
 

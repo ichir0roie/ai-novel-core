@@ -25,11 +25,13 @@ from db.schema import (
 from db.stamp import Stamp, using_calendar
 from db.writer import Writer, current
 
-# AI の書き手が足す・直す・消すことのできない表。筋は出来事で持ち、話・作品は作者だけが作る
+# AI の書き手が足す・直す・消すことのできない表。話・作品は作者だけが作る(筋はプロットで持つ)
 AI_FORBIDDEN_TABLES = frozenset({
     "story", "episode", "episode_character", "episode_text_history", "oracle", "style_preference", "narou_part",
     "personality_level",
 })
+# 人物モードが足す・直すこともできない表。プロットは作者と作者モードの AI が組み、人物は出来事で動く
+AI_APPEND_FORBIDDEN_TABLES = frozenset({"plot", "plot_character"})
 # 守りも記録もしない表(本文から作り直す派生と、展開の記録そのもの)
 UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion", "expansion_change", "expansion_conflict"})
 # 人物モードが直してよい列。終わりを付ける(空なら時刻を入れ、入っていればそれより前に早める)ことだけを許す
@@ -118,6 +120,8 @@ def _check_ai_table(target: Base, action: str) -> None:
     table = target.__tablename__
     if table in AI_FORBIDDEN_TABLES or not isinstance(target, OriginMixin):
         raise ProtectedRowError(f"AI の書き手は {table} の行を{action}")
+    if current().writer is Writer.AI_APPEND and table in AI_APPEND_FORBIDDEN_TABLES:
+        raise ProtectedRowError(f"人物モードは {table} の行を{action}")
 
 
 def _before_insert(_mapper, _connection, target: Base) -> None:
