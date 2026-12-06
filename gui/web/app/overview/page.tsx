@@ -300,6 +300,7 @@ export default function OverviewPage() {
   // viewport は見える高さ
   const [box, setBox] = useState({ viewport: 0, head: 0 });
   const [screen, setScreen] = useState(0);
+  const [scrollTop, setScrollTop] = useState(0);
   // 押した出来事のモーダル(読むだけ)
   const [selected, setSelected] = useState<OverviewEvent | null>(null);
   // 押した・足すプロットのモーダル
@@ -491,11 +492,45 @@ export default function OverviewPage() {
     () => scaleOf(spans, null, view, box.viewport, calendar),
     [spans, view, box.viewport, calendar],
   );
+  // 画面より長い札(始まりが画面の上、終わりが画面の下の外)。札にすると画面を埋めるので、長期の列に一覧で出す。
+  // スクロールのたびに札を置き直さないよう、どれが長いかが変わったときだけ組み直す
+  const longKey = (() => {
+    if (!scale || box.viewport === 0) return "";
+    const [from, to] = [scale.fromY(scrollTop), scale.fromY(scrollTop + box.viewport)];
+    return nodes
+      .filter((node) => {
+        const start = dayOf(node.start, calendar);
+        const end = dayOf(node.end, calendar);
+        return start !== null && end !== null && start < from && end > to;
+      })
+      .map((node) => node.key)
+      .join(",");
+  })();
+  const longNodes = useMemo(() => {
+    const keys = new Set(longKey.split(",").filter(Boolean));
+    return nodes
+      .filter((node) => keys.has(node.key))
+      .sort(
+        (a, b) =>
+          Number(b.kind === "plot") - Number(a.kind === "plot") ||
+          (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) ||
+          a.key.localeCompare(b.key),
+      );
+  }, [nodes, longKey, calendar]);
   const tree: Tree<Node> = useMemo(() => {
     if (!scale || !bounds) return { placed: [], lanes: 1 };
     const rank = (node: Node) => (node.kind === "event" ? node.item.importance : ROOT_RANK);
-    return packTree(nodes, parentKeys, rank, nodeMinHeight, scale, bounds, calendar);
-  }, [nodes, parentKeys, scale, bounds, calendar]);
+    const long = new Set(longNodes.map((node) => node.key));
+    return packTree(
+      nodes.filter((node) => !long.has(node.key)),
+      parentKeys,
+      rank,
+      nodeMinHeight,
+      scale,
+      bounds,
+      calendar,
+    );
+  }, [nodes, longNodes, parentKeys, scale, bounds, calendar]);
   const ticks = useMemo(
     () => (scale ? axisTicksOf(scale, spans, view.squeeze, screen, box.viewport, calendar) : []),
     [scale, spans, view.squeeze, screen, box.viewport, calendar],
@@ -527,6 +562,7 @@ export default function OverviewPage() {
     const element = scrollRef.current;
     if (!element || box.viewport === 0) return;
     setScreen(Math.floor(element.scrollTop / box.viewport));
+    setScrollTop(element.scrollTop);
   };
 
   const plotDirty =
@@ -1072,7 +1108,66 @@ export default function OverviewPage() {
     );
   };
 
-  const columns = ["var(--timeline-axis)", `${tree.lanes * TREE_LANE_WIDTH}px`];
+  /**
+   * 長期の列。始まりも終わりも画面の外にあるプロット(上に)と出来事を、時刻の順に一覧にする。
+   * 時刻は日付だけを出す(時・分まで出すとスマホの細い列で行が何行にも折れる)。
+   * 押すと札と同じモーダルを開く。画面の高さに貼り付き、札とは別にスクロールする
+   */
+  const renderLongList = () => (
+    <div className="overview-long-list" style={{ height: box.viewport }}>
+      <ol>
+        {longNodes.map((node) => {
+          const plot = node.kind === "plot" ? node.item : null;
+          const id = node.item.id;
+          return (
+            <li
+              key={node.key}
+              className={[
+                "overview-long-row",
+                plot ? "plot" : "event",
+                plot && plot.episode_ids.length > 0 ? "with-episode" : "",
+                plot && !plot.in_story ? "other" : "",
+                plot && pending.has(plot.id) ? "changed" : "",
+                (plot ? plotEdit?.id === id : selected?.id === id) ? "selected" : "",
+              ].join(" ")}
+              onClick={(e) => {
+                hide();
+                if (node.kind === "plot") return openPlot(node.item, e);
+                if (inNewTab(e)) openInNewTab(`/tables/event/${id}`);
+                else setSelected(node.item);
+              }}
+              onMouseMove={(e) =>
+                show(
+                  e,
+                  node.kind === "plot"
+                    ? [T.nameId(node.item.name, id), ...node.item.episode_ids.map((one) => `ep${one}`), ...plotLines(node.item)]
+                    : eventLines(node.item),
+                )
+              }
+              onMouseLeave={hide}
+            >
+              <div className="overview-long-name">
+                <span className="overview-id">{plot ? `pl${id}` : `ev${id}`}</span>
+                {node.item.name}
+              </div>
+              <div className="overview-long-meta">
+                {[
+                  [node.start, node.end].filter(Boolean).map((stamp) => String(stamp).split(" ")[0]).join(" – "),
+                  ...(plot?.episode_ids.map((one) => `ep${one}`) ?? []),
+                ].join(" · ")}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+
+  const columns = [
+    "var(--timeline-axis)",
+    ...(longNodes.length > 0 ? ["var(--overview-long)"] : []),
+    `${tree.lanes * TREE_LANE_WIDTH}px`,
+  ];
 
   /** 押した出来事のモーダル。出来事は人物モードが作るので、この画面では読むだけ */
   const renderEvent = (event: OverviewEvent) => (
@@ -1127,6 +1222,7 @@ export default function OverviewPage() {
         onCreateEpisode={() => edit.id !== null && void createEpisodeOf(edit.id)}
         onClose={closePlot}
         onOpenPage={(e) => leaveTo(`/tables/plot/${edit.id}`, e)}
+        onOpenEpisode={(episodeId, e) => leaveTo(`/tables/episode/${episodeId}`, e)}
       />
     );
   };
@@ -1195,12 +1291,6 @@ export default function OverviewPage() {
           />
         </label>
       </div>
-      {data && (
-        <div className="status info overview-status">
-          {T.overview.period(data.since, data.until)} · {T.overview.counts(plots.length, events.length)} ·{" "}
-          {T.overview.legend}
-        </div>
-      )}
       {error && <div className="status error">{error}</div>}
       {message && !error && <div className="status ok">{message}</div>}
       {storyId === null ? (
@@ -1213,7 +1303,10 @@ export default function OverviewPage() {
             <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
               <div className="timeline-head" style={{ gridTemplateColumns: columns.join(" ") }}>
                 <div className="timeline-corner" />
-                <div className="timeline-label">{T.overview.tree}</div>
+                {longNodes.length > 0 && <div className="timeline-label">{T.overview.longTerm(longNodes.length)}</div>}
+                <div className="timeline-label" title={T.overview.counts(plots.length, events.length)}>
+                  {T.overview.tree}
+                </div>
               </div>
               <div className="timeline-body">
                 <TimelineLines scale={scale} ticks={ticks} />
@@ -1225,6 +1318,7 @@ export default function OverviewPage() {
                   showTip={show}
                   hideTip={hide}
                 />
+                {longNodes.length > 0 && <div className="timeline-col">{renderLongList()}</div>}
                 <div className="timeline-col">{renderTree()}</div>
               </div>
             </div>

@@ -24,10 +24,25 @@ type Props = {
   onCreateEpisode: () => void;
   onClose: () => void;
   onOpenPage: (e: OpenModifiers) => void;
+  /** プロットから作った話のページへ移る */
+  onOpenEpisode: (episodeId: number, e: OpenModifiers) => void;
 };
 
-/** 見取り図で押したプロットの名前と本文を直す・足すモーダル。プロットから話を作れる。話の付かないプロットだけ消せる */
-export default function PlotModal({ edit, lines, error, saving, canSave, onChange, onSave, onDelete, onCreateEpisode, onClose, onOpenPage }: Props) {
+/** 見取り図で押したプロットの名前と本文を直す・足すモーダル。プロットから話を作り、作った話を開ける。話の付かないプロットだけ消せる */
+export default function PlotModal({
+  edit,
+  lines,
+  error,
+  saving,
+  canSave,
+  onChange,
+  onSave,
+  onDelete,
+  onCreateEpisode,
+  onClose,
+  onOpenPage,
+  onOpenEpisode,
+}: Props) {
   const adding = edit.id === null;
   // 話の付かない、すでにあるプロット
   const bare = !adding && edit.episodeIds.length === 0;
@@ -53,6 +68,11 @@ export default function PlotModal({ edit, lines, error, saving, canSave, onChang
               {T.openRecord}
             </button>
           )}
+          {edit.episodeIds.map((episodeId) => (
+            <button key={episodeId} type="button" onClick={(e) => onOpenEpisode(episodeId, e)}>
+              {T.plotEpisode.open(episodeId)}
+            </button>
+          ))}
           {!adding && (
             // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る
             <button
