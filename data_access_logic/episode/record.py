@@ -57,3 +57,26 @@ class EpisodeRecord(EpisodeRow):
     @property
     def mentioned_character_ids(self) -> list[int]:
         return [link.character_id for link in self.episode_characters if link.mentioned]
+
+
+class LinkedEpisode(Material):
+    id: int
+    title: str
+    start: Timestamp | None = None
+
+
+class LinkedEvent(Material):
+    id: int
+    name: str
+    time: Timestamp
+    end: Timestamp | None = None
+
+
+class EpisodeEventRecord(Material):
+    """話と出来事の結び。どちらの側から引いても読めるよう、両方の頭を添える。"""
+
+    id: int
+    origin: str
+    use: str
+    episode: LinkedEpisode
+    event: LinkedEvent

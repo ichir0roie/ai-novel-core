@@ -929,6 +929,27 @@
       "writes": true
     },
     {
+      "id": "episode.link_episode_events.LinkEpisodeEvents",
+      "area": "episode",
+      "name": "LinkEpisodeEvents",
+      "doc": "話に出来事を結ぶ。もう結んである出来事は、使い方だけを直す。返すのは、その話に結んだ出来事のすべて。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "links",
+          "required": true,
+          "default": null,
+          "annotation": "list[EpisodeEventLinkForm]"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "episode.move_episodes.MoveEpisodes",
       "area": "episode",
       "name": "MoveEpisodes",
@@ -981,6 +1002,27 @@
           "required": true,
           "default": null,
           "annotation": "int"
+        }
+      ],
+      "writes": false
+    },
+    {
+      "id": "episode.read_episode_events.ReadEpisodeEvents",
+      "area": "episode",
+      "name": "ReadEpisodeEvents",
+      "doc": "話に結んだ出来事か、出来事を結んだ話を読む。話と出来事の id は別々の表の連番で重なるので、どちらか一つを引数の名前で渡す。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": false,
+          "default": null,
+          "annotation": "int | None"
+        },
+        {
+          "name": "event_id",
+          "required": false,
+          "default": null,
+          "annotation": "int | None"
         }
       ],
       "writes": false
@@ -1092,6 +1134,27 @@
           "required": true,
           "default": null,
           "annotation": "EpisodeReviseForm"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "episode.unlink_episode_events.UnlinkEpisodeEvents",
+      "area": "episode",
+      "name": "UnlinkEpisodeEvents",
+      "doc": "話から出来事の結びを外す(出来事そのものは消さない)。結んでいない出来事は飛ばす。返すのは、残った結び。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "event_ids",
+          "required": true,
+          "default": null,
+          "annotation": "list[int]"
         }
       ],
       "writes": true

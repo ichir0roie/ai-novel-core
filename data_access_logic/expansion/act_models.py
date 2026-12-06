@@ -83,22 +83,18 @@ class MotivationLine(Material):
 
 
 class Motives(Material):
-    """人物の目に渡す、本人のモチベーションと前後の出来事。本人の内心なので、本人の材料にだけ入れる。"""
+    """人物の目に渡す、本人のモチベーションとこれまでの出来事。本人の内心なので、本人の材料にだけ入れる。"""
 
     # 強い順
     motivations: list[MotivationLine]
     # 本人が当事者だった出来事(新しい順)
     past_events: list[EventSerialized]
-    # 本人か居る場所に掛かる、この時刻より後に既に決まっている出来事(古い順)。本人はまだ知らない
-    later_events: list[EventSerialized]
 
     def for_prompt(self, sense: TimeSense, now: Stamp) -> dict[str, Any]:
-        """人物の目に渡す形。出来事のいつは今からの隔たり(この先の出来事は「5日後」)で言う。"""
+        """人物の目に渡す形。出来事のいつは今からの隔たりで言う。"""
         return {
             "あなたのモチベーション(強い順)": [motivation.for_character(sense, now) for motivation in self.motivations],
             "あなたが関わったこれまでの出来事(新しい順)": [_event_for_character(event, sense, now) for event in self.past_events],
-            "この先に決まっている出来事(あなたはまだ知らない)": [
-                _event_for_character(event, sense, now) for event in self.later_events],
         }
 
 

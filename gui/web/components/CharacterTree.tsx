@@ -11,6 +11,7 @@ import { buildCharacterTree, collapsibleIds, type TreeCharacter, type TreeNode }
 import { T } from "@/lib/text";
 import { FULL_STAMP } from "@/lib/timelineAxis";
 import { useTreeOpen } from "@/lib/treeOpen";
+import { useRefresh } from "@/lib/refresh";
 
 type OpenState = ReturnType<typeof useTreeOpen>;
 
@@ -133,9 +134,8 @@ export default function CharacterTree() {
 
   useEffect(() => {
     void load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
   }, [load]);
+  useRefresh(load);
 
   // 人物を付ける作品は一番上の作品なので、選ぶのも一番上の作品だけにする(URL で章を渡されたら、その作品ごと拾う)
   const rootStories = (stories ?? []).filter((story) => parentStoryOf(story) === null);

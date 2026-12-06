@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getTableCounts } from "@/lib/api";
 import { HIDDEN_TABLES } from "@/lib/hidden";
 import { PageTitle, TABLES } from "@/lib/meta";
+import { useRefresh } from "@/lib/refresh";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
 
@@ -12,11 +13,20 @@ export default function Home() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const load = useCallback(
+    () =>
+      getTableCounts()
+        .then((result) => {
+          setCounts(result.counts);
+          setError(null);
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : String(e))),
+    [],
+  );
   useEffect(() => {
-    getTableCounts()
-      .then((result) => setCounts(result.counts))
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
+    void load();
+  }, [load]);
+  useRefresh(load);
 
   return (
     <>

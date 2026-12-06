@@ -8,18 +8,15 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import Select, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from ai.instructions.materials import EVENT_PARTICIPANT_NOTE, LATER_EVENTS_NOTE, TIME_NOTE
-from data_access_logic import constants
+from ai.instructions.materials import EVENT_PARTICIPANT_NOTE, TIME_NOTE
 from data_access_logic.ai_client import AIClient
 from data_access_logic.character.cast import participant_event_ids, participants_at
-from data_access_logic.event.summary import events_of
 from data_access_logic.event.writer_models import (
     EventTextDraft, EventTextMaterial, EventTextMaterialSerialized, TextlessEvent,
 )
-from data_access_logic.query import common_query
 from data_access_logic.summary_targets import SummaryTargets
 from db.schema import Character, Event, EventCharacter, StyleScope
 
@@ -41,8 +38,6 @@ _SYSTEM = f"""\
 {EVENT_TEXT_FORMAT}
 
 {EVENT_PARTICIPANT_NOTE}
-
-{LATER_EVENTS_NOTE}
 
 {TIME_NOTE}"""
 
@@ -66,16 +61,9 @@ def _characters(event: Event) -> list[Character]:
     return [link.character for link in event.event_characters]
 
 
-def _later_events_select(event: Event) -> Select[Event]:
-    return common_query.events_after_select(
-        event.location_id, [character.id for character in _characters(event)], event.time,
-        limit=constants.LATER_EVENT_LIMIT)
-
-
 def text_targets(s: Session, event_id: int) -> SummaryTargets:
     event = _event(s, event_id)
-    return SummaryTargets(event_ids=[*(later.id for later in s.scalars(_later_events_select(event)).all()),
-                                     *participant_event_ids(s, _characters(event), event.time)])
+    return SummaryTargets(event_ids=participant_event_ids(s, _characters(event), event.time))
 
 
 def text_material(s: Session, event_id: int) -> EventTextMaterialSerialized:
@@ -84,7 +72,6 @@ def text_material(s: Session, event_id: int) -> EventTextMaterialSerialized:
     return EventTextMaterialSerialized(
         event=TextlessEvent.model_validate(event),
         participants=participants_at(s, _characters(event), event.time),
-        later_events=events_of(s, _later_events_select(event)),
     )
 
 

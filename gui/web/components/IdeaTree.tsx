@@ -7,6 +7,7 @@ import { buildIdeaTree, collapsibleIds, descendantIds, findNode, type IdeaNode }
 import { useOpenPage } from "@/lib/openPage";
 import { T } from "@/lib/text";
 import { useTreeOpen } from "@/lib/treeOpen";
+import { useRefresh } from "@/lib/refresh";
 
 type OpenState = ReturnType<typeof useTreeOpen>;
 
@@ -137,9 +138,8 @@ export default function IdeaTree() {
 
   useEffect(() => {
     void load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
   }, [load]);
+  useRefresh(load);
 
   const nodes = useMemo(() => (ideas ? buildIdeaTree(ideas) : []), [ideas]);
   const blocked = useMemo(() => (movingId === null ? new Set<number>() : descendantIds(nodes, movingId)), [nodes, movingId]);

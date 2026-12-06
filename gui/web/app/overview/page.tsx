@@ -60,6 +60,7 @@ import {
   type Span,
   type View,
 } from "@/lib/timelineAxis";
+import { useRefresh } from "@/lib/refresh";
 
 // 縮尺と詰め方・絞り込みを覚えておく localStorage のキー。話のタイムラインとは別に覚える
 const VIEW_STORAGE_KEY = "overview-view";
@@ -361,6 +362,20 @@ export default function OverviewPage() {
 
   /** 読んである期間を読み直す */
   const reread = () => getOverview({ story_id: storyId!, since: data?.since, until: data?.until });
+  // 更新ボタンでは、溜めた変更を残したまま読み直す。保存・ドラッグの途中は読み直さない
+  useRefresh(
+    storyId === null
+      ? null
+      : async () => {
+          if (applying || drag !== null) return;
+          try {
+            setData(await reread());
+            setError(null);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : String(e));
+          }
+        },
+  );
 
   const scrollBoxRef = useCallback((element: HTMLDivElement | null) => {
     scrollRef.current = element;
@@ -398,6 +413,11 @@ export default function OverviewPage() {
     };
   }, [data, pending]);
   const episodes = useMemo(() => shown?.episodes ?? [], [shown]);
+  // 開いた話に結んだ出来事(`episode_event`)。線は引かず、選んだときだけ強調する
+  const linkedEventIds = useMemo(
+    () => new Set(episodes.find((episode) => episode.id === episodePanel?.id)?.event_ids ?? []),
+    [episodes, episodePanel?.id],
+  );
 
   // 絞り込んだ出来事
   const events = useMemo(
@@ -1216,6 +1236,7 @@ export default function OverviewPage() {
                 // AI が足した出来事(作者が直すと作者の出来事になる)は灰色にする
                 event.origin === "ai" ? "overview-ai" : "",
                 selected?.id === event.id ? "selected" : "",
+                linkedEventIds.has(event.id) ? "linked" : "",
                 dragging ? "dragging" : "",
                 drag?.over === event.id ? "drop-target" : "",
                 pending.events.has(event.id) ? "changed" : "",

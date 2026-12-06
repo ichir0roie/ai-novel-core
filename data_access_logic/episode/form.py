@@ -5,7 +5,7 @@ from sqlalchemy import delete, or_
 from sqlalchemy.orm import Session
 
 from data_access_logic.material import Form, References, Timestamp
-from db.schema import EpisodeCharacter
+from db.schema import EpisodeCharacter, EpisodeEventUse
 
 
 class EpisodeCommitForm(Form):
@@ -44,6 +44,13 @@ class EpisodeReviseForm(Form):
     plot_text: str | None = None
     # 題を直したときだけ渡す
     title: str | None = None
+
+
+class EpisodeEventLinkForm(Form):
+    """話に結ぶ出来事と、その使い方。"""
+
+    event_id: Annotated[int, References("event")]
+    use: EpisodeEventUse = EpisodeEventUse.PREMISE
 
 
 class EpisodeCreateForm(EpisodeCommitForm):

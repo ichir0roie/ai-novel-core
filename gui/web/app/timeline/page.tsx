@@ -30,6 +30,7 @@ import {
   type TimelineResponse,
 } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
+import { useRefresh } from "@/lib/refresh";
 import { inNewTab, openInNewTab, type OpenModifiers } from "@/lib/openPage";
 import { trackSaving, useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, convertForWrite, useStoryScope } from "@/lib/scope";
@@ -548,19 +549,12 @@ export default function TimelinePage() {
     setDraft(at);
   }
 
-  // 窓に戻ってきたら読み直す(ほかの窓や Claude が話・作品を変えていることがある)。保存・ドラッグの途中は、読み直した話で札が動かないよう待つ
+  // 更新ボタンで読み直す(ほかの窓や Claude が話・作品を変えていることがある)。溜めた変更は読み直した話の上に当て直すので残る。
+  // 保存・ドラッグの途中は、読み直した話で札が動かないよう読み直さない
   const [reloads, setReloads] = useState(0);
-  const busy = useRef(false);
-  useLayoutEffect(() => {
-    busy.current = applying || drag !== null;
+  useRefresh(() => {
+    if (!applying && drag === null) setReloads((n) => n + 1);
   });
-  useEffect(() => {
-    const reload = () => {
-      if (!busy.current) setReloads((n) => n + 1);
-    };
-    window.addEventListener("focus", reload);
-    return () => window.removeEventListener("focus", reload);
-  }, []);
 
   useEffect(() => {
     let alive = true;

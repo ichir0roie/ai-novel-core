@@ -13,7 +13,7 @@ from data_access_logic.event.summary import events_of
 from data_access_logic.location.models import LocationMaterial
 from data_access_logic.query import common_query
 from data_access_logic.summary_targets import SummaryTargets
-from db.schema import Character, Episode, EpisodeCharacter, Event, Location
+from db.schema import Episode, EpisodeCharacter, Event, Location
 from db.stamp import Stamp
 
 
@@ -54,19 +54,12 @@ def location_events(s: Session, location_id: int | None, start: Stamp) -> list[E
     return list(reversed(events_of(s, location_events_select(location_id, start))))
 
 
-def later_events_select(location_id: int | None, characters: list[Character], start: Stamp) -> Select[Event]:
-    return common_query.events_after_select(
-        location_id, [character.id for character in characters], start, limit=constants.LATER_EVENT_LIMIT)
-
-
 def summary_targets_of(s: Session, episode: Episode, start: Stamp, with_location_events: bool = True) -> SummaryTargets:
-    """材料が要約で渡す出来事(登場人物の直近の出来事・場所の直近の出来事・後に決まっている出来事)。"""
+    """材料が要約で渡す出来事(登場人物の直近の出来事・場所の直近の出来事)。"""
     location_id = episode.location_id
     characters = cast_characters(episode)
     location_events = (s.scalars(location_events_select(location_id, start)).all()
                        if with_location_events and location_id is not None else [])
-    later_events = s.scalars(later_events_select(location_id, characters, start)).all()
     return SummaryTargets(
-        event_ids=[*cast_event_ids(s, characters, start),
-                   *(event.id for event in location_events), *(event.id for event in later_events)],
+        event_ids=[*cast_event_ids(s, characters, start), *(event.id for event in location_events)],
     )

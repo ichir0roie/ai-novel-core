@@ -158,6 +158,8 @@ class OverviewEpisode(BaseModel):
     story_name: str | None
     # 選んだ章(とその子孫)の話か。false は同じ期間のほかの作品の話
     in_story: bool
+    # 話に結んだ出来事(`episode_event`)。期間の外の出来事も入る
+    event_ids: list[int]
 
 
 class OverviewSize(BaseModel):

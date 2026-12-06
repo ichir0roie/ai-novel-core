@@ -1982,6 +1982,13 @@
           "in_story": {
             "type": "boolean",
             "title": "In Story"
+          },
+          "event_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Event Ids"
           }
         },
         "type": "object",
@@ -1992,7 +1999,8 @@
           "end",
           "story_id",
           "story_name",
-          "in_story"
+          "in_story",
+          "event_ids"
         ],
         "title": "OverviewEpisode"
       },

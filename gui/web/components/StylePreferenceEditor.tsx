@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import OpenableText from "./OpenableText";
 import { getRecord, listRecords, updateRecord, type RecordList } from "@/lib/api";
+import { useRefresh } from "@/lib/refresh";
 import { T } from "@/lib/text";
 
 // 書き方の行は数十行なので、一覧は一度に全部引く
@@ -61,10 +62,10 @@ export default function StylePreferenceEditor() {
     }
   };
 
-  const reload = () => {
+  useRefresh(() => {
     if (dirty && !window.confirm(T.styleEditor.discard)) return;
-    void revert();
-  };
+    return revert();
+  });
 
   const items = data?.items ?? [];
   const current = items.find((item) => Number(item.id) === selectedId);
@@ -115,9 +116,6 @@ export default function StylePreferenceEditor() {
           </button>
           <button type="button" onClick={() => void revert()}>
             {T.record.revert}
-          </button>
-          <button type="button" onClick={reload}>
-            {T.styleEditor.reload}
           </button>
           <span className="hint">{dirty ? T.styleEditor.unsaved : ""}</span>
         </div>

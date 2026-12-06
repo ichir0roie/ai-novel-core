@@ -98,7 +98,7 @@ def plan(s: Session, form: EventForm) -> EventPlan:
 
 @db_step
 def situation_targets(s: Session, form: SituationForm) -> SummaryTargets:
-    return progress.situation_targets(s, form.location_id, _characters(s, form.character_ids), form.time)
+    return progress.situation_targets(s, _characters(s, form.character_ids), form.time)
 
 
 @db_step

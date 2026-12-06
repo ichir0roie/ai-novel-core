@@ -67,6 +67,8 @@ type Props = {
   onSave?: () => void;
   /** 本文(section)欄を画面全体に広げたとき、db から読み直す(RecordForm の onRefresh) */
   onRefresh?: (discard: string[]) => Promise<void>;
+  /** 本文(section)欄を画面全体に広げたとき、見出しの前に添える、どの行の文か(RecordForm の sectionLabel) */
+  sectionLabel?: string;
 };
 
 function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
@@ -99,7 +101,7 @@ function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v
   );
 }
 
-export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, defaultIds, onSave, onRefresh }: Props) {
+export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, defaultIds, onSave, onRefresh, sectionLabel }: Props) {
   const readonly = disabled || column.readonly;
   if (readonly) {
     return <div className="readonly">{value == null ? "—" : Array.isArray(value) || typeof value === "object" ? JSON.stringify(value) : String(value)}</div>;
@@ -163,6 +165,7 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
     return (
       <OpenableText
         title={T.record.sectionTitles[column.key] ?? column.key}
+        label={sectionLabel}
         value={text}
         onChange={onChange}
         onSave={onSave}

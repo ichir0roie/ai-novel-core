@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from data_access_logic.query import common_query
 from db.schema import (
-    ChangeOp, Character, CharacterLocation, Episode, Event, Expansion, ExpansionChange, IdeaHistory, Location, Story,
+    ChangeOp, Character, CharacterLocation, Episode, EpisodeEvent, Event, Expansion, ExpansionChange, IdeaHistory, Location,
+    Story,
 )
 from db.stamp import Stamp
 from gui.api.models import OverviewCharacter, OverviewEpisode, OverviewEvent, OverviewResponse, OverviewSize
@@ -60,9 +61,14 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
         func.coalesce(Episode.end, Episode.start) >= since).order_by(Episode.start, Episode.id)).all()
     story_names = dict(s.execute(select(Story.id, Story.name)
                                  .where(Story.id.in_({episode.story_id for episode in found}))).all())
+    linked: dict[int, list[int]] = defaultdict(list)
+    for episode_id, event_id in s.execute(
+            select(EpisodeEvent.episode_id, EpisodeEvent.event_id)
+            .where(EpisodeEvent.episode_id.in_([episode.id for episode in found])).order_by(EpisodeEvent.id)).all():
+        linked[episode_id].append(event_id)
     episodes = [OverviewEpisode(id=episode.id, title=episode.title, start=str(episode.start), end=_text(episode.end),
                                 story_id=episode.story_id, story_name=story_names.get(episode.story_id),
-                                in_story=episode.story_id in chapter_ids)
+                                in_story=episode.story_id in chapter_ids, event_ids=linked[episode.id])
                 for episode in found if episode.start is not None]
 
     events = s.scalars(

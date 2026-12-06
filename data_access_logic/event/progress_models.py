@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serial
 from data_access_logic import constants
 from data_access_logic.character.models import ParticipantMaterial, ParticipantSerialized
 from data_access_logic.character.record import CharacterMove
-from data_access_logic.event.models import EventBase, EventMaterial, EventSerialized
+from data_access_logic.event.models import EventBase
 from data_access_logic.history_start import start_for_prompt
 from data_access_logic.location.models import LocationLine, LocationMaterial
 from data_access_logic.material import Material
@@ -30,7 +30,6 @@ class LocationSituationMaterial(Material):
     participants: list[ParticipantMaterial]
     # 新しい順
     recent_events: list[EventBase]
-    later_events: list[EventMaterial]
     # ジャンルや場面を一言で決めたもの
     scene: str | None = None
 
@@ -39,7 +38,6 @@ class LocationSituationSerialized(LocationSituationMaterial):
     """ai プロンプトが理解しやすい形に整形したレスポンスを行う。"""
 
     participants: list[ParticipantSerialized]
-    later_events: list[EventSerialized]
 
     @model_serializer
     def _for_prompt(self) -> dict[str, Any]:
@@ -50,7 +48,6 @@ class LocationSituationSerialized(LocationSituationMaterial):
                    "来歴(古い順)": [f"{start_for_prompt(history.start)}: {history.description}" for history in location.histories]},
             "居合わせる人物・対象": [participant.model_dump() for participant in self.participants],
             "この場所の直近の出来事(新しい順)": [event.name for event in self.recent_events],
-            "この時点より後に既に決まっている出来事": [event.model_dump() for event in self.later_events],
             "場面の指定": self.scene,
         }
 

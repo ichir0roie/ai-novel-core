@@ -7,6 +7,7 @@ import {
 } from "@/lib/api";
 import { TABLES, PageTitle } from "@/lib/meta";
 import PageHelp from "@/components/PageHelp";
+import { useRefresh } from "@/lib/refresh";
 import { T } from "@/lib/text";
 
 // 行のページを持つ表(来歴・知る相手などの子の行は、表と id だけを出す)
@@ -130,6 +131,7 @@ export default function ExpansionsPage() {
   }, [selected, reload]);
 
   const refresh = useCallback(() => setReload((n) => n + 1), []);
+  useRefresh(refresh);
 
   return (
     <>

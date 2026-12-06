@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import CommandPalette, { type Destination } from "@/components/CommandPalette";
 import { PickerModal, PickerToggle } from "@/components/Picker";
+import RefreshButton from "@/components/RefreshButton";
 import { useOptions } from "@/components/ReferenceSelect";
 import { HIDDEN_TABLES } from "@/lib/hidden";
 import { TABLES } from "@/lib/meta";
@@ -12,7 +13,7 @@ import { selectStory, useSelectedStoryId } from "@/lib/selectedStory";
 import { T } from "@/lib/text";
 
 /** 画面の隅に小さな丸いメニューボタンを常に浮かべ(デスクトップは左上、スマホは親指の届く右下)、クリックしたときだけ
- * メニューを開く。開いたメニューは、外をクリックする、Esc、リンクを押す、のいずれかで閉じる。
+ * メニューを開く。隣に、今の画面を db から読み直す更新ボタン(RefreshButton)を浮かべる。開いたメニューは、外をクリックする、Esc、リンクを押す、のいずれかで閉じる。
  * Ctrl+K(Mac は ⌘K)では、行き先の名前を打ち込んで飛ぶ検索付きのメニューを開く。 */
 export default function Nav() {
   const pathname = usePathname();
@@ -85,6 +86,7 @@ export default function Nav() {
           <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </button>
+      <RefreshButton />
       {open && (
         <div
           className="nav-panel"

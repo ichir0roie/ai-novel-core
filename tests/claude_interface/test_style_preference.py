@@ -20,7 +20,9 @@ from data_access_logic.style_preference.extras import episode_style
 from data_access_logic.style_preference.form import StylePreferenceCreateForm, StylePreferenceUpdateForm, WritingStyleForm
 from data_access_logic.style_preference.read_writing_style import ReadWritingStyle
 from data_access_logic.style_preference.update_style_preference import UpdateStylePreference
+from db import story_scope
 from db.schema import StylePreference, StyleScope, get_env_session
+from db.story_scope import Scope
 
 # conftest がテストごとに `generate` をモックへ差し替えるので、差し替える前の本物を持っておく
 _generate = ai_client.generate
@@ -143,6 +145,40 @@ def test_acting_scope_adds_story_instructions_of_the_episode(shown, world):
     assert in_parent not in without_episode and acting in without_episode
 
 
+@pytest.mark.parametrize("scope", [StyleScope.NARRATOR, StyleScope.EVENT])
+def test_narrator_and_event_scopes_add_story_instructions(shown, world, scope):
+    child_story = _story(shown, "子の作品", world.story_id)
+    everywhere = _row(shown, "全体の好み", StyleScope.ALL)
+    own = _row(shown, "範囲の好み", scope)
+    episode_only = _row(shown, "本文の好み", StyleScope.EPISODE)
+    revisions = _row(shown, "推敲の記録", StyleScope.REVISION)
+    in_parent = _story_instruction(shown, world.story_id, "親の作品の世界の方針")
+    in_child = _story_instruction(shown, child_story, "子の作品の世界の方針")
+    in_episode = _text("話の指示")
+    shown(CommitEpisode(EpisodeCommitForm(id=world.episode_id, story_id=child_story, instruction=in_episode)))
+
+    by_episode = shown(ReadWritingStyle(WritingStyleForm(scope=scope, episode_id=world.episode_id)))["text"]
+    by_story = shown(ReadWritingStyle(WritingStyleForm(scope=scope, story_id=child_story)))["text"]
+    without_story = shown(ReadWritingStyle(WritingStyleForm(scope=scope)))["text"]
+
+    # 世界の方針を語り部・出来事にも効かせるため、全体の行 → 作品の指示(祖先から) → その範囲の行 の順に足す
+    for text in (by_episode, by_story):
+        assert text.index(everywhere) < text.index(in_parent) < text.index(in_child) < text.index(own)
+        assert in_episode not in text
+        assert episode_only not in text
+        assert revisions not in text
+    assert in_parent not in without_story and own in without_story
+
+
+def test_episode_scope_reads_the_story_of_the_episode_without_story_id(shown, world):
+    in_story = _story_instruction(shown, world.story_id, "作品の指示")
+    episode_only = _row(shown, "本文の好み", StyleScope.EPISODE)
+
+    text = shown(ReadWritingStyle(WritingStyleForm(scope=StyleScope.EPISODE, episode_id=world.episode_id)))["text"]
+
+    assert text.index(in_story) < text.index(episode_only)
+
+
 def test_writing_style_without_story_has_neither_story_nor_narrow_texts(shown, world):
     in_story = _story_instruction(shown, world.story_id, "作品の指示")
     plot_only = _row(shown, "プロットの好み", StyleScope.PLOT)
@@ -191,3 +227,22 @@ def test_generate_adds_writing_style_of_scope_to_system(shown, world):
     assert in_story not in system
     assert episode_only not in system
     assert json.loads(args[args.index("--json-schema") + 1]) == _Answer.model_json_schema()
+
+
+@pytest.mark.parametrize("scope", [StyleScope.EVENT, StyleScope.ACTING])
+def test_generate_adds_story_instructions_of_the_context_story(shown, world, scope):
+    everywhere = _row(shown, "全体の好み", StyleScope.ALL)
+    own = _row(shown, "範囲の好み", scope)
+    in_story = _story_instruction(shown, world.story_id, "作品の世界の方針")
+    reply = ai_client._Reply(subtype="success", structured_output={"answer": "はい"})
+
+    def system_of(context: Scope) -> str:
+        with story_scope.scoped(context), mock.patch.object(ai_client, "_reply", return_value=reply) as replied:
+            _generate("問い", _Answer, system="生成ごとの指示", style_scope=scope)
+        args = replied.call_args.args[1]
+        return args[args.index("--system-prompt") + 1]
+
+    # 入口が文脈に立てた作品の指示を、全体の行と範囲の行のあいだに足す
+    in_context = system_of(Scope(story_id=world.story_id))
+    assert in_context.index(everywhere) < in_context.index(in_story) < in_context.index(own)
+    assert in_story not in system_of(Scope())

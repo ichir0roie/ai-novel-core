@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from data_access_logic.character.cast import (
     candidate_at, cast_of, casting_candidate_at, mentioned_of, secrets_at,
@@ -15,12 +15,12 @@ from data_access_logic.character.cast import (
 from data_access_logic.episode.caster import candidate_characters
 from data_access_logic.episode.mentions import cast_characters, mentioned_in
 from data_access_logic.episode.models import (
-    BriefEpisode, CastEpisodesSerialized, CastingEpisode, EpisodeBriefSerialized, EpisodeCastingSerialized,
+    BriefEpisode, BriefEventLink, CastEpisodesSerialized, CastingEpisode, EpisodeBriefSerialized, EpisodeCastingSerialized,
     StoryMaterial,
 )
-from data_access_logic.episode.material import known_locations, later_events_select, load_episode, location_events
+from data_access_logic.episode.material import known_locations, load_episode, location_events
+from data_access_logic.episode.event_links import links_select
 from data_access_logic.episode.past import cast_appearances
-from data_access_logic.event.summary import events_of
 from data_access_logic.idea.context import resolve_ideas
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.idea.whole import whole_ideas
@@ -28,7 +28,7 @@ from data_access_logic.location.reading import location_path_at
 from data_access_logic.query import common_query
 from data_access_logic.style_preference.extras import episode_style
 from data_access_logic.material import Material
-from db.schema import Character, Episode
+from db.schema import Character, Episode, EpisodeEvent, Event
 from db.stamp import Stamp
 
 
@@ -100,6 +100,7 @@ def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> Epi
         secrets={character.id: secrets_at(s, character, time) for character in [*characters, *mentioned]},
         ideas=whole_ideas(s, idea_ids, location_id, time),
         location_events=location_events(s, location_id, time),
-        later_events=events_of(s, later_events_select(location_id, characters, time)),
+        event_links=[BriefEventLink.model_validate(link) for link in s.scalars(
+            links_select(episode_id=episode.id).options(joinedload(EpisodeEvent.event).joinedload(Event.location))).all()],
         guide=episode_style(s, episode.story_id, episode.id),
     )

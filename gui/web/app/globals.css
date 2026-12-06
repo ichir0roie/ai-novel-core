@@ -53,6 +53,17 @@ code { font-family: var(--mono); font-size: 0.9em; }
   background: var(--panel); color: var(--muted); border: 1px solid var(--line); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
 }
 .nav-fab:hover, .nav-fab.open { color: var(--accent); border-color: var(--accent); }
+/* 今の画面を db から読み直すボタン(RefreshButton)。メニューボタンの隣に浮かべる。モーダル(z-index 30)の下に隠し、
+   モーダルの書きかけの下で画面が読み直されないようにする */
+.refresh-fab {
+  position: fixed; top: 10px; left: 54px; z-index: 29;
+  width: 38px; height: 38px; padding: 0; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel); color: var(--muted); border: 1px solid var(--line); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+.refresh-fab:hover { color: var(--accent); border-color: var(--accent); }
+.refresh-fab.spinning svg { animation: refresh-spin 0.8s linear infinite; }
+@keyframes refresh-spin { to { transform: rotate(360deg); } }
 .nav-panel {
   position: fixed; top: 56px; left: 10px; z-index: 30;
   width: max-content; max-width: min(94vw, 72rem); max-height: 80dvh; overflow: auto; padding: 1.6rem 2rem;
@@ -78,12 +89,12 @@ code { font-family: var(--mono); font-size: 0.9em; }
 
 /* 横幅は画面いっぱいに使う。余白は 10px 固定 */
 main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 10px; }
-/* 左上に浮かべたメニューボタン(nav-fab)と重なるのは各画面の一番上の行(見出しの行)だけなので、その行だけ
+/* 左上に浮かべたメニューボタン(nav-fab)・更新ボタン(refresh-fab)と重なるのは各画面の一番上の行(見出しの行)だけなので、その行だけ
    ボタンの分を左に空け、ボタンの高さを確保する。2 行目から下は左端から使う。
    記録の画面は枠(.panel.fill)の中の見出しの行を空ける(枠ごと空けると、左の欄が全部狭くなる) */
 main > :first-child:not(.page-fill),
 .page-fill > :first-child:not(.panel),
-.page-fill > .panel.fill:first-child .record-header > .title-line { padding-left: 46px; min-height: 38px; }
+.page-fill > .panel.fill:first-child .record-header > .title-line { padding-left: 90px; min-height: 38px; }
 
 /* 記録の画面(編集・追加・レビュー)。main を全部使い、main 自体はスクロールしない */
 .page-fill { display: flex; flex-direction: column; height: 100%; min-height: 0; width: 100%; }
@@ -285,14 +296,6 @@ a.button-link:hover { border-color: var(--accent); }
 .actionbar .inner { width: 100%; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .actionbar .spacer { flex: 1; }
 .actionbar .meta { color: var(--muted); font-size: 0.85rem; }
-/* 行の画面のオートの読み直しの様子と ↻(AutoRefreshStatus)。行の画面のボタン列と、全画面の欄の見出しで使う */
-.auto-refresh { display: inline-flex; align-items: center; gap: 0.2rem; min-width: 0; }
-.auto-refresh-status { color: var(--muted); font-size: 0.78rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.auto-refresh-status.warn { color: var(--danger); }
-.auto-refresh button.icon { padding: 0.35rem; border: 0; display: flex; color: var(--muted); }
-.auto-refresh button.icon:hover { color: var(--accent); }
-.auto-refresh button.icon.spinning svg { animation: auto-refresh-spin 0.8s linear infinite; }
-@keyframes auto-refresh-spin { to { transform: rotate(360deg); } }
 
 .childlist table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .childlist th { text-align: left; color: var(--muted); font-weight: 600; padding: 0.2rem 0.3rem; white-space: nowrap; }
@@ -370,9 +373,11 @@ a.button-link:hover { border-color: var(--accent); }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 .fullscreen-text-head { display: flex; align-items: center; gap: 0.2rem; padding: 0.3rem 0.4rem 0.3rem 0.9rem; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-.fullscreen-text-head h2 { flex: 1; margin: 0; font-size: 0.95rem; color: var(--muted); }
+.fullscreen-text-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 0.95rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fullscreen-text-label { color: var(--ink); margin-right: 0.6rem; }
 .fullscreen-text-head button.icon { padding: 0.35rem; border: 0; display: flex; color: var(--muted); }
 .fullscreen-text-head button.icon:hover { color: var(--accent); }
+.fullscreen-text-head button.icon.spinning svg { animation: refresh-spin 0.8s linear infinite; }
 .fullscreen-text textarea {
   flex: 1; min-height: 0; border: 0; border-radius: 0; resize: none; padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
   background: var(--panel); line-height: 1.8;
@@ -627,6 +632,7 @@ a.button-link:hover { border-color: var(--accent); }
 
   /* メニュー: ボタンは親指の届く右下に置き、メニューはその上に下から開く。群れを縦に積み、群れの中のリンクは横に流す */
   .nav-fab { top: auto; left: auto; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+  .refresh-fab { top: auto; left: auto; right: 72px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
   .nav-panel {
     top: auto; left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom));
     width: auto; max-width: none; max-height: 70dvh; padding: 1.2rem 1rem; gap: 1.2rem; font-size: 1.05rem;
@@ -726,9 +732,9 @@ a.button-link:hover { border-color: var(--accent); }
 /* 札を別の列へ運んでいるあいだ、落とす先の列 */
 .timeline-col.drop-target .timeline-track { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* タイムラインから開く編集・追加のモーダル。人物のモーダルと同じく、左右の欄がそれぞれスクロールする */
-/* 表は画面の端まで使う。操作の行だけ余白を取り、左はメニューボタンの分を空ける */
+/* 表は画面の端まで使う。操作の行だけ余白を取り、左はメニューボタン・更新ボタンの分を空ける */
 main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
-.page-fill.timeline-page > .toolbar { margin: 0; padding: 6px 10px 6px 56px; }
+.page-fill.timeline-page > .toolbar { margin: 0; padding: 6px 10px 6px 100px; }
 .timeline-page > .status { margin: 0 10px 6px; }
 .timeline-page > .timeline { border-width: 1px 0 0; border-radius: 0; }
 /* スマホは操作を横へスクロールする一行にまとめる */
@@ -810,6 +816,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
+.overview .timeline-item.linked { box-shadow: 0 0 0 2px var(--accent); outline: 2px dashed var(--accent); outline-offset: 2px; z-index: 2; }
 /* フォーカスと、見取り図で話の枠を開いたときは、左から話の列・話の枠・出来事(一覧か札)を三等分に並べる */
 .overview-split.focus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .overview-split.focus > .overview-panel { border-left: 1px solid var(--line); }

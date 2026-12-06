@@ -7,11 +7,13 @@ import { T } from "@/lib/text";
 type Props = {
   /** 画面全体に広げたときの左上の見出し */
   title: string;
+  /** 画面全体に広げたとき、見出しの前に添える、どの行の文か(FullscreenText の label) */
+  label?: string;
   value: string;
   onChange: (value: string) => void;
   /** 広げた画面の ✓ で閉じて保存し、Ctrl+S で広げたまま保存する。渡さなければ ✓ は閉じるだけ */
   onSave?: () => void;
-  /** 広げた画面の ↻ で、この欄の書きかけを捨てて db から読み直す */
+  /** 広げた画面の ↻ で、この欄を db から読み直す */
   onRefresh?: () => Promise<void>;
   /** 広い画面でその場に出す欄 */
   children: ReactNode;
@@ -21,7 +23,7 @@ type Props = {
  * 数行の抜粋のボタンにして、押すと画面全体に広げて直す(FullscreenText)。
  * 広い画面でも、欄の右上のボタンから画面全体に広げて文だけに集中できる。
  * どちらを出すかは幅で CSS が決める(JS で幅を読むと、読み違えたときに広い画面の欄のまま出る) */
-export default function OpenableText({ title, value, onChange, onSave, onRefresh, children }: Props) {
+export default function OpenableText({ title, label, value, onChange, onSave, onRefresh, children }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -47,6 +49,7 @@ export default function OpenableText({ title, value, onChange, onSave, onRefresh
       {open && (
         <FullscreenText
           title={title}
+          label={label}
           value={value}
           onChange={onChange}
           onBack={() => setOpen(false)}

@@ -8,6 +8,7 @@ import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getRelations, type Relation, type RelationCharacter, type RelationsResponse } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
+import { useRefresh } from "@/lib/refresh";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
 
@@ -99,6 +100,18 @@ export default function RelationsPage() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [focus]);
+
+  // 更新ボタンでは、選んだもの・動かした人物の置き場所はそのままにし、増えた人物だけを並べる
+  useRefresh(() =>
+    getRelations()
+      .then((all) => {
+        const result = focus == null ? all : scopeTo(all, focus);
+        setData(result);
+        setPos((prev) => ({ ...layout(result.characters, result.relations), ...prev }));
+        setError(null);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : String(e))),
+  );
 
   const years = useMemo(() => (data ? [...data.relations, ...data.characters].flatMap((o) => [o.start, o.end]).filter((y): y is number => y != null) : []), [data]);
   const yearMin = years.length ? Math.min(...years) : 0;

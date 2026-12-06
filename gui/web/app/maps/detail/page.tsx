@@ -14,6 +14,7 @@ import {
 } from "@/lib/map";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
+import { useRefresh } from "@/lib/refresh";
 import { T } from "@/lib/text";
 
 type Point = MapLocation & { lon: number; lat: number };
@@ -51,6 +52,19 @@ export default function DetailMapPage() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [locationId, focus]);
+
+  // 更新ボタンでは、選んだ場所はそのままにして中身だけ読み直す
+  useRefresh(
+    locationId == null
+      ? null
+      : () =>
+          getDetailMap(locationId)
+            .then((result) => {
+              setData(result);
+              setError(null);
+            })
+            .catch((e) => setError(e instanceof Error ? e.message : String(e))),
+  );
 
   const root = data?.location ?? null;
   const places = useMemo(() => data?.places ?? [], [data]);

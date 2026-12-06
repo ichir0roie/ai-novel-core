@@ -9,10 +9,9 @@ from __future__ import annotations
 import logging
 import random
 
-from sqlalchemy import Select
 from sqlalchemy.orm import Session
 
-from ai.instructions.materials import EVENT_PARTICIPANT_NOTE, LATER_EVENTS_NOTE, TIME_NOTE
+from ai.instructions.materials import EVENT_PARTICIPANT_NOTE, TIME_NOTE
 from data_access_logic import constants
 from data_access_logic.ai_client import AIClient
 from data_access_logic.character.cast import participant_event_ids, participants_at
@@ -23,7 +22,6 @@ from data_access_logic.event.progress_models import (
     LocationSituationMaterial,
     LocationSituationSerialized, RecordRequestSerialized,
 )
-from data_access_logic.event.summary import events_of
 from data_access_logic.event.writer import EVENT_TEXT_FORMAT
 from data_access_logic.location.models import LocationMaterial
 from data_access_logic.location.reading import location_at
@@ -41,8 +39,6 @@ _SITUATION_NOTE = f"""\
 場面の指定を渡したときは、候補も記録も、この指定に沿った出来事にする。
 
 {EVENT_PARTICIPANT_NOTE}
-
-{LATER_EVENTS_NOTE}
 
 {TIME_NOTE}"""
 
@@ -67,15 +63,8 @@ location_abolished / location_founded は、この出来事が場所自身の消
 {_SITUATION_NOTE}"""
 
 
-def _later_events_select(location_id: int, characters: list[Character], time: Stamp) -> Select[Event]:
-    return common_query.events_after_select(
-        location_id, [character.id for character in characters], time, limit=constants.LATER_EVENT_LIMIT)
-
-
-def situation_targets(s: Session, location_id: int, characters: list[Character], time: Stamp) -> SummaryTargets:
-    return SummaryTargets(
-        event_ids=[*(event.id for event in s.scalars(_later_events_select(location_id, characters, time)).all()),
-                   *participant_event_ids(s, characters[:_PARTICIPANT_LIMIT], time)])
+def situation_targets(s: Session, characters: list[Character], time: Stamp) -> SummaryTargets:
+    return SummaryTargets(event_ids=participant_event_ids(s, characters[:_PARTICIPANT_LIMIT], time))
 
 
 def situation(
@@ -88,7 +77,6 @@ def situation(
         participants=participants_at(s, characters[:_PARTICIPANT_LIMIT], time),
         recent_events=s.scalars(
             common_query.events_of_location_select(location_id, until=time, limit=constants.RECENT_EVENT_LIMIT)).all(),
-        later_events=events_of(s, _later_events_select(location_id, characters, time)),
         scene=scene,
     )
 

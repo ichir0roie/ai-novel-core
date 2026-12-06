@@ -333,27 +333,19 @@ def _past_events_select(character_id: int, time: Stamp) -> Select[Event]:
     return common_query.events_of_character_select(character_id, until=time, limit=constants.RECENT_EVENT_LIMIT)
 
 
-def _later_events_select(character_id: int, location_id: int | None, time: Stamp) -> Select[Event]:
-    return common_query.events_after_select(location_id, [character_id], time, limit=constants.LATER_EVENT_LIMIT)
-
-
 def motive_targets(s: Session, character_ids: list[int], time: Stamp) -> SummaryTargets:
-    """人物の目に要約で渡す、前後の出来事。"""
+    """人物の目に要約で渡す、これまでの出来事。"""
     event_ids = []
     for character_id in character_ids:
-        location_id = _current_location_id(s.get_one(Character, character_id), time)
-        for query in (_past_events_select(character_id, time), _later_events_select(character_id, location_id, time)):
-            event_ids += [event.id for event in s.scalars(query).all()]
+        event_ids += [event.id for event in s.scalars(_past_events_select(character_id, time)).all()]
     return SummaryTargets(event_ids=list(dict.fromkeys(event_ids)))
 
 
 def motives_of(s: Session, character: Character, time: Stamp) -> Motives:
-    """本人のモチベーションと前後の出来事。要約は揃えてある前提でそのまま読む。"""
-    location_id = _current_location_id(character, time)
+    """本人のモチベーションとこれまでの出来事。要約は揃えてある前提でそのまま読む。"""
     return Motives(
         motivations=[MotivationLine.model_validate(row) for row in motivations_at(s, character.id, time)],
         past_events=events_of(s, _past_events_select(character.id, time)),
-        later_events=events_of(s, _later_events_select(character.id, location_id, time)),
     )
 
 

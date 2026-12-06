@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteMemes, getRecord, labelOf, listRecords, type RecordList } from "@/lib/api";
 import { PageTitle, tableMeta } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
+import { useRefresh } from "@/lib/refresh";
 import StoryTree from "@/components/StoryTree";
 import IdeaTree from "@/components/IdeaTree";
 import CharacterTree from "@/components/CharacterTree";
@@ -47,12 +48,21 @@ export default function TablePage() {
     return p;
   }, [search, meta]);
 
-  useEffect(() => {
+  const loadList = useCallback(async () => {
     if (!params) return;
+    try {
+      setData(await listRecords(table, params));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [table, params]);
+
+  useEffect(() => {
     setError(null);
     setSelected(new Set());
-    listRecords(table, params).then(setData).catch((e) => setError(e.message));
-  }, [table, params, reload]);
+    void loadList();
+  }, [loadList, reload]);
 
   useEffect(() => {
     if (!storyId) return;
@@ -64,6 +74,12 @@ export default function TablePage() {
       alive = false;
     };
   }, [storyId]);
+
+  // 木・書き方の画面は、それぞれの部品が自分の読み直しを付ける
+  const hasTree = table === "story" || table === "idea" || table === "character";
+  const tree = hasTree && (search.get("view") ?? "tree") === "tree";
+  const styleEditor = table === "style_preference" && search.get("view") !== "list";
+  useRefresh(meta && params && !tree && !styleEditor ? loadList : null);
 
   const recordName = storyId ? T.nameId(storyLabel, storyId) : null;
   const title = recordName ? T.list.episodesOf(recordName) : table;
@@ -87,7 +103,6 @@ export default function TablePage() {
 
   // 作品(story)は場所の木、アイデア(idea)は parent_idea_id の木、人物(character)は居場所の木でツリー表示を持つ。
   // 既定はどれもツリー(`?view=list` で表)
-  const hasTree = table === "story" || table === "idea" || table === "character";
   const tableHelp = T.help.tables[table];
   const heading = (text: string, help: Help) => (
     <div className="page-heading">
@@ -95,7 +110,6 @@ export default function TablePage() {
       <PageHelp page={text} help={help} extra={tableHelp ? [tableHelp] : []} />
     </div>
   );
-  const tree = hasTree && (search.get("view") ?? "tree") === "tree";
   const viewSwitch = hasTree && (
     <span className="segment">
       <button type="button" className={tree ? "on" : ""} onClick={() => setParam("view", "tree")}>
@@ -125,7 +139,7 @@ export default function TablePage() {
   }
 
   // 書き方は一覧と編集を一つの画面に並べる(`?view=list` で他と同じ表)
-  if (table === "style_preference" && search.get("view") !== "list") {
+  if (styleEditor) {
     return (
       <>
         <PageTitle kind={table} record={null} />

@@ -25,12 +25,11 @@ import {
 import { receiveLocationCharacterIds } from "@/lib/locationCharacters";
 import { receiveStoryCharacterIds } from "@/lib/storyCharacters";
 import { PageTitle, referencedTables, tableMeta } from "@/lib/meta";
-import { AUTO_REFRESH_MS, AutoRefreshContext } from "@/lib/autoRefresh";
 import { useOpenPage } from "@/lib/openPage";
+import { useRefresh } from "@/lib/refresh";
 import { useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, useRowScope } from "@/lib/scope";
 import { stampOrder } from "@/lib/stamp";
-import AutoRefreshStatus from "@/components/AutoRefreshStatus";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
 
@@ -88,9 +87,6 @@ export default function RecordPage() {
   const [saved, setSaved] = useState<string | null>(null);
   const [organizing, setOrganizing] = useState(false);
   const [instructing, setInstructing] = useState(false);
-  // オートの読み直しで最後に読んだ時刻と、失敗したときの知らせ
-  const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
-  const [refreshError, setRefreshError] = useState<string | null>(null);
   // 作品・話の AI への指示は、ふだんは欄に出さず、ボタンからモーダルで直す
   const hasInstruction = table === "story" || table === "episode";
   // 行の時刻は、行の作品の暦で出し入れする。暦が読めるまで欄を出さない(ピッカーが西暦で開かないように)
@@ -107,7 +103,6 @@ export default function RecordPage() {
       receiveRelated(table, result);
       setLoaded({ ...result, record });
       setValue(record);
-      setRefreshedAt(new Date().toLocaleTimeString());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -163,15 +158,17 @@ export default function RecordPage() {
     }
   };
 
-  // 一定の間隔で読み直す口(refresh)は古い描画のまま呼ばれるので、今の行・書きかけ・保存中かを ref で読む
+  // 読み直しは読み終えるまで待つので、読み終えたときの行・書きかけ・保存中かを ref で読む
   const latest = useRef({ loaded, value, busy });
   useEffect(() => {
     latest.current = { loaded, value, busy };
   });
 
-  /** db の今の行を読み直す。画面で書きかけの欄は残し、`discard` の欄だけは書きかけを捨てて db の中身にする */
+  /** db の今の行を読み直す。`discard` の欄の書きかけは、捨ててよいかを尋ねてから捨てて db の中身にする。ほかの欄の書きかけは残す */
   const refresh = async (discard: string[]): Promise<void> => {
     if (latest.current.busy) return;
+    const discarding = Object.keys(changes).filter((key) => discard.includes(key));
+    if (discarding.length > 0 && !window.confirm(T.refresh.discard(discarding))) return;
     try {
       const result = await getRecord(table, id);
       const record = sortChildListsByStart(table, result.record);
@@ -182,31 +179,15 @@ export default function RecordPage() {
       receiveRelated(table, result);
       setLoaded({ ...result, record });
       setValue({ ...record, ...kept });
-      setRefreshedAt(new Date().toLocaleTimeString());
-      setRefreshError(null);
+      setError(null);
+      setSaved(null);
     } catch (e) {
-      setRefreshError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
 
-  // Claude が db を直していくのを画面で見られるよう、一定の間隔で読み直す。書きかけの欄が一つでもあれば止め、
-  // 保存するか Revert で書きかけが無くなれば戻る。間隔の中では古い描画の refresh を掴まないよう ref から呼ぶ
-  const refreshLatest = useRef(refresh);
-  useEffect(() => {
-    refreshLatest.current = refresh;
-  });
-  useEffect(() => {
-    let running = false;
-    const timer = window.setInterval(() => {
-      const { loaded: current, value: editing, busy: saving } = latest.current;
-      if (running || !current || saving || document.hidden || Object.keys(diff(current.record, editing)).length > 0) return;
-      running = true;
-      void refreshLatest.current([]).finally(() => {
-        running = false;
-      });
-    }, AUTO_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+  // 画面の更新ボタンは、書きかけを全部捨てて読み直す(読めていなければ読み直すだけ)
+  useRefresh(() => (loaded ? refresh(Object.keys(changes)) : load()));
 
   useSaveShortcut(() => void save(false), loaded !== null && !busy);
 
@@ -264,6 +245,7 @@ export default function RecordPage() {
             hidden={hasInstruction ? ["instruction"] : undefined}
             onSave={() => void save(false)}
             onRefresh={refresh}
+            sectionLabel={table === "episode" ? T.nameId(value.title, id) : undefined}
             titleNote={
               <>
                 <Link href={listHref(table, loaded.record)}>{meta.name}</Link> / {T.idMark(id)}
@@ -340,7 +322,6 @@ export default function RecordPage() {
                   )}
                   <span className="spacer" />
                   <span className="meta">{dirty ? T.record.changed(Object.keys(changes)) : T.record.noChanges}</span>
-                  <AutoRefreshStatus onRefresh={() => refresh(Object.keys(changes))} pausedText={T.record.autoRefreshPaused} />
                   {(table === "episode" || table === "idea" || table === "character_skill" ||
                     table === "character_motivation") && (
                     <button className="danger" onClick={() => void remove()} disabled={busy}>
@@ -372,8 +353,6 @@ export default function RecordPage() {
     </div>
   );
   return (
-    <CalendarProvider calendar={scope?.calendar ?? null}>
-      <AutoRefreshContext.Provider value={{ paused: dirty, at: refreshedAt, error: refreshError }}>{content}</AutoRefreshContext.Provider>
-    </CalendarProvider>
+    <CalendarProvider calendar={scope?.calendar ?? null}>{content}</CalendarProvider>
   );
 }

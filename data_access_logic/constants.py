@@ -33,8 +33,6 @@ RECENT_EVENT_LIMIT = 5
 # 移動先の候補(`character/moves.py` の `move_destinations`)を何段上の場所の配下から拾うか。read_cast の既定(levels=1)にそろえる。
 REACH_LEVELS = 1
 MOVE_DESTINATION_LIMIT = 20
-# 出来事を起こす時点より後に既にある出来事を、いくつまで渡すか。
-LATER_EVENT_LIMIT = 5
 # event_duration_days の取りうる範囲。範囲外の値は丸める。
 EVENT_DURATION_RANGE_DAYS = (1, 90)
 DEFAULT_EVENT_DURATION_DAYS = 1

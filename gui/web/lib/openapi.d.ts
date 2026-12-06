@@ -725,6 +725,8 @@ export interface components {
             story_name: string | null;
             /** In Story */
             in_story: boolean;
+            /** Event Ids */
+            event_ids: number[];
         };
         /** OverviewEvent */
         OverviewEvent: {

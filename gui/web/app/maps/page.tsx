@@ -9,6 +9,7 @@ import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getMaps, getStoryRoute, type MapLocation, type MapsResponse, type StoryRoute } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
+import { useRefresh } from "@/lib/refresh";
 import {
   altDiffText, altText, angular, bearing, bearingName, distanceKm, distanceText, fitFrame, globeFrame, MARGIN, outerRing,
   locationLabels, polygonCenter, textWidth, type Box, type Polygon,
@@ -66,6 +67,17 @@ export default function MapsPage() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [focus, storyId, episodeId]);
+
+  // 更新ボタンでは、選んだ星・立ち寄りはそのままにして中身だけ読み直す
+  useRefresh(() =>
+    Promise.all([getMaps(), storyId == null ? null : getStoryRoute(storyId)])
+      .then(([result, story]) => {
+        setData(result);
+        setRoute(story);
+        setError(null);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : String(e))),
+  );
 
   const entry = data?.planets[planetIndex] ?? null;
   const points = useMemo(() => (entry?.points ?? []).filter((p): p is Point => p.lon != null && p.lat != null), [entry]);

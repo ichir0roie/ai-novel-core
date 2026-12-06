@@ -64,6 +64,8 @@ type Props = {
   onSave?: () => void;
   /** 本文(section)欄を画面全体に広げたときの ↻ で、`discard` の欄の書きかけを捨てて db から読み直す */
   onRefresh?: (discard: string[]) => Promise<void>;
+  /** 本文(section)欄を画面全体に広げたとき、見出しの前に添える、どの行の文か(話のタイトルと番号) */
+  sectionLabel?: string;
 };
 
 /** 見出しとして出す名前の欄。クリックすると入力欄になり、Enter・Esc・フォーカスが外れると見出しに戻る。 */
@@ -94,7 +96,7 @@ function EditableTitle({ value, placeholder, onChange }: { value: string; placeh
 
 /** スキーマの列の情報(`/api/tables`)から組み立てるフォーム。値は親が持つ。
  * 本文(section の列)は右半分で、他の欄と side は左半分に並べる。左右それぞれが独立にスクロールする。狭い画面では縦に積む。 */
-export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, header, side, actions, aside, hidden, onSave, onRefresh }: Props) {
+export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, header, side, actions, aside, hidden, onSave, onRefresh, sectionLabel }: Props) {
   const set = (key: string, v: unknown) => onChange({ ...value, [key]: v });
   const columns = meta.columns.filter((column) => (mode === "create" ? column.key !== "id" && !column.readonly : !column.create_only)
     && !hidden?.includes(column.key));
@@ -201,7 +203,8 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
             <label>
               <Spec hint={columnHint(column)}>{column.key}</Spec>
             </label>
-            <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)} onSave={onSave} onRefresh={onRefresh} />
+            <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)} onSave={onSave} onRefresh={onRefresh}
+              sectionLabel={sectionLabel} />
           </div>
         ))}
         {textLeft && flowLists}
@@ -216,7 +219,7 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
                 <Spec hint={columnHint(column)}>{column.key}</Spec>
               </label>
               <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-                autoHeight={flowChildLists.length > 0} collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} />
+                autoHeight={flowChildLists.length > 0} collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
             </div>
           ))}
           {!textLeft && flowLists}

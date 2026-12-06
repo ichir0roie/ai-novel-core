@@ -4,10 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
-import AutoRefreshStatus from "./AutoRefreshStatus";
+import { RefreshIcon } from "./RefreshButton";
 
 type Props = {
   title: string;
+  /** 見出しの前に添える、どの行の文か(話の本文なら話のタイトルと番号)。渡さなければ欄の名前だけを出す */
+  label?: string;
   value: string;
   onChange: (value: string) => void;
   /** 変更は画面に残したまま閉じる */
@@ -15,22 +17,31 @@ type Props = {
   /** 保存する。✓ は保存して閉じ、Ctrl+S は広げたまま保存する(書きながら何度も保存できるように)。
    * 保存の口が無い欄(足すモーダルなど)では渡さず、✓ は閉じるだけになる */
   onSave?: () => void;
-  /** ↻ で、この欄の書きかけを捨てて db から読み直す。渡さなければ ↻ とオートの読み直しの様子を出さない */
+  /** ↻ で、この欄を db から読み直す(書きかけを捨ててよいかは呼ぶ側が尋ねる)。渡さなければ ↻ を出さない */
   onRefresh?: () => Promise<void>;
 };
 
-/** 本文の欄を画面全体に広げて読み書きする。左上に欄の名前、右上に読み直し・戻る・保存のアイコン。Escape で戻る。
+/** 本文の欄を画面全体に広げて読み書きする。左上にどの行の文か(label)と欄の名前、右上に読み直し・戻る・保存のアイコン。Escape で戻る。
  * 狭い画面では、入力中(キーボードが開いている間)はその一行を隠して全部を文に使う(隠すのは CSS)。
  * 広い画面では見出しの一行は隠さない(キーボードが無く、隠すと戻る口が見えなくなる)。
- * 行の画面のオートの読み直し(`lib/autoRefresh.ts`)で替わった中身をそのまま映し、その様子を見出しに出す。
- * 手で直すと行の画面が読み直しを止める。↻ はこの欄の書きかけを捨てて読み直し、オートに戻す。 */
-export default function FullscreenText({ title, value, onChange, onBack, onSave, onRefresh }: Props) {
+ * ↻ や画面の更新ボタンで読み直して替わった中身は、そのまま映す。 */
+export default function FullscreenText({ title, label, value, onChange, onBack, onSave, onRefresh }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [typing, setTyping] = useState(false);
   // キーボードが開くと見えている高さ(visualViewport)だけが縮み、fixed の 100dvh のままでは下がキーボードに隠れる
   const [view, setView] = useState<{ top: number; height: number } | null>(null);
   useSaveShortcut(() => onSave?.(), onSave !== undefined);
   const doneLabel = onSave ? T.record.saveAndClose : T.record.done;
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // 読み直しで中身が替わると、textarea はカーソルを末尾へ飛ばしてそこまでスクロールする。
   // 読んでいた位置とカーソルを覚えておき、画面で打った以外の変化のあとに戻す
@@ -80,8 +91,22 @@ export default function FullscreenText({ title, value, onChange, onBack, onSave,
       }}
     >
       <div className="fullscreen-text-head">
-        <h2>{title}</h2>
-        {onRefresh && <AutoRefreshStatus onRefresh={onRefresh} pausedText={T.record.refreshBlocked} />}
+        <h2>
+          {label && <span className="fullscreen-text-label">{label}</span>}
+          {title}
+        </h2>
+        {onRefresh && (
+          <button
+            type="button"
+            className={`ghost icon ${refreshing ? "spinning" : ""}`}
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            aria-label={T.record.refresh}
+            title={T.record.refresh}
+          >
+            <RefreshIcon />
+          </button>
+        )}
         <button type="button" className="ghost icon" onClick={onBack} aria-label={T.record.back} title={T.record.back}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M10 6l-6 6 6 6M4 12h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

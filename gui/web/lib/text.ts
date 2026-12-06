@@ -130,11 +130,7 @@ export const T = {
     letters: (count: number) => `${count} chars`,
     openFull: "Tap to open ›",
     fullscreen: "Full screen (Esc to close)",
-    refresh: "Load from db (discards your edits here) and resume auto update",
-    refreshedAt: (time: string) => `Auto update · ${time}`,
-    refreshBlocked: "Edited by hand · auto update paused (↻ discards your edits here and resumes)",
-    autoRefreshPaused: "Edited by hand · auto update paused (Save, or ↻ to discard all your edits and resume)",
-    refreshFailed: (message: string) => `Reload failed: ${message}`,
+    refresh: "Reload this text from db",
     // 狭い画面で本文の欄を画面全体に広げたときの見出し
     sectionTitles: { plot_text: "プロット", main_text: "本文" } as Record<string, string>,
     edit: "Edit",
@@ -166,9 +162,13 @@ export const T = {
     note: "Added to the writing style of the episode text only (not plots or other prose). Leave empty to add nothing.",
   },
 
+  refresh: {
+    button: "Reload from db",
+    discard: (keys: string[]) => `Discard your unsaved edits (${join(keys)}) and reload from db?`,
+  },
+
   styleEditor: {
     pick: "Pick a row on the left to edit",
-    reload: "Reload",
     unsaved: "Unsaved changes",
     discard: "Discard unsaved changes?",
   },
@@ -601,6 +601,7 @@ export const T = {
       heading: "どの画面でも",
       points: [
         "左上の Menu か Ctrl+K(⌘K)で、表・画面の名前を打って移れる。",
+        "Menu の隣の ↻ で、今の画面を db から読み直す(Claude が直した分も入る)。画面は自分では読み直さない。保存していない直しを捨てる画面では、捨ててよいかを先に尋ねる。",
         "Menu の Story は、いま作業している作品。どの画面の時刻もその作品の暦で出し、新しい人物・アイデア・場所はその作品に入る。変えると画面を読み直す。",
         "保存できる画面では Ctrl+S(⌘S)で保存する。",
         "行・札・リンクを Ctrl+クリック(⌘クリック)すると別のタブで開く。この画面の書きかけは残る。",
@@ -729,7 +730,7 @@ export const T = {
             "行は範囲(scope、文の種類)ごとに一つ。「全体」の行は AI が書くすべての文に、ほかの行はその種類の文(話の本文・プロット・人物・出来事など)にだけ足す。",
             "話の本文では、全体 → 作品の指示 → 本文 → 推敲 → 話の指示 の順に足す。",
             "AI が書くたびに db から読むので、直せばすぐ効く。行の無い範囲は何も足さない。",
-            "Reload で行を読み直す。保存していない直しは、保存するか捨てるまで残る。",
+            "Menu の隣の ↻ で一覧と選んだ行を読み直す。保存していない直しがあれば、捨ててよいかを先に尋ねる。",
           ],
         },
       ],

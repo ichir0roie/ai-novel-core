@@ -7,7 +7,7 @@ from data_access_logic.character.models import (
     CastCandidate, CastCandidateSerialized, CastingCandidate, CastingCandidateSerialized, CastMaterial, CastSerialized,
     CharacterMaterial, CharacterSecrets, MentionedMaterial, MentionedSerialized, secrets_for_prompt,
 )
-from data_access_logic.event.models import EventMaterial, EventSerialized
+from data_access_logic.event.models import EventMaterial, EventSerialized, EventSource
 from data_access_logic.history_start import start_for_prompt
 from data_access_logic.idea.models import (
     WholeIdeaMaterial, whole_idea_for_prompt,
@@ -98,6 +98,23 @@ class BriefEpisode(EpisodeBase):
     viewpoint_character: CharacterMaterial | None = None
 
 
+class BriefLinkedEvent(EventSource):
+    id: int
+    location: LocationMaterial | None = None
+
+
+class BriefEventLink(Material):
+    use: str
+    event: BriefLinkedEvent
+
+
+def _linked_event(link: BriefEventLink) -> dict[str, Any]:
+    event = link.event
+    return {"出来事id": event.id, "使い方": link.use, "名前": event.name, "時刻": str(event.time),
+            "終わり": str(event.end) if event.end else None, "場所": event.location.name if event.location else None,
+            "本文": event.text}
+
+
 class EpisodeBrief(Material):
     story: StoryMaterial
     main_episode: BriefEpisode
@@ -113,7 +130,8 @@ class EpisodeBrief(Material):
     ideas: list[WholeIdeaMaterial]
     # 古い順
     location_events: list[EventMaterial]
-    later_events: list[EventMaterial]
+    # 作者が指した出来事(`episode_event`)。出来事の時刻の順
+    event_links: list[BriefEventLink]
     # 書き方の決まり(世界ごとの文体 `style_preference` と作品・話の指示)
     guide: str
 
@@ -132,7 +150,6 @@ class EpisodeBriefSerialized(EpisodeBrief):
     cast: list[CastSerialized]
     mentioned: list[MentionedSerialized]
     location_events: list[EventSerialized]
-    later_events: list[EventSerialized]
 
     def _member(self, member: CastSerialized | MentionedSerialized) -> dict[str, Any]:
         return {"人物id": member.character.id, **_without_plot(member.model_dump()),
@@ -161,7 +178,7 @@ class EpisodeBriefSerialized(EpisodeBrief):
                 "今の本文": episode.main_text,
             },
             "この場所の直近の出来事(古い順)": [event.model_dump() for event in self.location_events],
-            "この時点より後に既に決まっている出来事": [event.model_dump() for event in self.later_events],
+            "この話に結んだ出来事": [_linked_event(link) for link in self.event_links],
         }
 
 

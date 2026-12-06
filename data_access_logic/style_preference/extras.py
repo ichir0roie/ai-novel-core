@@ -19,15 +19,20 @@ def _story_texts(s: Session, story_id: int | None) -> list[str]:
     return [stories.get(each, "") for each in story_path]
 
 
+# 作品の指示を足す範囲。作品の指示には本文の決まりだけでなく、世界の方針(人物がどこまで暴力をふるうかなど)も置くので、
+# 本文のほか、人物の言動を書く人物役・場面の結果を決める語り部・出来事を書く所にも効かせる
+_STORY_SCOPES = frozenset({StyleScope.EPISODE, StyleScope.ACTING, StyleScope.NARRATOR, StyleScope.EVENT})
+
+
 def writing_style(s: Session, scope: StyleScope = StyleScope.ALL, story_id: int | None = None,
                   episode_id: int | None = None) -> str:
     """使う所の範囲 `scope` に効く指示を、全体の行 → その範囲の行 の順につなぐ。空の指示は足さない。
-    推敲の記録と話の指示は本文の決まりなので、本文の範囲だけに、全体の行 → 作品の指示(祖先の作品から順に) → 本文の行
-    → 推敲の行 → 話の指示 の順で足す。作品の指示は、人物役の範囲にも 全体の行 → 作品の指示 → 人物役の行 の順で足す
-    (章ごとの作風をセリフに効かせるため)。人物役で `story_id` が無ければ、`episode_id` の話の作品を使う。"""
+    作品の指示(祖先の作品から順に)は、本文・人物役・語り部・出来事の範囲に、全体の行 → 作品の指示 → その範囲の行 の順で足す。
+    `story_id` が無ければ、`episode_id` の話の作品を使う。
+    推敲の記録と話の指示は本文の決まりなので、本文の範囲だけに、全体の行 → 作品の指示 → 本文の行 → 推敲の行 → 話の指示 の順で足す。"""
     episode = scope == StyleScope.EPISODE
-    with_story = episode or scope == StyleScope.ACTING
-    if scope == StyleScope.ACTING and story_id is None and episode_id is not None:
+    with_story = scope in _STORY_SCOPES
+    if with_story and story_id is None and episode_id is not None:
         story_id = s.scalar(select(Episode.story_id).where(Episode.id == episode_id))
     parts = [
         _scope_text(s, StyleScope.ALL),

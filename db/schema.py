@@ -371,7 +371,8 @@ class Oracle(OriginMixin, TextBase):
 
 class StyleScope(enum.StrEnum):
     # 全体は AI が書くすべての文に効く。残りは使う所ごとの範囲で、使う所は 全体 → その範囲 の順に足す。
-    # 本文だけは 全体 → 作品の指示(story.instruction) → 本文 → 推敲 → 話の指示(episode.instruction) の順に足す
+    # 人物役・語り部・出来事は 全体 → 作品の指示(story.instruction) → その範囲 の順に足す。
+    # 本文は 全体 → 作品の指示 → 本文 → 推敲 → 話の指示(episode.instruction) の順に足す
     ALL = "全体"
     EPISODE = "本文"
     PLOT = "プロット"
@@ -1289,6 +1290,33 @@ class EpisodeCharacter(OriginMixin, Base):
 
     episode: Mapped["Episode"] = relationship(back_populates="episode_characters", lazy="noload")
     character: Mapped["Character"] = relationship(lazy="noload")
+
+
+class EpisodeEventUse(enum.StrEnum):
+    PREMISE = "前提"
+    ADOPTED = "取り込み"
+    CONFLICT = "食い違い"
+
+
+class EpisodeEvent(OriginMixin, Base):
+    """話がどの出来事を使ったか。本文を書くときに作者が指した出来事を結ぶ。"""
+
+    __tablename__ = "episode_event"
+    __table_args__ = (UniqueConstraint("episode_id", "event_id"),)
+
+    # 出来事は人物モードの取り消し(`RevertExpansion`)でも消えるので、どの消し方でも結びが残らないよう db で消す
+    episode_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("episode.id", ondelete="CASCADE"), index=True, nullable=False, sort_order=100)
+    event_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("event.id", ondelete="CASCADE"), index=True, nullable=False, sort_order=110)
+    use: Mapped[str] = mapped_column(
+        String, nullable=False, default=EpisodeEventUse.PREMISE.value, server_default=EpisodeEventUse.PREMISE.value,
+        comment="使い方(`EpisodeEventUse`)。前提は話より前に起きて登場人物に効く出来事、取り込みは場面として描いた出来事、"
+                "食い違いは話と両立せず、まだ片付いていない出来事",
+        sort_order=120)
+
+    episode: Mapped["Episode"] = relationship(lazy="noload", viewonly=True)
+    event: Mapped["Event"] = relationship(lazy="noload", viewonly=True)
 
 
 @deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")

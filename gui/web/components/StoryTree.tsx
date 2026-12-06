@@ -9,6 +9,7 @@ import { inNewTab, useOpenPage } from "@/lib/openPage";
 import { trackSaving, useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
 import { useTreeOpen } from "@/lib/treeOpen";
+import { useRefresh } from "@/lib/refresh";
 
 type OpenState = ReturnType<typeof useTreeOpen>;
 
@@ -195,9 +196,8 @@ export default function StoryTree() {
 
   useEffect(() => {
     void load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
   }, [load]);
+  useRefresh(load);
 
   const stories = useMemo(
     () => source?.stories.map((story) => ({ ...story, ...draft.get(Number(story.id)) })) ?? null,

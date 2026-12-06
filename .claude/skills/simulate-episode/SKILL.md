@@ -23,6 +23,7 @@ description: 作者が画面で時刻とプロットを入れた話(本文の無
 | 人物たちの一日を動かす | `expansion.simulate_day.SimulateDay` | `{'character_ids': […], 'date': '<人物の暦の日付>', 'nudge': <作者の方向づけ。無ければ省く>}` |
 | 話の周りの出来事を読む | `episode_session.read_stage.ReadStage` | `{'episode_id': …}` |
 | プロットの書き方を読む | `style_preference.read_writing_style.ReadWritingStyle` | `{'writing_style': {'scope': 'プロット'}}` |
+| 話に出来事を結ぶ | `episode.link_episode_events.LinkEpisodeEvents` | `{'episode_id': …, 'links': [{'event_id': …, 'use': '前提' / '取り込み' / '食い違い'}]}` |
 | プロットを入れる | `episode.commit_episode.CommitEpisode` | `{'episode': {'id': …, 'plot_text': <全文>}}` |
 | 人物の一日を取り消す | `expansion.revert_expansion.RevertExpansion` | `{'expansion_id': …}` |
 | 決まった居場所を下書きする | `expansion.draft_routines.DraftRoutines` | `{'around_character_id': <人物>}`(書き込むので、作者に尋ねてから) |
@@ -64,6 +65,7 @@ description: 作者が画面で時刻とプロットを入れた話(本文の無
    - 大筋(誰が何をして、どう終わるか)を変える取り込みはしない。案にして 7 で尋ねる
    - 「食い違う」の出来事ではプロットを直さず、案を二つ並べる: その人物の一日を `RevertExpansion` で取り消して回し直す(要れば `nudge` を添える) / プロットを出来事に合わせる
    - 取り込むものが無ければ、プロットは直さない
+   - 5 で「前提」「取り込む」「食い違う」に分けた出来事を、`LinkEpisodeEvents` でその使い方(「前提」「取り込み」「食い違い」)のまま話に結ぶ。「背景」は結ばない。食い違いを片付けたら(回し直して出来事が消えれば結びも消える。プロットを合わせたなら)、使い方を直すか外す
    - 直したら、全文をスクラッチパッドのファイルに置き、`CommitEpisode` で入れる
 7. 作者の確かめを待つ
    - 次を返して止まる

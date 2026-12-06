@@ -17,6 +17,7 @@ from ai.instructions.materials import SAFETY_NOTE, calendar_note
 from data_access_logic.caller import call
 from data_access_logic.style_preference import steps as style_steps
 from data_access_logic.style_preference.form import WritingStyleForm
+from db import story_scope
 from db.schema import StyleScope
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,8 @@ def generate[Output: BaseModel](
     """応答が得られない・`output` の形に合わないときは None。
     `system` は仕事ごとの指示(コードの定数)。そのあとに、どの生成にも効く禁止事項と、書く文の書き方(全体の行 → その範囲の行)を足す。
     `style_scope` は書く文の範囲(プロット・人物など)で、文を書かない仕事(id・番号だけを返す)は None にして書き方を足さない。
-    作品・話の指示は本文だけに効き、本文は AI の生成では書かないので、ここでは足さない。"""
+    人物役・出来事の範囲には、呼び出しの文脈の作品(`db/story_scope.py`)の指示も足す(`style_preference/extras.writing_style`)。
+    話の指示は本文だけに効き、本文は AI の生成では書かないので、ここでは足さない。"""
     load_env()
     args = _build_args(_system_text(system, style_scope), output.model_json_schema(), tools, model, effort)
     try:
@@ -144,8 +146,9 @@ def generate[Output: BaseModel](
 
 
 def _system_text(system: str | None, style_scope: StyleScope | None) -> str:
-    # 世界ごとの書き方なので、そのつど db の段で読む
-    writing_style = "" if style_scope is None else call(style_steps.writing_style, WritingStyleForm(scope=style_scope))
+    # 世界ごとの書き方なので、そのつど db の段で読む。作品の指示は、入口が文脈に立てた作品のものを読む
+    writing_style = "" if style_scope is None else call(
+        style_steps.writing_style, WritingStyleForm(scope=style_scope, story_id=story_scope.current_story_id()))
     return styled_system(system, writing_style, with_calendar=style_scope is not StyleScope.ACTING)
 
 
