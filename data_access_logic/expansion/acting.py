@@ -27,7 +27,7 @@ from data_access_logic.event.summary import events_of
 from data_access_logic.expansion import budget, needs
 from data_access_logic.query.period import dated_alive_at
 from data_access_logic.expansion.act_models import (
-    ActFailure, ActionsForm, ArcEvent, AuthorPlan, CharacterDayForm, ContinuingEvent, DayBrief, DayBriefForm, DayCharacter, DayForm,
+    ActFailure, ActionsForm, ArcPlot, AuthorPlan, CharacterDayForm, ContinuingEvent, DayBrief, DayBriefForm, DayCharacter, DayForm,
     DayMaterial, DayMaterialForm, DayOutcomeDraft, DayPlace, DayPlan, DaySaved, DaySaveForm, DaySerialized, FixedSlot, KnownPeople,
     KnownPeopleForm, MotivationLine,
     Motives, NarratedEpisode, NeedMotivationForm, NeedProfile, Needs, NewCharacterLink, ParentArc, ParticipantMotivations,
@@ -141,19 +141,13 @@ def _span_hours(start: Stamp, end: Stamp | None) -> int:
 
 
 def _fixed_slots(s: Session, character_id: int, home_id: int, hours: list[Stamp], day_end: Stamp) -> list[FixedSlot]:
-    """プロット(文のあるもの。話の付かない世界の動きも)と作者の出来事のうち、その日に始まり、人物が登場人物・当事者のもの。
-    プロットを先に埋め、重なる時間は先に埋めた方。"""
+    """プロット(文のあるもの。話の付かない世界の動きも)のうち、その日に始まり、人物が登場人物のもの。重なる時間は先に埋めた方。"""
     plots = s.scalars(
         plots_select().where(
             PLOT_START >= hours[0], PLOT_START < day_end, Plot.text != "",
             Plot.plot_characters.any(
                 (PlotCharacter.character_id == character_id) & PlotCharacter.mentioned.is_(False)))
         .options(selectinload(Plot.episode)).order_by(PLOT_START, Plot.id)).all()
-    events = s.scalars(
-        select(Event).where(
-            Event.origin == Origin.USER, Event.time >= hours[0], Event.time < day_end,
-            Event.event_characters.any(EventCharacter.character_id == character_id))
-        .order_by(Event.time, Event.id)).all()
     slots: dict[int, FixedSlot] = {}
     for plot in plots:
         start, end = plot_span(plot)
@@ -164,12 +158,6 @@ def _fixed_slots(s: Session, character_id: int, home_id: int, hours: list[Stamp]
                 hour=hour, location_id=plot.location_id or home_id,
                 episode_id=plot.episode.id if plot.episode is not None else None,
                 label=f"{plot_title(plot)}: {plot.text[:constants.DAY_FIXED_LABEL_LETTERS]}"))
-    for event in events:
-        first = _hour_index(hours, event.time)
-        for hour in range(first, min(first + _span_hours(event.time, event.end), len(hours))):
-            slots.setdefault(hour, FixedSlot(
-                hour=hour, location_id=event.location_id or home_id, event_id=event.id,
-                label=f"出来事「{event.name}」: {event.text[:constants.DAY_FIXED_LABEL_LETTERS]}"))
     return [slots[hour] for hour in sorted(slots)]
 
 
@@ -296,12 +284,12 @@ def plan_day(s: Session, form: DayForm) -> DayPlan:
         characters = _cast_of_latest_episode(s)
     if len(characters) > constants.DAY_CHARACTER_LIMIT:
         raise ValueError(f"一度に動かせるのは {constants.DAY_CHARACTER_LIMIT} 人まで({len(characters)} 人を渡した)")
-    if form.parent_event_id is not None:
-        common_query.get_row(s, Event, form.parent_event_id)
+    if form.plot_id is not None:
+        common_query.get_row(s, Plot, form.plot_id)
     day_start = _day_start(s, form.date, characters)
     hours = _hours_of(day_start)
     day_end = next_day_start(day_start)
-    plan = DayPlan(date=day_start, hours=hours, day_end=day_end, parent_event_id=form.parent_event_id)
+    plan = DayPlan(date=day_start, hours=hours, day_end=day_end, plot_id=form.plot_id)
     for character in characters:
         try:
             if character.custom_stamp_id != characters[0].custom_stamp_id:
@@ -535,22 +523,26 @@ def related_episodes(s: Session, characters: list[Character], time: Stamp) -> li
             for plot in chosen]
 
 
-def _arc_event(event: Event) -> ArcEvent:
-    return ArcEvent(id=event.id, name=event.name, time=event.time, end=event.end, text=event.text)
+def _arc_plot(plot: Plot) -> ArcPlot:
+    start, end = plot_span(plot)
+    return ArcPlot(id=plot.id, name=plot.episode.title if plot.episode is not None else plot.name,
+                   time=start, end=end, text=plot.text)
 
 
-def parent_arc(s: Session, parent_event_id: int, time: Stamp) -> ParentArc:
-    """親の出来事と、その先祖(一番上まで)と、親の子のうちその日の前・後に近いものを上限まで。"""
-    chain: list[ArcEvent] = []
-    event: Event | None = common_query.get_row(s, Event, parent_event_id)
-    while event is not None and len(chain) < constants.ACT_ARC_DEPTH_LIMIT:
-        chain.insert(0, _arc_event(event))
-        event = None if event.parent_event_id is None else s.get(Event, event.parent_event_id)
-    children = s.scalars(select(Event).where(Event.parent_event_id == parent_event_id)
-                         .order_by(Event.time, Event.id)).all()
+def parent_arc(s: Session, plot_id: int, time: Stamp) -> ParentArc:
+    """作者が置いたプロットと、その先祖(一番上まで)と、そのプロットの子のうちその日の前・後に近いものを上限まで。"""
+    chain: list[ArcPlot] = []
+    plot: Plot | None = common_query.get_row(s, Plot, plot_id)
+    while plot is not None and len(chain) < constants.ACT_ARC_DEPTH_LIMIT:
+        chain.insert(0, _arc_plot(plot))
+        plot = None if plot.parent_plot_id is None else s.get(Plot, plot.parent_plot_id)
+    children = [child for child in s.scalars(
+        plots_select().where(Plot.parent_plot_id == plot_id, PLOT_START.is_not(None))
+        .options(selectinload(Plot.episode)).order_by(PLOT_START, Plot.id)).all()]
     limit = constants.ACT_ARC_SIBLING_LIMIT
-    return ParentArc(chain=chain, before=[_arc_event(child) for child in children if child.time < time][-limit:],
-                     after=[_arc_event(child) for child in children if child.time >= time][:limit])
+    arcs = [_arc_plot(child) for child in children]
+    return ParentArc(chain=chain, before=[arc for arc in arcs if arc.time is not None and arc.time < time][-limit:],
+                     after=[arc for arc in arcs if arc.time is not None and arc.time >= time][:limit])
 
 
 def day_material(s: Session, form: DayMaterialForm) -> DayMaterial:
@@ -567,20 +559,20 @@ def day_material(s: Session, form: DayMaterialForm) -> DayMaterial:
             relations=[] if person is actor else _relation_names(s, actor.id, person.id, form.date))
             for person in people],
         destinations=move_destinations(s, form.home_id, form.date),
-        plan=AuthorPlan(parent=None if form.parent_event_id is None else parent_arc(s, form.parent_event_id, form.date),
+        plan=AuthorPlan(parent=None if form.plot_id is None else parent_arc(s, form.plot_id, form.date),
                         episodes=related_episodes(s, people, form.date)),
         recent_names=[event.name for event in s.scalars(common_query.events_of_character_select(
             actor.id, until=form.date, limit=constants.ACT_RECENT_EVENT_NAMES)).all() if event.name],
-        continuing=continuing_events(s, actor.id, form.date, form.parent_event_id))
+        continuing=continuing_events(s, actor.id, form.date))
 
 
-def continuing_events(s: Session, actor_id: int, date: Stamp, parent_event_id: int | None) -> list[ContinuingEvent]:
-    """動いた人物が当事者の、`date` より前に始まって `date` まで続いている AI の出来事(同じ親の出来事の子だけ。新しい順)。"""
+def continuing_events(s: Session, actor_id: int, date: Stamp) -> list[ContinuingEvent]:
+    """動いた人物が当事者の、`date` より前に始まって `date` まで続いている AI の出来事(親の無いものだけ。新しい順)。"""
     rows = s.scalars(
         select(Event).join(EventCharacter, EventCharacter.event_id == Event.id)
         .where(EventCharacter.character_id == actor_id, Event.origin == Origin.AI.value, Event.time < date,
                Event.end >= date,
-               Event.parent_event_id.is_(None) if parent_event_id is None else Event.parent_event_id == parent_event_id)
+               Event.parent_event_id.is_(None))
         .order_by(Event.time.desc(), Event.id.desc()).limit(constants.ACT_CONTINUING_EVENT_LIMIT)).all()
     return [ContinuingEvent(id=row.id, name=row.name, time=row.time, end=row.end, text=row.text) for row in rows]
 
@@ -629,7 +621,7 @@ def save_day(s: Session, form: DaySaveForm) -> DaySaved:
     record = _continued(s, outcome, involved_ids, form.end) if outcome.continues_event_id is not None else None
     if record is None:
         record = Event(name=outcome.event_name, text=outcome.event_text, time=form.time, end=form.end,
-                       location_id=form.location_id, parent_event_id=form.parent_event_id,
+                       location_id=form.location_id,
                        event_characters=[EventCharacter(character_id=id_) for id_ in involved_ids])
         s.add(record)
     apply_nuance_changes(s, outcome.nuance_changes, by_id, form.time)

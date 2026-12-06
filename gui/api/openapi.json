@@ -970,7 +970,7 @@
     "/api/overview": {
       "get": {
         "summary": "Get Overview",
-        "description": "`since`〜`until`(章の暦。省けば章の期間)に掛かる話と出来事。画面(`/overview`)が話の列と出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す",
+        "description": "`since`〜`until`(章の暦。省けば章の期間)に掛かる話・プロット・出来事。画面(`/overview`)が話・プロット・出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す",
         "operationId": "get_overview_api_overview_get",
         "parameters": [
           {
@@ -2162,6 +2162,106 @@
         ],
         "title": "OverviewEvent"
       },
+      "OverviewPlot": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "parent_plot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Plot Id"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "story_id": {
+            "type": "integer",
+            "title": "Story Id"
+          },
+          "in_story": {
+            "type": "boolean",
+            "title": "In Story"
+          },
+          "location_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Name"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "character_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Character Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start",
+          "end",
+          "parent_plot_id",
+          "episode_id",
+          "story_id",
+          "in_story",
+          "location_name",
+          "origin",
+          "text",
+          "character_ids"
+        ],
+        "title": "OverviewPlot",
+        "description": "プロット。話の付いたプロットは話の時刻に置く(プロット自身の時刻は話の付かないものだけ使う)。"
+      },
       "OverviewResponse": {
         "properties": {
           "story_id": {
@@ -2202,6 +2302,13 @@
             "type": "array",
             "title": "Episodes"
           },
+          "plots": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewPlot"
+            },
+            "type": "array",
+            "title": "Plots"
+          },
           "events": {
             "items": {
               "$ref": "#/components/schemas/OverviewEvent"
@@ -2226,6 +2333,7 @@
           "since",
           "until",
           "episodes",
+          "plots",
           "events",
           "characters"
         ],

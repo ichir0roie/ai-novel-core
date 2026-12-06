@@ -112,9 +112,8 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     plain_text_columns = {"main_text"} if spec.name == "episode" else set()
     create_fields = writer_of(spec.name).create_form.model_fields
     plain, long = [], []
-    legacy = set(getattr(model, "LEGACY_COLUMNS", ()))
     for column in model.__table__.columns:
-        if column.key in TIMESTAMP_COLUMNS or column.key in legacy:
+        if column.key in TIMESTAMP_COLUMNS:
             continue
         meta = column_meta(column, create_fields.get(column.key), section=column.key in sections,
                            readonly=column.key in readonly_columns,

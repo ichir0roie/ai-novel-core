@@ -32,9 +32,9 @@ def test_a_repeated_day_extends_the_continuing_event(world):
     taro, hanako = world.character_ids
     first = _save(world, _outcome("空き地で子どもを待った"), _DAY1, _DAY2, [])
     with get_env_session() as s:
-        assert [event.id for event in continuing_events(s, taro, _DAY2, None)] == [first]
+        assert [event.id for event in continuing_events(s, taro, _DAY2)] == [first]
         # 前の日に終わっていない出来事だけ(その日より後に始まる・前の日で切れた出来事は続けない)
-        assert continuing_events(s, taro, _DAY3, None) == []
+        assert continuing_events(s, taro, _DAY3) == []
 
     second = _save(world, _outcome("空き地で子どもを待つ日が続いた。二日目は花子が来た", continues=first, ids=[hanako]),
                    _DAY2, _DAY3, [hanako])

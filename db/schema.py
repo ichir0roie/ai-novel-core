@@ -1262,8 +1262,6 @@ class Episode(OriginMixin, ContentBase):
     __tablename__ = "episode"
 
     TEXT_COLUMNS = ("main_text", "instruction")
-    # プロットへ移す前の列。`ops/` の写しだけが読み、画面・入口には出さない。写し終えたら消す
-    LEGACY_COLUMNS = ("legacy_plot_text", "legacy_location_id")
 
     main_text: Mapped[str] = mapped_column(
         String, nullable=False, default="", server_default="",
@@ -1284,8 +1282,6 @@ class Episode(OriginMixin, ContentBase):
         Integer, ForeignKey("character.id"), comment="視点。誰に寄って語るか", sort_order=270)
     viewpoint_character: Mapped["Character | None"] = relationship(
         foreign_keys="Episode.viewpoint_character_id", lazy="noload")
-    legacy_location_id: Mapped[int | None] = mapped_column(
-        "location_id", Integer, ForeignKey("location.id"), key="legacy_location_id", comment="場所", sort_order=280)
     plot_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("plot.id", ondelete="SET NULL"), unique=True,
         comment="この話のプロット(一対一)。登場人物・場所もプロットが持つ", sort_order=285)
@@ -1296,10 +1292,6 @@ class Episode(OriginMixin, ContentBase):
     letters: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False, comment="字数。本文から数える", sort_order=290)
 
-    legacy_plot_text: Mapped[str] = mapped_column(
-        "plot_text", String, key="legacy_plot_text", nullable=False, default="", server_default="",
-        comment="プロット。作者が入れる、AI 生成前の話の中身",
-        sort_order=10010)
     instruction: Mapped[str] = mapped_column(
         String, nullable=False, default="", server_default="",
         comment="この話の本文・プロットを書くときに足す指示。空なら何も足さない", sort_order=10020)
@@ -1337,19 +1329,6 @@ class EpisodeTextHistory(Base):
     episode_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("episode.id"), index=True, nullable=False, comment="話", sort_order=100)
     main_text: Mapped[str] = mapped_column(String, nullable=False, comment="直す前の本文", sort_order=110)
-
-
-@deprecated("episode_character はプロットへ移した(plot_character)。`ops/` の写しだけが読む。写し終えたら表ごと消す")
-class EpisodeCharacter(OriginMixin, Base):
-    __tablename__ = "episode_character"
-
-    episode_id: Mapped[int] = mapped_column(Integer, ForeignKey("episode.id"), index=True, sort_order=100)
-    character_id: Mapped[int] = mapped_column(Integer, ForeignKey("character.id"), index=True, sort_order=110)
-    mentioned: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
-        comment="この話に登場せず、プロット・本文に名前が出るだけの人物か。"
-                "話の確定・プロット補完・枠の生成のたびに、プロット・本文から拾い直す",
-        sort_order=120)
 
 
 class EpisodeEventUse(enum.StrEnum):

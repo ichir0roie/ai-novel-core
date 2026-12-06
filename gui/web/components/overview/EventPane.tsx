@@ -39,12 +39,13 @@ type Props = {
   head: number;
   /** 列ごとの幅(px)と見出し。children の列と同じ順 */
   columns: { width: number; label: string }[];
-  /** 出来事の列(.timeline-col) */
+  /** プロットと出来事の列(.timeline-col) */
   children: ReactNode;
 };
 
 /**
- * 見取り図で話の枠を開いたときの、右の三分の一の出来事の列。見取り図と同じ列(長い出来事の一覧と札)で、開いた話の期間に重なる出来事だけを置く。
+ * 見取り図で話の枠を開いたときの、右の三分の一のプロットと出来事の列。見取り図と同じ列(プロットの札、長い出来事の一覧と出来事の札)で、
+ * 開いた話の期間に重なるものだけを置く。
  * 札の名前の sticky が効くよう列ごとにスクロールさせず、枠ごとスクロールさせて縦を左の話の列と揃える
  */
 export default function EventPane({ paneRef, onPaneScroll, scale, ticks, head, columns, children }: Props) {

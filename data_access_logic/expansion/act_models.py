@@ -126,30 +126,30 @@ class NarratedEpisode(Material):
     written: bool
 
 
-class ArcEvent(Material):
+class ArcPlot(Material):
     id: int
     name: str
-    time: Timestamp
+    time: Timestamp | None = None
     end: Timestamp | None = None
     text: str
 
 
 class ParentArc(BaseModel):
-    """作者が置いた親の出来事の筋。記録する段が逆らわないように読む。"""
+    """作者が置いたプロットの筋。記録する段が逆らわないように読む。"""
 
-    # 一番上の先祖から親までの順
-    chain: list[ArcEvent]
-    # 同じ親の子のうち、その日より前・後に置かれた出来事(時刻の順)
-    before: list[ArcEvent] = []
-    after: list[ArcEvent] = []
+    # 一番上の先祖から作者が置いたプロットまでの順
+    chain: list[ArcPlot]
+    # 作者が置いたプロットの子のうち、その日より前・後に置かれたもの(時刻の順)
+    before: list[ArcPlot] = []
+    after: list[ArcPlot] = []
 
     def for_prompt(self) -> dict[str, Any]:
-        def rows(events: list[ArcEvent]) -> list[dict[str, Any]]:
-            return [{"名前": event.name, "時刻": str(event.time), "終わり": None if event.end is None else str(event.end),
-                     "本文": event.text} for event in events]
-        return {"親の出来事と、その上の出来事(大きい順)": rows(self.chain),
-                "同じ親の下で、その日より前に置かれた出来事": rows(self.before),
-                "同じ親の下で、その日より後に置かれた出来事": rows(self.after)}
+        def rows(plots: list[ArcPlot]) -> list[dict[str, Any]]:
+            return [{"名前": plot.name, "時刻": None if plot.time is None else str(plot.time),
+                     "終わり": None if plot.end is None else str(plot.end), "筋": plot.text} for plot in plots]
+        return {"作者が置いたプロットと、その上のプロット(大きい順)": rows(self.chain),
+                "そのプロットの下で、その日より前に置かれたプロット": rows(self.before),
+                "そのプロットの下で、その日より後に置かれたプロット": rows(self.after)}
 
 
 class AuthorPlan(BaseModel):
@@ -263,8 +263,8 @@ class DayForm(BaseModel):
     character_ids: list[int] = []
     # 動かす日(人物の暦の日付)。省けば、人物が最後に出た日の翌日
     date: Stamp | None = None
-    # 作者が置いた親の出来事。渡せば、一日の出来事をその子にする
-    parent_event_id: int | None = None
+    # 作者が置いたプロット。渡せば、記録する段がその筋(先祖と前後の子)に逆らわないように読む
+    plot_id: int | None = None
 
 
 class DayPlan(BaseModel):
@@ -278,7 +278,7 @@ class DayPlan(BaseModel):
     places: dict[int, list[DayPlace]] = {}
     characters: list[DayCharacter] = []
     failed: list[ActFailure] = []
-    parent_event_id: int | None = None
+    plot_id: int | None = None
 
 
 class DayBriefForm(BaseModel):
@@ -649,7 +649,7 @@ class DayMaterialForm(BaseModel):
     date: Stamp
     day_end: Stamp
     home_id: int
-    parent_event_id: int | None = None
+    plot_id: int | None = None
 
 
 class ContinuingEvent(Material):
@@ -724,7 +724,6 @@ class DaySaveForm(BaseModel):
     participant_ids: list[int]
     destinations: list[LocationMaterial]
     outcome: DayOutcomeDraft
-    parent_event_id: int | None = None
 
 
 class DaySaved(BaseModel):

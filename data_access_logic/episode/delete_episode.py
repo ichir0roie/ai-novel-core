@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from data_access_logic.entrypoint import CommitEntrypoint
 from data_access_logic.episode.record import EpisodeHead
 from data_access_logic.query import common_query
-from db.schema import CharacterSpeech, Episode, EpisodeCharacter, EpisodeSummary, EpisodeTextHistory, NarouPart
+from db.schema import CharacterSpeech, Episode, EpisodeSummary, EpisodeTextHistory, NarouPart
 
 
 class DeleteEpisode(CommitEntrypoint):
@@ -18,7 +18,6 @@ class DeleteEpisode(CommitEntrypoint):
         record = common_query.get_row(s, Episode, self.episode_id)
         deleted = EpisodeHead.model_validate(record)
         # 関連は noload なので、cascade に頼らず中間テーブルを先に消す
-        s.execute(delete(EpisodeCharacter).where(EpisodeCharacter.episode_id == record.id))
         s.execute(delete(NarouPart).where(NarouPart.episode_id == record.id))
         s.execute(delete(CharacterSpeech).where(CharacterSpeech.episode_id == record.id))
         s.execute(delete(EpisodeSummary).where(EpisodeSummary.episode_id == record.id))

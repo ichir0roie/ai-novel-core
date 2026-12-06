@@ -184,9 +184,16 @@ export const updateEpisodes = (episodes: Rec[]) => runBatch(episodeRequests(epis
 /** 出来事の時刻・親をまとめて直す。一件ずつは `event.update_event.UpdateEvent`(要約・ミームの AI は回さない)。 */
 export const updateEvents = (events: Rec[]) => runBatch(eventRequests(events));
 
-/** 話と出来事を、一つのトランザクションでまとめて直す(`updateEpisodes`・`updateEvents` と同じ入口) */
-export const updateEpisodesAndEvents = (episodes: Rec[], events: Rec[]) =>
-  runBatch([...episodeRequests(episodes), ...eventRequests(events)]);
+/** プロットを足す・直す(`plot.commit_plot.CommitPlot`)。`id` を渡せば渡した欄だけを直し、省けば `story_id` の作品に足す。 */
+export const commitPlot = (plot: Rec) => runEntrance("plot.commit_plot.CommitPlot", { plot });
+
+/** 話とプロットを、一つのトランザクションでまとめて直す(`updateEpisodes`・`commitPlot` と同じ入口)。
+ * プロットの親子が輪にならないかは、全部書いてから確かめる */
+export const updateEpisodesAndPlots = (episodes: Rec[], plots: Rec[]) =>
+  runBatch([...episodeRequests(episodes), ...plots.map((plot) => ({ entrance: "plot.commit_plot.CommitPlot", args: { plot } }))]);
+
+/** プロットを消す(子のプロットが残っていると失敗する)。`plot.delete_plot.DeletePlot` を呼ぶ。 */
+export const deletePlot = (plotId: number) => runEntrance("plot.delete_plot.DeletePlot", { plot_id: plotId });
 
 /** 出来事を子孫の出来事ごと消す。`event.delete_event.DeleteEvent` を呼ぶ。 */
 export const deleteEventWithChildren = (eventId: number) =>
@@ -335,8 +342,9 @@ export type OverviewResponse = components["schemas"]["OverviewResponse"];
 export type OverviewEvent = components["schemas"]["OverviewEvent"];
 export type OverviewCharacter = components["schemas"]["OverviewCharacter"];
 export type OverviewEpisode = components["schemas"]["OverviewEpisode"];
+export type OverviewPlot = components["schemas"]["OverviewPlot"];
 
-/** `since`〜`until`(章の暦)に掛かる話と出来事。省けば章の期間 */
+/** `since`〜`until`(章の暦)に掛かる話・プロット・出来事。省けば章の期間 */
 export const getOverview = (params: { story_id: number; since?: string; until?: string }) =>
   api<OverviewResponse>(
     `/api/overview?${new URLSearchParams({

@@ -210,24 +210,6 @@ def test_people_outside_detail_places_are_not_moved(world):
     assert not ai.calls and not _actions(world.character_ids[0])
 
 
-def test_hours_of_an_author_event_are_filled_with_the_plan(world):
-    """作者の出来事の予定がある時間は、予定の場所で予定のことをしていることにし、人物の目には聞かない。"""
-    home_id, market_id = _detail_places(world)
-    actor_id = world.character_ids[1]
-    with get_env_session() as s:
-        tea = Event(name="テストの茶会", text="家で茶会を開く", time=f"{_DAY} 10:00:00", end=f"{_DAY} 12:00:00",
-                    location_id=home_id, event_characters=[EventCharacter(character_id=actor_id)])
-        s.add(tea)
-        s.commit()
-        tea_id = tea.id
-
-    act.simulate_day([actor_id], _DAY, seed=1, ai=ScriptedAI(market_id))
-
-    fixed = [action for action in _actions(actor_id) if action.fixed_event_id == tea_id]
-    assert [action.time for action in fixed] == [_stamp(f"{_DAY} 10:00:00"), _stamp(f"{_DAY} 11:00:00")]
-    assert all(action.kind == "予定" and action.location_id == home_id for action in fixed)
-
-
 def test_hours_of_a_plot_without_episode_are_filled_with_the_plan(world):
     """話の付かないプロット(世界の動き)に登場人物として結ばれた人物も、その時間はプロットの場所で予定のことをしている。"""
     home_id, market_id = _detail_places(world)

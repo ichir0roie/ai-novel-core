@@ -194,6 +194,23 @@ class OverviewEvent(BaseModel):
     size: OverviewSize
 
 
+class OverviewPlot(BaseModel):
+    """プロット。話の付いたプロットは話の時刻に置く(プロット自身の時刻は話の付かないものだけ使う)。"""
+
+    id: int
+    name: str
+    start: str
+    end: str | None
+    parent_plot_id: int | None
+    episode_id: int | None
+    story_id: int
+    in_story: bool
+    location_name: str | None
+    origin: str
+    text: str
+    character_ids: list[int]
+
+
 class OverviewCharacter(BaseModel):
     """出来事の当事者の名前"""
 
@@ -211,6 +228,7 @@ class OverviewResponse(BaseModel):
     since: str
     until: str
     episodes: list[OverviewEpisode]
+    plots: list[OverviewPlot]
     events: list[OverviewEvent]
     characters: list[OverviewCharacter]
 

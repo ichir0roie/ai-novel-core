@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""動きの見取り図(`/overview`)の元データ。選んだ章の話の期間を軸に、その期間の話(どの作品のものも)と出来事を俯瞰する。
+"""動きの見取り図(`/overview`)の元データ。選んだ章の話の期間を軸に、その期間の話・プロット(どの作品のものも)と出来事を俯瞰する。
 
-出来事は作品に結ばないので、章に関わらず期間の重なるものをすべて出す。
+出来事は作品に結ばないので、章に関わらず期間の重なるものをすべて出す。プロットは話の付いたものも付かないものも出し、
+話の付いたプロットは話の時刻に置く。
 """
 from __future__ import annotations
 
@@ -10,13 +11,16 @@ from collections import Counter, defaultdict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from data_access_logic.plot.timing import PLOT_END, PLOT_START, plot_span, plots_select
 from data_access_logic.query import common_query
 from db.schema import (
     ChangeOp, Character, CharacterLocation, Episode, EpisodeEvent, Event, Expansion, ExpansionChange, IdeaHistory, Location,
-    Story,
+    Plot, Story,
 )
 from db.stamp import Stamp
-from gui.api.models import OverviewCharacter, OverviewEpisode, OverviewEvent, OverviewResponse, OverviewSize
+from gui.api.models import (
+    OverviewCharacter, OverviewEpisode, OverviewEvent, OverviewPlot, OverviewResponse, OverviewSize,
+)
 
 # 展開が足した行のうち、行の数をそのまま出来事の大きさに数える表。事柄は、候補のアイデアを足すと呼び名の行が二つ増えるので、
 # 足した呼び名の行が指すアイデアの数で数える
@@ -71,6 +75,21 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
                                 in_story=episode.story_id in chapter_ids, event_ids=linked[episode.id])
                 for episode in found if episode.start is not None]
 
+    found_plots = s.scalars(
+        plots_select().options(selectinload(Plot.plot_characters), selectinload(Plot.episode), joinedload(Plot.location))
+        .where(PLOT_START.is_not(None), PLOT_START <= until, PLOT_END >= since)
+        .order_by(PLOT_START, Plot.id).execution_options(populate_existing=True)).all()
+    plots = []
+    for plot in found_plots:
+        start, end = plot_span(plot)
+        assert start is not None
+        plots.append(OverviewPlot(
+            id=plot.id, name=plot.episode.title if plot.episode is not None else plot.name, start=str(start), end=_text(end),
+            parent_plot_id=plot.parent_plot_id, episode_id=plot.episode.id if plot.episode is not None else None,
+            story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
+            location_name=None if plot.location is None else plot.location.name, origin=plot.origin, text=plot.text,
+            character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned]))
+
     events = s.scalars(
         select(Event).options(selectinload(Event.event_characters), joinedload(Event.location))
         .where(Event.time <= until, func.coalesce(Event.end, Event.time) >= since)
@@ -103,7 +122,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
             .group_by(ExpansionChange.expansion_id)).all():
         parts[expansion_id]["ideas"] += count
 
-    participant_ids = {link.character_id for event in events for link in event.event_characters}
+    participant_ids = {*(link.character_id for event in events for link in event.event_characters),
+                       *(id_ for plot in plots for id_ in plot.character_ids)}
     names = dict(s.execute(select(Character.id, Character.name).where(Character.id.in_(participant_ids))).all())
 
     overview_events = []
@@ -127,5 +147,5 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
 
     return OverviewResponse(
         story_id=story.id, story_name=story.name, chapter_since=str(chapter_since), chapter_until=str(chapter_until),
-        since=str(since), until=str(until), episodes=episodes, events=overview_events,
+        since=str(since), until=str(until), episodes=episodes, plots=plots, events=overview_events,
         characters=[OverviewCharacter(id=id_, name=name) for id_, name in sorted(names.items())])

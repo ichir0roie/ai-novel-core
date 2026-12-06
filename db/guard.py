@@ -27,7 +27,7 @@ from db.writer import Writer, current
 
 # AI の書き手が足す・直す・消すことのできない表。話・作品は作者だけが作る(筋はプロットで持つ)
 AI_FORBIDDEN_TABLES = frozenset({
-    "story", "episode", "episode_character", "episode_text_history", "oracle", "style_preference", "narou_part",
+    "story", "episode", "episode_text_history", "oracle", "style_preference", "narou_part",
     "personality_level",
 })
 # 人物モードが足す・直すこともできない表。プロットは作者と作者モードの AI が組み、人物は出来事で動く

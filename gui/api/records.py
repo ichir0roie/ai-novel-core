@@ -122,10 +122,7 @@ def summaries_of(s: Session, spec: TableSpec, rows: Sequence[Base]) -> tuple[lis
 def reference_labels(s: Session, spec: TableSpec, records: list[Material]) -> Labels:
     """参照先(`*_id` の列と、出来事の当事者・話の登場人物)の名前を、参照先のテーブルごとに一回の select で引く。"""
     wanted: dict[str, dict[str, set[int]]] = {}
-    legacy = set(getattr(spec.model, "LEGACY_COLUMNS", ()))
     for column in spec.model.__table__.columns:
-        if column.key in legacy:
-            continue
         for foreign_key in column.foreign_keys:
             ids = {getattr(record, column.key) for record in records} - {None}
             wanted.setdefault(foreign_key.column.table.name, {})[column.key] = ids

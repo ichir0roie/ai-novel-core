@@ -581,7 +581,7 @@ def _record(ai: AIClient, rng: random.Random, walker: _Walker, plan: DayPlan, wa
             load=walker.load, bedtime=needs.bedtime(walker.sleeping, walker.plan.profile)))
     material = call(expansion_steps.day_material, DayMaterialForm(
         actor_id=walker.id, participant_ids=list(walker.met), date=date, day_end=day_end,
-        home_id=walker.plan.home_id, parent_event_id=plan.parent_event_id))
+        home_id=walker.plan.home_id, plot_id=plan.plot_id))
     request = DayRequest(actor_name=walker.name, log=[entry.for_author() for entry in walker.entries],
                          present={walker.id: walker.name, **walker.met}, met_places=walker.met_places,
                          material=material, date=date)
@@ -602,7 +602,7 @@ def _record(ai: AIClient, rng: random.Random, walker: _Walker, plan: DayPlan, wa
     with writing(Writer.AI_APPEND, expansion_id):
         saved = call(expansion_steps.save_day, DaySaveForm(
             actor_id=walker.id, time=time, end=day_end, location_id=location_id, participant_ids=list(walker.met),
-            destinations=material.destinations, outcome=outcome, parent_event_id=plan.parent_event_id))
+            destinations=material.destinations, outcome=outcome))
         created = []
         for draft in outcome.new_characters:
             record = character_flow.generate(ai, rng, saved.newcomer_location_id, time, draft.person,
@@ -654,7 +654,7 @@ def _walkers(ai: AIClient, rng: random.Random, plan: DayPlan, nudge: str | None)
 
 
 def _plan(character_ids: list[int] | None, date: Stamp | str | None,
-          parent_event_id: int | None = None) -> tuple[DayPlan, Scope | None]:
+          plot_id: int | None = None) -> tuple[DayPlan, Scope | None]:
     """一日の段取りと、動かす人物の暦(動かせる人物がいなければ None)。"""
     first_ids = list(character_ids or [])
     if first_ids:
@@ -663,7 +663,7 @@ def _plan(character_ids: list[int] | None, date: Stamp | str | None,
         scope = story_scope.current() or Scope()
     with story_scope.scoped(scope):
         plan = call(expansion_steps.plan_day, DayForm(
-            character_ids=first_ids, date=Stamp.parse(date), parent_event_id=parent_event_id))
+            character_ids=first_ids, date=Stamp.parse(date), plot_id=plot_id))
     if not plan.characters:
         return plan, None
     # 動かす人物の暦で、その日の一時間を数える(暦の違う人物は段取りで外してある)
@@ -672,13 +672,13 @@ def _plan(character_ids: list[int] | None, date: Stamp | str | None,
 
 def simulate_day(
     character_ids: list[int] | None = None, date: Stamp | str | None = None, nudge: str | None = None,
-    seed: int | None = None, ai: AIClient = ai_client, parent_event_id: int | None = None,
+    seed: int | None = None, ai: AIClient = ai_client, plot_id: int | None = None,
 ) -> DayRun:
     """`SimulateDay` に当たる。動かせない人物は失敗として返し、ほかの人物の一日は動かす。一人の一時間が組めなくても、
     その人物を止めるだけで、ほかの人物は続ける(止めた人物の展開は failed で残り、足せた行は展開ごと取り消せる)。"""
     rng = random.Random(seed)
     run = DayRun()
-    plan, scope = _plan(character_ids, date, parent_event_id)
+    plan, scope = _plan(character_ids, date, plot_id)
     run.failed += plan.failed
     if scope is None:
         return run

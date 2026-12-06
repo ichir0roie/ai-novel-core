@@ -1,6 +1,6 @@
 ---
 name: expand
-description: 作者モード(世界の展開)。作者(ユーザ)が一言(「北の港で疫病が流行る」「ノアには姉がいた」「ep12 で二人を仲違いさせたい」)を言うたびに、それに関わるアイデア・出来事(筋=プロットは出来事の親子で持つ)・人物・関係・来歴を AI の行として足し、関わる AI の行を直してつじつまを合わせる。作者の行(出自 user)には触れず、食い違いと作者の行を直す指示は案にして作者の判断を待つ。展開ごとに変えた行が記録され、取り消せる。作品全体を読み込んで整理するのもここ。話の本文(`main_text`)は書かない。「ex3」(3 は作品の id)、「ex3 北の港で疫病が流行る」、「ex 〇〇」、「世界を広げて」「この設定から枝葉を広げて」「作品全体を詰めたい」「全体の整合を見ながら筋を直したい」などの依頼で使う。人物が自分から動く人物モードはスキル `auto-act`。
+description: 作者モード(世界の展開)。作者(ユーザ)が一言(「北の港で疫病が流行る」「ノアには姉がいた」「ep12 で二人を仲違いさせたい」)を言うたびに、それに関わるアイデア・プロット(筋。話の付かない世界の動きも、親子で組む)・人物・関係・来歴を AI の行として足し、関わる AI の行を直してつじつまを合わせる。作者の行(出自 user)には触れず、食い違いと作者の行を直す指示は案にして作者の判断を待つ。展開ごとに変えた行が記録され、取り消せる。作品全体を読み込んで整理するのもここ。話の本文(`main_text`)は書かない。「ex3」(3 は作品の id)、「ex3 北の港で疫病が流行る」、「ex 〇〇」、「世界を広げて」「この設定から枝葉を広げて」「作品全体を詰めたい」「全体の整合を見ながら筋を直したい」などの依頼で使う。人物が自分から動く人物モードはスキル `auto-act`。
 ---
 
 入口・呼び方は `data_access_logic/readme.md` の「依頼内容 → 呼ぶコード」の表のとおり(手元は `.claude/docs/db.md`、web のセッションは `.claude/docs/web-db.md`)。設計は `.docs/world-expansion.md`。
@@ -8,7 +8,7 @@ description: 作者モード(世界の展開)。作者(ユーザ)が一言(「�
 - 合図: 「ex<作品id> <一言>」は、その作品の枝として一言を展開する。「ex <一言>」は作品を限らずに展開する。「ex<作品id>」だけなら、作品を読み込んで整理し(下の 1)、そのあとのメッセージを一言として受ける
 - 作者の一言が本筋の正。AI が足した行はその肉付けで、作者の一言と作者の行に合わせて直してよい
 - **作者の行(出自 `user`)には AI の書き手で触れない**。守り(`db/guard.py`)が止める。作者の行を直すのは、案を作者が認めてから、作者の書き手で(下の 3)
-- 話の本文(`main_text`)は書かない・直さない。AI は話・作品を作らない(守りが止める)。筋(プロット)は出来事で持つ: 大きな筋を親の出来事(`time` / `end` で期間)、場面を子の出来事(`parent_event_id`)にする。本文に進むのは、作者が「ep<話id>」を頼んだときだけ
+- 話の本文(`main_text`)は書かない・直さない。AI は話・作品を作らない(守りが止める)。筋はプロット(`plot`)で持つ: 大きな筋を親のプロット(`start` / `end` で期間)、場面を子のプロット(`parent_plot_id`)にする。出来事(`event`)は人物を動かした記録なので、展開では足さない・直さない(人物を動かすのはスキル `generate-event`)。本文に進むのは、作者が「ep<話id>」を頼んだときだけ
 - 作者に尋ねずに AI の行を入れる(認めを待たない)。合わなければ作者が展開ごと取り消す(下の 4)
 
 ## 書き手と展開の id
@@ -46,7 +46,7 @@ with writing('ai', <展開id>):
 | これまでの一言を読む | `expansion.list_expansions.ListExpansions` `{'mode': 'author', 'status': 'done', 'limit': 200}` の `prompt` | 作者の一言はどれも本筋の正 |
 | 関わる行を引く | `world.search_world.SearchWorld` `{'words': [<語と言い換え>], 'story_id': …}` | 当たった行の `origin` で、AI が直せる行か作者の行かが分かる |
 | 設定(アイデア) | `idea.resolve_ideas.ResolveIdeas`(当たらない語は候補として足す)・`CommitIdea` / `UpdateIdea`(AI の行だけ)・呼び名を足すのは `idea.append_history.AppendIdeaHistory` | 人名・場所の名前は足さない |
-| 出来事(筋) | `event.commit_event.CommitEvent`(中身を決めて足す)・`event.generate_event.GenerateEvent`(場面の指定から AI に起こさせる)・`UpdateEvent` / `DeleteEvent`(AI の行だけ) | AI を回すので web では `run_in_background`。筋の親の出来事を先に足し、場面はその `parent_event_id` で子にする |
+| プロット(筋) | `plot.commit_plot.CommitPlot`(足す・直す。AI の書き手は AI のプロットだけ直せる)・`plot.delete_plot.DeletePlot`(AI の行だけ)・`plot.read_plots.ReadPlots`(作品のプロットを時刻の順に) | db だけの入口。筋の親のプロットを先に足し、場面はその `parent_plot_id` で子にする。登場人物を結ぶと、人物モードはその時間をプロットの予定で埋める |
 | 人物 | `character.generate_character.GenerateCharacter`(`plot_text` に主張を渡す)・`CommitCharacter`・来歴を足すのは `character.append_history.AppendCharacterHistory`・AI の来歴の行を一つ直すのは `character.update_history.UpdateCharacterHistory`(行の id で指す)・`UpdateCharacter`(AI の人物だけ。配列はまるごと置き換わる) | 作者の人物には来歴の行を足すだけ(`AppendCharacterHistory`) |
 | 関係 | `CommitCharacterRelation`・来歴は `character.append_relation_history.AppendRelationHistory` | 間柄が変わるなら `end` で区切った新しい関係の行 |
 | 場所 | `CommitLocation`・来歴は `location.append_history.AppendLocationHistory` | |
@@ -99,8 +99,8 @@ with writing('user', <展開id>), get_env_session() as s, s.begin():
 
 1. **作品を読む**: 作品の名前・筋書き(`text`)すべてと、子の章・外伝(`ListStories` の `parent_story_id`)を読む
 2. **話の並びを読む**: `ReadEpisodes` `{'story_id': …, 'count': 500, 'text': False}`(子の作品のぶんも)。登場人物・名前だけ出る人物は、web は表の API の `episode` の行の `character_ids`・`mentioned_character_ids`、手元は話のプロット(`episode.plot_id`)の `plot_character`。プロットは `ReadEpisodeTexts` `{'episode_ids': […]}` の `plot_text` で読む(本文も返るので、出力はスクラッチパッドへ書き出す)
-3. **人物・関係・場所・筋を読む**: 話の人物と `ReadCast` `{'story_id': …}` の顔ぶれを時刻を渡さない `ReadCharacter` で、関係を `ListCharacterRelations` で、話の場所とその親を表の API の `location` で、人物・場所の出来事を `ReadEvents` で読む。これまでの作者の一言(`ListExpansions`)も読む
-4. **整理する**: `<scratchpad>/expand/<作品id>-map.md` に、年表(話と筋の出来事を時刻の順に一行ずつ)・人物・関係・場所・作者の一言・気になる所(下の 2 の 5 の観点で見つけた食い違い)をまとめる。展開のたびに読み直し、変えた分を書き換える
+3. **人物・関係・場所・筋を読む**: 話の人物と `ReadCast` `{'story_id': …}` の顔ぶれを時刻を渡さない `ReadCharacter` で、関係を `ListCharacterRelations` で、話の場所とその親を表の API の `location` で、筋のプロットを `ReadPlots` `{'story_id': …}` で、人物・場所の出来事(人物を動かした記録)を `ReadEvents` で読む。これまでの作者の一言(`ListExpansions`)も読む
+4. **整理する**: `<scratchpad>/expand/<作品id>-map.md` に、年表(話と筋のプロットを時刻の順に一行ずつ。出来事は要るものだけ添える)・人物・関係・場所・作者の一言・気になる所(下の 2 の 5 の観点で見つけた食い違い)をまとめる。展開のたびに読み直し、変えた分を書き換える
 5. **返す**: 筋書きの要点(三行ほど)・年表・主な人物と関係・気になる所を返し、一言を待つ
 
 ## 2. 一言を受けたら(広げる)
@@ -112,9 +112,9 @@ with writing('user', <展開id>), get_env_session() as s, s.begin():
 3. **引く**: 主張の語と言い換えで `SearchWorld` を引き、当たった行と一段広げた行(`linked`)を読む。設定は `ResolveIdeas` で照らす。これまでの作者の一言を `ListExpansions` で読む
 4. **広げる**: 主張ごとに、要るものだけを足す。一回の展開で足す行は 30 行ほどまで(広がり続けないように)。書く前に、その文の範囲の書き方を `ReadWritingStyle` で読む
    - 設定 → アイデアと、効く場所・時期の呼び名の行。作中の人が知るなら知る相手を付ける
-   - 出来事 → 出来事と、当事者・場所の来歴の行。結果の出来事が続くなら、それも時刻つきで足す
-     - 出来事の時刻の前後に、当事者が出るプロットつきの話があれば、このセッションの Claude が語り部としてそのプロットを動機に読み、逆らう出来事にしない(プロットの場面で起きることを先に起こさない・プロットの前提(居場所・持ち物・知り合い)を崩さない・プロットに出る人物をその場面に出られなくしない)。`GenerateEvent` に渡す場面の指定には、守る前提を書く。人物モードの語り部と同じ扱い(`.docs/world-expansion.md` の「人物モード」)
-   - 筋 → 出来事の木。筋の全体を親の出来事にし、場面を子の出来事にする。サブキャラクターの来歴の行は、出来事の時刻が来るまで(本文のある話の時刻を越えて)足さない
+   - 起きること → プロットと、当事者・場所の来歴の行。結果が続くなら、それも時刻つきのプロットで足す
+     - 時刻の前後に、当事者が出るプロットつきの話があれば、逆らうプロットにしない(話の場面で起きることを先に起こさない・話の前提(居場所・持ち物・知り合い)を崩さない・話に出る人物をその場面に出られなくしない)
+   - 筋 → プロットの木。筋の全体を親のプロットにし、場面を子のプロットにする。サブキャラクターの来歴の行は、プロットの時刻が来るまで(本文のある話の時刻を越えて)足さない
    - 人物 → `GenerateCharacter` と関係。作者の人物に起きたことは `AppendCharacterHistory` で来歴の行を足す(秘密は知る相手を絞る)
 5. **つじつまを合わせる**: 足した行と 3 で引いた行を、作者の一言(これまでの分もすべて)・作者の行と照らす。観点は、時刻(出来事・話の順、年齢・生没年、関係の始まり、居場所)・人物(芯・来歴・筋書きと行い)・関係(間柄とやり取り)・知ること(秘密の知る相手と振る舞い)・設定(説明・呼び名と使い方)・場所(説明・来歴と描き方)・伏線(張った所と回収する所)
    - 食い違う相手が AI の行(`origin` が `ai`) → 作者の一言と作者の行に合うように直すか消す(書き手 `ai`)
@@ -129,7 +129,7 @@ with writing('user', <展開id>), get_env_session() as s, s.begin():
    <一言を一二行で言い直したもの>
 
    ## 足した・直した(AI の行)
-   - 出来事 <名>(id=…): <要点>
+   - プロット <名>(id=…): <要点>
    - 人物 <名>(id=…): <要点>
    …
 

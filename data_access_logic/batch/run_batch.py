@@ -44,6 +44,7 @@ BATCH_ENTRANCES = frozenset({
     "location.append_history.AppendLocationHistory",
     "location.delete_history.DeleteLocationHistory",
     "location.update_history.UpdateLocationHistory",
+    "plot.commit_plot.CommitPlot",
     "story.update_story.UpdateStory",
 })
 

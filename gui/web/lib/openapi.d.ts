@@ -403,7 +403,7 @@ export interface paths {
         };
         /**
          * Get Overview
-         * @description `since`〜`until`(章の暦。省けば章の期間)に掛かる話と出来事。画面(`/overview`)が話の列と出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す
+         * @description `since`〜`until`(章の暦。省けば章の期間)に掛かる話・プロット・出来事。画面(`/overview`)が話・プロット・出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す
          */
         get: operations["get_overview_api_overview_get"];
         put?: never;
@@ -766,6 +766,36 @@ export interface components {
             expansion_prompt: string | null;
             size: components["schemas"]["OverviewSize"];
         };
+        /**
+         * OverviewPlot
+         * @description プロット。話の付いたプロットは話の時刻に置く(プロット自身の時刻は話の付かないものだけ使う)。
+         */
+        OverviewPlot: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string | null;
+            /** Parent Plot Id */
+            parent_plot_id: number | null;
+            /** Episode Id */
+            episode_id: number | null;
+            /** Story Id */
+            story_id: number;
+            /** In Story */
+            in_story: boolean;
+            /** Location Name */
+            location_name: string | null;
+            /** Origin */
+            origin: string;
+            /** Text */
+            text: string;
+            /** Character Ids */
+            character_ids: number[];
+        };
         /** OverviewResponse */
         OverviewResponse: {
             /** Story Id */
@@ -782,6 +812,8 @@ export interface components {
             until: string;
             /** Episodes */
             episodes: components["schemas"]["OverviewEpisode"][];
+            /** Plots */
+            plots: components["schemas"]["OverviewPlot"][];
             /** Events */
             events: components["schemas"]["OverviewEvent"][];
             /** Characters */

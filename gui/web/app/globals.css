@@ -9,6 +9,7 @@
   --danger: #a33a2a;
   --warn: #8a6d1f;
   --chip: #ecebe6;
+  --plot: #2f9a48;
   --font: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
   --mono: "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -25,6 +26,7 @@
     --danger: #e0705e;
     --warn: #d4b25a;
     --chip: #2a2c30;
+    --plot: #63c37a;
   }
 }
 
@@ -745,17 +747,20 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   .timeline-page > .status { margin: 0 8px 6px; }
   .timeline { --timeline-axis: 52px; }
 }
-/* 動きの見取り図(/overview)。時間の軸・話の列はタイムラインと同じ骨組みに、出来事の列を並べる。出来事は親の札の右に子の札を置き、線で結ぶ */
+/* 動きの見取り図(/overview)。時間の軸・話の列はタイムラインと同じ骨組みに、プロットの列(緑)と出来事の列(灰)を並べる。どちらも親の札の右に子の札を置き、線で結ぶ */
 .overview-status { font-size: 0.8rem; }
 /* 札は掴んで動かし、上端・下端の帯を掴むと期間を変える。押すと開く */
 .timeline.overview .timeline-item { cursor: grab; }
-/* 出来事の札は上下に 2px ずつ空けて描くので、最小の高さもその分だけ低くする */
-.overview-events .timeline-item { min-height: 18px; line-height: 16px; }
+/* プロット・出来事の札は上下に 2px ずつ空けて描くので、最小の高さもその分だけ低くする */
+.overview-tree .timeline-item { min-height: 18px; line-height: 16px; }
+/* 出来事は読むだけなので、掴む形にせず押す形にし、親子の線も押せないようにする */
+.timeline.overview .overview-events .timeline-item { cursor: pointer; }
+.overview-events .overview-links path { pointer-events: none; cursor: default; }
 .overview-edge { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 1; }
 .overview-edge.start { top: -2px; }
 .overview-edge.end { bottom: -2px; }
 .overview .timeline-item.drop-target { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* 出来事の札の左右の丸点。右の点から引いた線を落とした札を子に、左の点からなら親にする。マウスでは札に乗せたときと線を引いているあいだだけ出す */
+/* プロットの札の左右の丸点。右の点から引いた線を落とした札を子に、左の点からなら親にする。マウスでは札に乗せたときと線を引いているあいだだけ出す */
 .overview-port {
   position: absolute; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; z-index: 2; cursor: crosshair;
   border: 2px solid var(--accent); background: var(--panel);
@@ -765,7 +770,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-port:hover { background: var(--accent); }
 @media (hover: hover) {
   .overview-port { opacity: 0; transition: opacity 0.1s; }
-  .overview-events .timeline-item:hover .overview-port, .overview-events.wiring .overview-port { opacity: 1; }
+  .overview-plots .timeline-item:hover .overview-port, .overview-plots.wiring .overview-port { opacity: 1; }
 }
 .overview-wire { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
 .overview-wire.ready { stroke: var(--accent); stroke-dasharray: none; }
@@ -779,7 +784,8 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 @media (max-width: 640px) {
   .overview-pending { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
-/* 親子の線。押すと親子を外すボタンを出す */
+/* 親子の線。押すと親子を外すボタンを出す。プロットの列のあとにも列が続くので、ボタンが列の幅で切れないよう、プロットの列は外へはみ出させる */
+.overview-plots.timeline-track { overflow: visible; }
 .overview-links { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .overview-links path { fill: none; pointer-events: stroke; cursor: pointer; }
 .overview-link { stroke: color-mix(in srgb, var(--accent) 55%, var(--muted)); stroke-width: 1.5; }
@@ -791,9 +797,11 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 }
 /* 選んだ章の外の話 */
 .timeline-item.overview-other { background: color-mix(in srgb, var(--muted) 14%, var(--panel)); border-color: var(--muted); color: var(--muted); }
-/* AI が足した出来事。章の外の話と同じ灰色にする */
-.timeline-item.overview-ai { background: color-mix(in srgb, var(--muted) 14%, var(--panel)); border-color: var(--muted); color: var(--muted); }
-.timeline-item.overview-ai.changed { border-color: var(--danger); }
+/* プロットは緑、出来事は灰(章の外の話と同じ灰色)。ほかの作品のプロットは薄くする */
+.timeline-item.overview-plot { background: color-mix(in srgb, var(--plot) 24%, var(--panel)); border-color: var(--plot); }
+.timeline-item.overview-plot.changed { border-color: var(--danger); }
+.timeline-item.overview-other-plot { opacity: 0.6; }
+.timeline-item.overview-event { background: color-mix(in srgb, var(--muted) 14%, var(--panel)); border-color: var(--muted); color: var(--muted); }
 .overview .timeline-item { color: inherit; text-decoration: none; }
 /* 話を直す・足す左の枠。モーダルにせず表の左に並べ、話の列のすぐ右から出来事の列が見えたまま残るようにする。押した出来事の詳細はモーダルで出す */
 .overview-split { flex: 1; min-height: 0; display: flex; }
@@ -947,7 +955,6 @@ summary .knowledge-item { display: inline-block; }
 }
 .overview-focus-event:hover { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
 .overview-focus-event.selected { box-shadow: 0 0 0 2px var(--accent); }
-.overview-focus-event.changed { border-style: dashed; border-color: var(--danger); }
 .overview-focus-event { display: flex; align-items: flex-start; gap: 4px; padding-left: 2px; }
 .overview-focus-event.closed { padding: 2px 8px 2px 2px; }
 .overview-focus-body { flex: 1; min-width: 0; }

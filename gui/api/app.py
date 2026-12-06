@@ -428,7 +428,7 @@ def get_timeline(story_id: int | None = None, s: Session = Depends(session_dep))
 @app.get("/api/overview", response_model=OverviewResponse)
 def get_overview(story_id: int, since: str | None = None, until: str | None = None,
                  s: Session = Depends(session_dep)) -> OverviewResponse:
-    """`since`〜`until`(章の暦。省けば章の期間)に掛かる話と出来事。画面(`/overview`)が話の列と出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す"""
+    """`since`〜`until`(章の暦。省けば章の期間)に掛かる話・プロット・出来事。画面(`/overview`)が話・プロット・出来事の列に並べる。画面は章の期間だけを読み、溜めた変更を書いたあとも同じ期間を読み直す"""
     from db.stamp import Stamp
     from gui.api import overview
 

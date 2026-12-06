@@ -60,8 +60,6 @@ function clockSpan(start: string, end: string | null): string {
 type ListProps = {
   events: OverviewEvent[];
   selectedId: number | null;
-  /** 動かして、まだ保存していない出来事 */
-  changedIds: { has: (id: number) => boolean };
   /** 押した出来事のページへ移る */
   onOpen: (event: OverviewEvent, e: OpenModifiers) => void;
   /** 出来事が無いときの案内 */
@@ -72,7 +70,7 @@ type ListProps = {
  * 出来事を時刻・場所・名前・本文の順に縦に並べる一覧(フォーカスの右の一覧と、見取り図の画面より長い出来事の列)。
  * AI が足した出来事は灰色にし、名前だけを出す。押すと出来事のページへ移り、左端のボタンで本文の開き閉じを変えて覚える
  */
-export function EventDigestList({ events, selectedId, changedIds, onOpen, empty }: ListProps) {
+export function EventDigestList({ events, selectedId, onOpen, empty }: ListProps) {
   const { isOpen, toggle } = useOpenState();
   return (
     <ol className="overview-focus-list">
@@ -88,7 +86,6 @@ export function EventDigestList({ events, selectedId, changedIds, onOpen, empty 
               event.origin === "ai" ? "ai" : "",
               open ? "" : "closed",
               selectedId === event.id ? "selected" : "",
-              changedIds.has(event.id) ? "changed" : "",
             ].join(" ")}
             onClick={(e) => onOpen(event, e)}
           >
