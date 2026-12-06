@@ -750,14 +750,12 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   .timeline { --timeline-axis: 52px; }
 }
 /* 動きの見取り図(/overview)。時間の軸・話の列はタイムラインと同じ骨組みに、プロットの列(緑)と出来事の列(灰)を並べる。どちらも親の札の右に子の札を置き、線で結ぶ */
-.overview-status { font-size: 0.8rem; }
 /* 札は掴んで動かし、上端・下端の帯を掴むと期間を変える。押すと開く */
 .timeline.overview .timeline-item { cursor: grab; }
 /* プロット・出来事の札は上下に 2px ずつ空けて描くので、最小の高さもその分だけ低くする */
 .overview-tree .timeline-item { min-height: 18px; line-height: 16px; }
 /* 出来事は読むだけなので、掴む形にせず押す形にし、親子の線も押せないようにする */
-.timeline.overview .overview-events .timeline-item { cursor: pointer; }
-.overview-events .overview-links path { pointer-events: none; cursor: default; }
+.timeline.overview .overview-event { cursor: pointer; }
 .overview-edge { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 1; }
 .overview-edge.start { top: -2px; }
 .overview-edge.end { bottom: -2px; }
@@ -772,7 +770,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-port:hover { background: var(--accent); }
 @media (hover: hover) {
   .overview-port { opacity: 0; transition: opacity 0.1s; }
-  .overview-plots .timeline-item:hover .overview-port, .overview-plots.wiring .overview-port { opacity: 1; }
+  .overview-tree .timeline-item:hover .overview-port, .overview-tree.wiring .overview-port { opacity: 1; }
 }
 .overview-wire { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
 .overview-wire.ready { stroke: var(--accent); stroke-dasharray: none; }
@@ -787,7 +785,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   .overview-pending { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 /* 親子の線。押すと親子を外すボタンを出す。プロットの列のあとにも列が続くので、ボタンが列の幅で切れないよう、プロットの列は外へはみ出させる */
-.overview-plots.timeline-track { overflow: visible; }
+.overview-tree.timeline-track { overflow: visible; }
 .overview-links { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .overview-links path { fill: none; pointer-events: stroke; cursor: pointer; }
 .overview-link { stroke: color-mix(in srgb, var(--accent) 55%, var(--muted)); stroke-width: 1.5; }
@@ -813,6 +811,26 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-split > .timeline { flex: 1; min-width: 0; border-width: 1px 0 0; border-radius: 0; }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
 .overview .timeline-item.linked { box-shadow: 0 0 0 2px var(--accent); outline: 2px dashed var(--accent); outline-offset: 2px; z-index: 2; }
+/* 長期の列(始まりも終わりも画面の外にあるプロット・出来事の一覧)。札の列の左で、画面の高さに貼り付き、札とは別にスクロールする */
+.timeline.overview { --overview-long: 170px; }
+.overview-long-list {
+  width: var(--overview-long); position: sticky; top: var(--timeline-head); z-index: 3; box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; background: var(--panel);
+}
+.overview-long-list ol { margin: 0; padding: 6px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.overview-long-row {
+  padding: 2px 6px; border: 1px solid var(--muted); border-radius: 4px; cursor: pointer; font-size: 0.8rem; line-height: 1.4;
+  background: color-mix(in srgb, var(--muted) 14%, var(--panel)); color: var(--muted);
+}
+.overview-long-row.plot { background: color-mix(in srgb, var(--plot) 24%, var(--panel)); border-color: var(--plot); color: inherit; }
+.overview-long-row.plot.with-episode { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
+.overview-long-row.other { opacity: 0.6; }
+.overview-long-row.changed { border-color: var(--danger); }
+.overview-long-row.selected { box-shadow: 0 0 0 2px var(--accent); }
+.overview-long-row:hover { filter: brightness(0.95); }
+.overview-long-name { overflow-wrap: anywhere; }
+.overview-long-meta { font-family: var(--mono); font-size: 0.85em; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .timeline.overview { --overview-long: 120px; } }
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }
 .episode-sheet-character { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
 .episode-sheet-relations { display: flex; flex-wrap: wrap; gap: 0.3rem; }
