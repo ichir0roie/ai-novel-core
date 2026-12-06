@@ -159,7 +159,11 @@ export const T = {
   instruction: {
     open: (letters: number) => (letters > 0 ? `AI instruction (${letters} chars)` : "AI instruction (empty)"),
     title: "AI instruction",
-    note: "Added to the writing style of the episode text only (not plots or other prose). Leave empty to add nothing.",
+    note: {
+      story:
+        "Added to the writing style for episode text, character acting, the narrator and events in this story and its chapters (ancestors first). Not added to plots or other prose. Leave empty to add nothing.",
+      episode: "Added to the writing style of this episode's text only (not plots or other prose). Leave empty to add nothing.",
+    },
   },
 
   refresh: {
@@ -753,7 +757,7 @@ export const T = {
           "作品。章・外伝は子の作品(parent_story_id)にする。話は一つの作品に属し、書くときは親の作品の筋書きまでたどる。",
           "作品の中の話は、id でなく start の順に並ぶ。",
           "custom_stamp_id: この作品で足す行の暦の既定。",
-          "instruction: この作品と子の作品で AI が書くすべての文に足す指示。",
+          "instruction: この作品と子の作品で、AI が本文・人物役・語り部・出来事を書くときに書き方へ足す指示(祖先の作品から順に)。",
           "narou_novel_id: 小説家になろうへ投稿する小説の番号(小説管理の画面の URL にある番号で、N コードではない)。空の章は、番号のある一番近い親の小説へ投稿する。",
           "display_order: 兄弟の作品の中の並び。小さいほど上。",
         ],

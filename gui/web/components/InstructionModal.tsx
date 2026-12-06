@@ -7,6 +7,8 @@ import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
 
 type Props = {
+  /** 指示がどこへ足されるか(作品と話で違う) */
+  note: string;
   value: string;
   error: string | null;
   onClose: () => void;
@@ -15,7 +17,7 @@ type Props = {
 };
 
 /** 作品・話の AI への指示(instruction)を、ふだんの画面には出さずにモーダルで直す。保存はこの欄だけを送る。 */
-export default function InstructionModal({ value, error, onClose, onSave }: Props) {
+export default function InstructionModal({ note, value, error, onClose, onSave }: Props) {
   const [draft, setDraft] = useState(value);
   const [busy, setBusy] = useState(false);
   const dirty = draft !== value;
@@ -51,7 +53,7 @@ export default function InstructionModal({ value, error, onClose, onSave }: Prop
         </>
       }
     >
-      <p className="hint">{T.instruction.note}</p>
+      <p className="hint">{note}</p>
       <OpenableText title={T.instruction.title} value={draft} onChange={setDraft} onSave={() => void save()}>
         <textarea className="instruction-input" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
       </OpenableText>

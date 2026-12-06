@@ -334,6 +334,7 @@ export default function RecordPage() {
           />
           {instructing && (
             <InstructionModal
+              note={table === "story" ? T.instruction.note.story : T.instruction.note.episode}
               value={(loaded.record.instruction as string | null) ?? ""}
               error={error}
               onClose={() => setInstructing(false)}
