@@ -1222,6 +1222,7 @@ export default function OverviewPage() {
         onCreateEpisode={() => edit.id !== null && void createEpisodeOf(edit.id)}
         onClose={closePlot}
         onOpenPage={(e) => leaveTo(`/tables/plot/${edit.id}`, e)}
+        onOpenEpisode={(episodeId, e) => leaveTo(`/tables/episode/${episodeId}`, e)}
       />
     );
   };
