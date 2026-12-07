@@ -10,6 +10,7 @@
     .venv/bin/python -m tool.narou post --episode 61 --submit     # 確認画面から投稿まで押す
     .venv/bin/python -m tool.narou outdated                       # 投稿のあとに直した(なろうが古い)話を出す
     .venv/bin/python -m tool.narou link --episode 61 --part 123   # 話に部分の番号を手で結ぶ(unlink で外す)
+    .venv/bin/python -m tool.narou pull --episode 61 [--apply]    # 投稿した部分の本文をなろうから読み、話の本文にする
     .venv/bin/python -m tool.narou match-novels [--apply]         # なろうの小説を作品に当てはめる
     .venv/bin/python -m tool.narou match-parts [--story 3] [--apply]  # なろうの部分を話に当てはめる
 
@@ -44,6 +45,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from data_access_logic.episode.commit_episode import CommitEpisode
+from data_access_logic.episode.form import EpisodeCommitForm
 from data_access_logic.logs import configure_logging
 from data_access_logic.query import common_query
 from data_access_logic.story.form import StoryUpdateForm
@@ -256,6 +259,44 @@ def fill_form(site: Site, post: Post) -> None:
 
 
 @dataclass
+class Pulled:
+    """なろうの部分の編集の画面から読んだサブタイトルと本文。"""
+    episode_id: int
+    novel_data_id: int
+    subtitle: str
+    text: str
+
+
+def pull_episode(episode_id: int, apply: bool, headed: bool) -> Pulled:
+    """話を投稿した部分のサブタイトルと本文を、なろうの編集の画面から読む(なろうには何も保存しない)。
+
+    `apply` なら、読んだ本文を話の本文にし、結びの時刻を今にする(なろうと話が同じになる)。題はプロットのものなので書かない。
+    """
+    with get_env_session() as s:
+        episode = common_query.get_row(s, Episode, episode_id)
+        part = part_of(s, episode_id)
+        if part is None:
+            raise SystemExit(f"話 {episode_id} はなろうの部分に結ばれていない(link で結ぶ)")
+        novel_id = novel_id_of(s, episode.story_id)
+        title = episode.title
+    with open_site(headed) as site:
+        site.goto(EDIT_URL.format(novel=novel_id, part=part.novel_data_id))
+        pulled = Pulled(episode_id=episode_id, novel_data_id=part.novel_data_id,
+                        subtitle=site.page.input_value(SUBTITLE_FIELD), text=site.page.input_value(TEXT_FIELD))
+    if pulled.subtitle.strip() != (title or "").strip():
+        logger.warning("話 %d の題「%s」と、なろうのサブタイトル「%s」が違う", episode_id, title, pulled.subtitle)
+    if not pulled.text.strip():
+        raise SystemExit(f"なろうの部分 {part.novel_data_id} の本文が空だった")
+    if apply:
+        with get_env_session() as s, s.begin():
+            CommitEpisode(EpisodeCommitForm(id=episode_id, main_text=pulled.text)).execute(s)
+            s.flush()
+            record_posted(s, episode_id, pulled.novel_data_id)
+        logger.info("話 %d の本文を、なろうの部分 %d の本文(%d 字)にした", episode_id, pulled.novel_data_id, len(pulled.text))
+    return pulled
+
+
+@dataclass
 class Listed:
     """なろうの一覧に並ぶ小説か部分。"""
     id: int
@@ -441,6 +482,10 @@ def main() -> None:
     link = commands.add_parser("link", help="話に部分の番号を手で結ぶ(結んだ時点で、なろうの本文はその話と同じとみなす)")
     link.add_argument("--episode", type=int, required=True, help="話の id")
     link.add_argument("--part", type=int, required=True, help="部分の番号(部分の管理画面の URL の noveldataid)")
+    pull = commands.add_parser("pull", help="投稿した部分の本文をなろうから読む(--apply で話の本文にする)")
+    pull.add_argument("--episode", type=int, required=True, help="話の id")
+    pull.add_argument("--apply", action="store_true", help="読んだ本文を話の本文にする(無ければ読んで出すだけ)")
+    pull.add_argument("--headed", action="store_true", help="ブラウザを見える形で開く")
     unlink = commands.add_parser("unlink", help="話と部分の結びを外す(なろうで部分を消したときなど)")
     unlink.add_argument("--episode", type=int, required=True, help="話の id")
     match_novels_command = commands.add_parser("match-novels", help="なろうの小説の一覧を作品に当てはめる")
@@ -462,6 +507,10 @@ def main() -> None:
     elif args.command == "link":
         save_posted(args.episode, args.part)
         logger.info("話 %d に部分 %d を結んだ", args.episode, args.part)
+    elif args.command == "pull":
+        pulled = pull_episode(args.episode, args.apply, args.headed)
+        print(json.dumps({"話": pulled.episode_id, "部分": pulled.novel_data_id, "サブタイトル": pulled.subtitle,
+                          "字数": len(pulled.text), "本文": pulled.text}, ensure_ascii=False, indent=2))
     elif args.command == "unlink":
         unlink_part(args.episode)
         logger.info("話 %d と部分の結びを外した", args.episode)
