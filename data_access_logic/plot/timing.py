@@ -30,7 +30,7 @@ def plot_span(plot: Plot) -> tuple[Stamp | None, Stamp | None]:
 
 
 def plot_title(plot: Plot) -> str:
-    """`Plot.episodes` を読んだプロットの呼び名。話の付いたプロットは話として呼ぶ(話の題はプロットの名前)。"""
-    if plot.episodes:
+    """`Plot.episode` を読んだプロットの呼び名。話の付いたプロットは話として呼ぶ(話の題はプロットの名前)。"""
+    if plot.episode is not None:
         return f"話「{plot.name}」"
     return f"プロット「{plot.name}」"

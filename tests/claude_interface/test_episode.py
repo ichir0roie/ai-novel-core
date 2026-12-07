@@ -39,11 +39,11 @@ class _ReflectingAI(MockAIClient):
 
 def test_commit_episode(shown, world, mock_ai):
     memo = "夜に港で取引がまとまる"
-    plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テスト第二話の筋")))
-    result = shown(CommitEpisode(EpisodeCommitForm(
-        plot_id=plot["id"], title="テスト第二話", plot_text=memo, main_text="夜になった。\n取引がまとまった。",
-        start="1200/04/01 15:00:00", end="1200/04/01 20:00:00", viewpoint_character_id=world.character_ids[1],
+    plot = shown(CommitPlot(PlotForm(
+        story_id=world.story_id, name="テスト第二話", text=memo, start="1200/04/01 15:00:00", end="1200/04/01 20:00:00",
         location_id=world.location_id, character_ids=world.character_ids)))
+    result = shown(CommitEpisode(EpisodeCommitForm(
+        plot_id=plot["id"], main_text="夜になった。\n取引がまとまった。", viewpoint_character_id=world.character_ids[1])))
 
     assert result["story_id"] == world.story_id
     assert (result["title"], result["plot_text"]) == ("テスト第二話", memo)
@@ -152,7 +152,7 @@ def test_revise_episode(shown, world, mock_ai):
     result = shown(ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="市で二人が出会い、名乗り合った。")))
 
     assert "名乗り合った。" in result["main_text"]
-    # 渡さなかったプロット・題は空で上書きしない
+    # プロット・題には触らない
     assert result["plot_text"] and result["title"]
 
 
@@ -176,7 +176,7 @@ def test_text_history_keeps_replaced_text(world, mock_ai):
 
 def test_text_history_skips_unchanged_and_empty_text(shown, world, mock_ai):
     # 本文を変えない保存と、同じ本文の入れ直しは残さない
-    CommitEpisode(EpisodeCommitForm(id=world.episode_id, title="題だけ直す")).run()
+    CommitEpisode(EpisodeCommitForm(id=world.episode_id, instruction="指示だけ直す")).run()
     CommitEpisode(EpisodeCommitForm(id=world.episode_id, main_text="市で二人が出会った。")).run()
     assert _text_history(world.episode_id) == []
 
@@ -216,11 +216,9 @@ def test_revise_episode_runs_no_ai(world, mock_ai):
     with get_env_session() as s:
         before = s.query(CharacterRelation).count()
 
-    plot = "市で出会う\n\n## 推敲\n- 名乗りを足す"
-    ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="市で花子が太郎に名乗った。", plot_text=plot)).run()
+    ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="市で花子が太郎に名乗った。")).run()
 
     # 本文から関係・居場所を動かさず、ミーム・種も抜き出さない
     assert not mock_ai.calls
     with get_env_session() as s:
         assert s.query(CharacterRelation).count() == before
-        assert s.get_one(Episode, world.episode_id).plot_text == plot

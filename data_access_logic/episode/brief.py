@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """このセッションの Claude が話の本文を自分で書く・直すための材料(スキル `episode` / `revise-episode`)。
 
-本文の材料は話に結んだ登場人物・場所から引くので、先に `episode_casting` を読み、Claude が `CastEpisode` で結んでから
+本文の材料は話に結んだ登場人物・場所から引くので、先に `episode_casting` を読み、Claude が話のプロットに `CommitPlot` で結んでから
 `episode_brief` を読む。設定は話に結ばず、プロット・話のセッションの行・今の本文から AI が挙げた語で引く
 (`brief_targets` → AI が語を挙げる → `episode_brief` を流れ `flows/episode.py` がつなぐ)。
 """

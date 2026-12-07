@@ -299,7 +299,7 @@ def related_of(s: Session, record: Material) -> Related:
             if record.location_id is not None and record.start is not None else None,
             story_character_ids=story_character_ids(s, record.story_id),
             plot_chain=[{**_plot_in_own_calendar(s, plot), "depth": depth} for plot, depth in plot_chain_depths(
-                s, record.plot_id, joinedload(Plot.parent_links), joinedload(Plot.plot_characters), joinedload(Plot.episodes))])
+                s, record.plot_id, joinedload(Plot.parent_links), joinedload(Plot.plot_characters), joinedload(Plot.episode))])
     if isinstance(record, LocationRecord):
         return LocationRelated(detail_children=detail_children_of(s, [record.id]).get(record.id, 0),
                                detail_map_id=record.parent_id if record.map_detail else None)

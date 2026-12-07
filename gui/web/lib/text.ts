@@ -231,9 +231,8 @@ export const T = {
     location: "Location",
     characters: "Characters",
     mentioned: "Mentioned",
-    episodes: "Episodes",
-    otherEpisodes: "Other episodes",
-    episode: (id: number) => `ep${id}`,
+    episode: "Episode",
+    episodeId: (id: number) => `ep${id}`,
     story: "Story",
   },
 
@@ -313,7 +312,7 @@ export const T = {
   plotEpisode: {
     create: "Create episode",
     saveFirst: "Save the plot first",
-    open: (id: number) => `Open ep${id}`,
+    open: "Open episode",
     openPlot: "Open plot",
   },
 

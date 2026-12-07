@@ -31,11 +31,13 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 
 | すること | 入口の id | 引数 |
 | --- | --- | --- |
-| 話の枠を足す・プロットを直す・本文を確定する | `episode.commit_episode.CommitEpisode` | `{'episode': {…}}`。新しい枠はプロットから作る `{'plot_id': …}`(作品・暦はプロットのもの、題・時刻は省けばプロットのもの。プロットは先に `plot.commit_plot.CommitPlot` `{'plot': {'story_id': …, 'name': …, 'start': '<年/月/日>', 'character_ids': […]}}` で足す)、既存の話は `'id': …` と変える欄だけ(渡した欄だけが直る)。`plot_text` はプロットの全文(スクラッチパッドのファイルに置いて読む)。確定のあとに AI は回らない |
+| 話の枠を足す・本文を確定する | `episode.commit_episode.CommitEpisode` | `{'episode': {…}}`。新しい枠はプロットから作る `{'plot_id': …}`(話とプロットは一対一なので、話の付いていないプロットから。作品・暦・題・時刻はプロットのもの。プロットは先に `plot.commit_plot.CommitPlot` `{'plot': {'story_id': …, 'name': …, 'start': '<年/月/日>', 'character_ids': […]}}` で足す)、既存の話は `'id': …` と変える欄だけ(`main_text`・`instruction`・`viewpoint_character_id`。渡した欄だけが直る)。確定のあとに AI は回らない |
+| 話のプロットを直す(題・時刻・プロットの文・場所・登場人物) | `plot.commit_plot.CommitPlot` | `{'plot': {'id': <話の plot_id>, …変える欄}}`。話の題はプロットの `name`、プロットの文は `text`(全文。スクラッチパッドのファイルに置いて読む)。話の口(`CommitEpisode`)はプロットを書かない。話の `plot_id` は `ReadEpisodeCasting` / `ReadEpisodeBrief` の「この話」の「プロットid」か、`ReadEpisodeTexts` の `plot_id` |
 | 登場人物・場所を決める材料を読む | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |
 | 登場人物が関わった直近の話を読む(本文は人物ごとの一番新しい話だけ) | `episode.read_cast_episodes.ReadCastEpisodes` | `{'episode_id': …}`(話の登場人物と名前だけ出る人物)か、`'character_ids': […]` を足してその人物だけ |
 | 話を id で読む(本文まで) | `episode.read_episode_texts.ReadEpisodeTexts` | `{'episode_ids': […]}` |
-| 登場人物・場所・視点を結ぶ | `episode.cast_episode.CastEpisode` | `{'episode_id': …, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …, 'viewpoint_character_id': …}` |
+| 登場人物・場所を結ぶ | `plot.commit_plot.CommitPlot` | `{'plot': {'id': <話の plot_id>, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …}}`(登場人物・名前だけ出る人物は渡すとまるごと置き換わる) |
+| 視点を結ぶ | `episode.commit_episode.CommitEpisode` | `{'episode': {'id': …, 'viewpoint_character_id': …}}` |
 | 話に出来事を結ぶ・使い方を直す | `episode.link_episode_events.LinkEpisodeEvents` | `{'episode_id': …, 'links': [{'event_id': …, 'use': '前提' / '取り込み' / '食い違い'}]}`(結んである出来事は使い方だけ直る) |
 | 話に結んだ出来事を読む・外す | `episode.read_episode_events.ReadEpisodeEvents`・`episode.unlink_episode_events.UnlinkEpisodeEvents` | 読む: `{'episode_id': …}`(出来事から話を引くなら `{'event_id': …}`)。外す: `{'episode_id': …, 'event_ids': […]}`(出来事は消えない) |
 | 本文の材料を読む(登場人物・場所を結んだあと) | `episode.read_episode_brief.ReadEpisodeBrief` | `{'episode_id': …}` |
@@ -61,11 +63,11 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 
 見出しは推測せず、ここか `jq 'keys'` で確かめてから引く(無い見出しは黙って null になる。`jq` の書き方は `.claude/docs/setup.md` の「jq」)。web のセッションで `flows.run` から返るものは `.result` に包まれない。
 
-- `ReadEpisodeCasting`: `この話`(`話id`・`題`・`時刻`・`場所(広い順)`・`視点`・`プロット`)・`登場人物`・`名前だけ出る人物`・`登場人物の候補`・`この場所の中の既知の場所`。`登場人物`・`名前だけ出る人物` には `人物id`・`名前`・`人物像`・`口調` などが付く(`来歴(古い順)`・`筋書き` は付かない)。`登場人物の候補` は `人物id`・`名前`・`種別`・`年齢`・`人物像` だけ
+- `ReadEpisodeCasting`: `この話`(`話id`・`プロットid`・`題`・`時刻`・`場所(広い順)`・`視点`・`プロット`)・`登場人物`・`名前だけ出る人物`・`登場人物の候補`・`この場所の中の既知の場所`。`登場人物`・`名前だけ出る人物` には `人物id`・`名前`・`人物像`・`口調` などが付く(`来歴(古い順)`・`筋書き` は付かない)。`登場人物の候補` は `人物id`・`名前`・`種別`・`年齢`・`人物像` だけ
 - `ReadCastEpisodes`: 話ごとの配列(古い順)。`話id`・`作品`・`題`・`時刻`・`登場`・`名前だけ`(人物の名前の配列)・`本文`(人物ごとの一番新しい話だけ。ほかは null)。プロットは付かない
 - `ReadEpisodeBrief`: `書き方`・`作品`・`この話`・`この場所の直近の出来事(古い順)`・`この話に結んだ出来事`(`出来事id`・`使い方`・`名前`・`時刻`・`終わり`・`場所`・`本文`)
-  - `この話` の中は `話id`・`題`・`時刻`・`終わり`・`場所(広い順)`・`視点`・`登場人物`・`名前だけ出る人物`・`設定`・`上位のプロット(早い順)`(話のプロットの先祖。`プロットid`・`名前`・`時刻`・`終わり`・`筋`)・`プロット`・`今の本文`
-- `ReadEpisodeTexts`: 列名の英語(`id`・`title`・`main_text` など)の配列
+  - `この話` の中は `話id`・`プロットid`・`題`・`時刻`・`終わり`・`場所(広い順)`・`視点`・`登場人物`・`名前だけ出る人物`・`設定`・`上位のプロット(早い順)`(話のプロットの先祖。`プロットid`・`名前`・`時刻`・`終わり`・`筋`)・`プロット`・`今の本文`
+- `ReadEpisodeTexts`: 列名の英語(`id`・`plot_id`・`title`・`main_text` など)の配列
 - `tool.episode_session read` の行: `id`・`kind`(`人物`・`語り`・`作者`)・`character`(人物の名前。人物の行だけ)・`time`・`witnesses`(見聞きする人物の id)・`request`(語りの行では語り)・`simultaneous`・`thought`・`action`・`speech`・`aim`
 
 ## 流れ
@@ -86,9 +88,9 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
    - 人物の設定と本文が食い違えば本文を正とし、ユーザに報告する(人物の設定を直すかはユーザが決める)
    - 本文に出てくるのに db にいない人物(上役・家族など)を使うときは、同じ名前で作る
 3. **プロットを確かめる・整える**
-   - プロットが空か、本文に起こすには足りない(どの場面で誰が何をするかが読み取れない)ときは、足りない所を挙げて止まり、作者に画面で書いてもらうか、Claude が書くかを尋ねる。ユーザがチャットでプロットを渡したときは、それを `plot_text` に入れる
+   - プロットが空か、本文に起こすには足りない(どの場面で誰が何をするかが読み取れない)ときは、足りない所を挙げて止まり、作者に画面で書いてもらうか、Claude が書くかを尋ねる。ユーザがチャットでプロットを渡したときは、それを話のプロットの `text` に `CommitPlot` で入れる
    - プロットの「## メモ」の節や本文に「〜は迷っている」の文(作者が決めかねているメモ)が残っていれば、どちらを取るかユーザに尋ねる
-   - 読んだ話・材料とプロットが食い違うときは、作者の書いた場面と順を保ったまま食い違う所だけを直し(`CommitEpisode` に `id` と直した全文)、報告に前と後の要点を書く。大筋(誰が何をして、どう終わるか)が変わる直しは、直す前に尋ねる
+   - 読んだ話・材料とプロットが食い違うときは、作者の書いた場面と順を保ったまま食い違う所だけを直し(`CommitPlot` に話の `plot_id` と直した全文の `text`)、報告に前と後の要点を書く。大筋(誰が何をして、どう終わるか)が変わる直しは、直す前に尋ねる
    - 作者に頼まれて、話の周りの出来事(スキル `character-scenes` の当日の会話など)をこの話に取り込むときは、出来事の中身をプロットの場面として書き足す。場面の頭に、元の出来事の名前を添える(`# <場面>(出来事 <id>「<名前>」から)`)。取り込んだ出来事は手順 4 で「取り込み」として結ぶ。取り込んだ出来事の本文は、客観的な事実だけに直しておく(スキル `character-scenes` の「6. 出来事を書く」)
 4. **登場人物・場所・関係を整える**: `prepare.md`。手番を回さない話でも、登場人物・場所は結ぶ
 5. **設定と照らす(任意)**
@@ -104,7 +106,7 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
    - 知る相手が人物に限られた行には「秘密」(誰だけが知るか)が付く。「秘密」の付いた行は、そこに挙がった人物だけが知る。スキルの「本質」は作者だけが読む
    - 登場人物どうしの関係は材料に入らない。要るときは手順 4 で読んだ関係から読む
 8. **本文を書く**: `writing.md`。書いた本文はスクラッチパッドのファイルに置く。書き終えたら新しい語を足し、日本語を見直す
-9. **確定する**: `CommitEpisode` に `id`・`title`・`main_text`(ファイルの中身)を渡す。8 の日本語の見直しでプロットを直したら、`plot_text` も渡す
+9. **確定する**: `CommitEpisode` に `id`・`main_text`(ファイルの中身)を渡す。題が空なら付け、8 の日本語の見直しでプロットを直したら、話のプロットに `CommitPlot` で `name`・`text` を入れる(話の口はプロットを書かない)
    - 題は、作者が決めた題があればそのまま、空なら付ける。登場人物・場所は 4 で結んであるので渡さなくてよい
    - 本文は渡したまま入り、改行は整え直されない。登場人物・名前だけ出る人物は本文から拾い直さない(書いた本文と結びがずれても、無理に揃えない)。AI は回らない
 10. **世界に反映する**: `reflect.md`。手番を回した話は、人物役の差分と手番のセリフを `tool.episode_session apply` で入れる。回していない話は `ReflectEpisode`。終えたら `reflect.md` の「報告する」のとおり報告する

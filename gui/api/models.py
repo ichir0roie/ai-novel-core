@@ -205,8 +205,8 @@ class OverviewPlot(BaseModel):
     end: str | None
     # 親のプロット(結んだ順)。札の列では一つ目の親の下に置き、ほかの親とは線だけで結ぶ
     parent_plot_ids: list[int]
-    # プロットから作った話(id の順)。題はどれもプロットの名前
-    episode_ids: list[int]
+    # プロットから作った話(話とプロットは一対一。話の題はプロットの名前)
+    episode_id: int | None
     story_id: int
     in_story: bool
     location_name: str | None

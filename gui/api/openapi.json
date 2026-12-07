@@ -1984,12 +1984,16 @@
             "type": "array",
             "title": "Parent Plot Ids"
           },
-          "episode_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Episode Ids"
+          "episode_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
           },
           "story_id": {
             "type": "integer",
@@ -2033,7 +2037,7 @@
           "start",
           "end",
           "parent_plot_ids",
-          "episode_ids",
+          "episode_id",
           "story_id",
           "in_story",
           "location_name",

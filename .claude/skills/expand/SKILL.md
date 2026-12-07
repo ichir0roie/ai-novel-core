@@ -59,12 +59,12 @@ with writing('ai', <展開id>):
 
 ### 話の行を書く
 
-作者が認めた案で話の枠を直す・プロットにメモを足すときは、`CommitEpisode`(db だけの入口)で書く(作者の書き手で。話は AI の書き手では書けない)。プロットはスクラッチパッドのファイルに置いて読む。
+作者が認めた案で話の枠を足す・話のプロット(題・時刻・プロットの文)を直す・プロットにメモを足すときは、作者の書き手で書く(AI の書き手は作者の行に触れられない。守りが止める)。話の口(`CommitEpisode`)はプロットを書かないので、題・時刻・プロットの文は話のプロットの口(`plot.commit_plot.CommitPlot`、表の API なら `plot` の表)で書く。プロットはスクラッチパッドのファイルに置いて読む。
 
-- 欄: 新しい枠は、先にプロットを `plot.commit_plot.CommitPlot`(`story_id`・`name`・`start`(`<年/月/日>`))で足し、その `plot_id` だけを渡して作る(作品・暦・題・時刻はプロットのものを写す)。既存の話は変える欄だけ。**`main_text` は渡さない**
-- `start` は作品の暦で書く。暦(`custom_stamp_id`)は渡さない(`story_id`・`plot_id` から作品の暦になる)。足したら `ReadEpisodes` で、その話の `start` が書いたとおりに読めるかを確かめる(暦が違って入ると、作品の暦で読んだ年が大きくずれる)。暦と時刻を両方直すときは、暦を直してから時刻を別に入れ直す(一度に渡すと、時刻を直す前の暦で読む)
-- `plot_text` は、今のプロットの末尾に「## メモ」の節の箇条書きを足したものを渡す(下の「行ごとの決まり」のプロット)。プロットの本文を直すのは、作者が案を認めたときだけ(作者の書き手で、直した全文を渡す)。AI の書き手は話の行に触れられない(守りが止める)
-- web のセッション: 足すのは `curl -sS -X POST -H "$h" -H 'content-type: application/json' --data-binary @<scratchpad>/<名>.json "$api/api/tables/episode/records"`、直すのは `-X PATCH` で `.../records/<話id>`(本文の JSON は `jq -n --rawfile p <プロットのファイル> '{plot_text: $p}'` のように組む)。展開の id は `-H 'x-novel-expansion: <展開id>'` で付ける
+- 欄: 新しい枠は、先にプロットを `CommitPlot`(`story_id`・`name`・`start`(`<年/月/日>`))で足し、その `plot_id` だけを `CommitEpisode` に渡して作る(話とプロットは一対一。作品・暦・題・時刻はプロットのもの)。既存の話の題・時刻・プロットは、話のプロット(`ReadEpisodeTexts` の `plot_id`)の変える欄だけを直す(題は `name`、プロットの文は `text`)。**話の `main_text` は書かない**
+- `start` は作品の暦で書く。暦(`custom_stamp_id`)は渡さない(`story_id` から作品の暦になる)。足したら `ReadEpisodes` で、その話の `start` が書いたとおりに読めるかを確かめる(暦が違って入ると、作品の暦で読んだ年が大きくずれる)。暦と時刻を両方直すときは、暦を直してから時刻を別に入れ直す(一度に渡すと、時刻を直す前の暦で読む)
+- プロットの `text` は、今のプロットの末尾に「## メモ」の節の箇条書きを足したものを渡す(下の「行ごとの決まり」のプロット)。プロットの本文を直すのは、作者が案を認めたときだけ(作者の書き手で、直した全文を渡す)
+- web のセッション: プロットを足すのは `curl -sS -X POST -H "$h" -H 'content-type: application/json' --data-binary @<scratchpad>/<名>.json "$api/api/tables/plot/records"`、直すのは `-X PATCH` で `.../tables/plot/records/<プロットid>`(本文の JSON は `jq -n --rawfile p <プロットのファイル> '{text: $p}'` のように組む)。話の枠は `.../tables/episode/records` に `{"plot_id": …}` を POST する。展開の id は `-H 'x-novel-expansion: <展開id>'` で付ける
 - 手元:
 
 ```
@@ -74,12 +74,12 @@ from db.schema import get_env_session
 from db.writer import writing
 from gui.api import records, tables
 with writing('user', <展開id>), get_env_session() as s, s.begin():
-    records.update_record(s, tables.spec_of('episode'), <話id>,
-                          {'plot_text': Path('<scratchpad>/<名>.txt').read_text(encoding='utf-8')})
+    records.update_record(s, tables.spec_of('plot'), <プロットid>,
+                          {'text': Path('<scratchpad>/<名>.txt').read_text(encoding='utf-8')})
 "
 ```
 
-  足すのは `records.create_record(s, tables.spec_of('episode'), {…})`
+  プロットを足すのは `records.create_record(s, tables.spec_of('plot'), {…})`、話の枠は `records.create_record(s, tables.spec_of('episode'), {'plot_id': …})`
 
 ### 行ごとの決まり
 
@@ -91,14 +91,14 @@ with writing('user', <展開id>), get_env_session() as s, s.begin():
 - 関係: `text` は時期を限らない芯だけ、起きたこと・変わったことは起きた時刻の来歴の行を足す(`data_access_logic/readme.md` の「関係の芯と来歴」)。間柄そのものが変わるなら、`end` で区切った新しい関係の行にする。関係の来歴に書いたことは、人物の来歴に繰り返さない
 - 設定: 無ければ `ResolveIdeas` / `CommitIdea`(話に出る語なら `AddIdeas`)で足す。作中の呼び名は来歴(`histories`)の行に書く
 - 場所: `text` は時期を限らない場所の姿だけ、起きたこと・変わったことは起きた時刻の来歴の行を足す(`data_access_logic/readme.md` の「場所の芯と来歴」)
-- 話の登場人物・場所: `CastEpisode`(登場人物はまるごと置き換わる。作者の行なので、作者が認めた案だけ)
+- 話の登場人物・場所: 話のプロットに `CommitPlot` の `character_ids`・`mentioned_character_ids`・`location_id`(登場人物はまるごと置き換わる。作者の行なので、作者が認めた案だけ)
 
 ## 1. 作品を読み込む(「ex<作品id>」だけのとき)
 
 この段では行を直さない。
 
 1. **作品を読む**: 作品の名前・筋書き(`text`)すべてと、子の章・外伝(`ListStories` の `parent_story_id`)を読む
-2. **話の並びを読む**: `ReadEpisodes` `{'story_id': …, 'count': 500, 'text': False}`(子の作品のぶんも)。登場人物・名前だけ出る人物は、web は表の API の `episode` の行の `character_ids`・`mentioned_character_ids`、手元は話のプロット(`episode.plot_id`)の `plot_character`。プロットは `ReadEpisodeTexts` `{'episode_ids': […]}` の `plot_text` で読む(本文も返るので、出力はスクラッチパッドへ書き出す)
+2. **話の並びを読む**: `ReadEpisodes` `{'story_id': …, 'count': 500, 'text': False}`(子の作品のぶんも)。登場人物・名前だけ出る人物は、web は表の API の `episode` の行の `character_ids`・`mentioned_character_ids`、手元は話のプロット(`episode.plot_id`)の `plot_character`。プロットは `ReadEpisodeTexts` `{'episode_ids': […]}` の `plot_text` で読む(話のプロットの id は `plot_id`)(本文も返るので、出力はスクラッチパッドへ書き出す)
 3. **人物・関係・場所・筋を読む**: 話の人物と `ReadCast` `{'story_id': …}` の顔ぶれを時刻を渡さない `ReadCharacter` で、関係を `ListCharacterRelations` で、話の場所とその親を表の API の `location` で、筋のプロットを `ReadPlots` `{'story_id': …}` で、人物・場所の出来事(人物を動かした記録)を `ReadEvents` で読む。これまでの作者の一言(`ListExpansions`)も読む
 4. **整理する**: `<scratchpad>/expand/<作品id>-map.md` に、年表(話と筋のプロットを時刻の順に一行ずつ。出来事は要るものだけ添える)・人物・関係・場所・作者の一言・気になる所(下の 2 の 5 の観点で見つけた食い違い)をまとめる。展開のたびに読み直し、変えた分を書き換える
 5. **返す**: 筋書きの要点(三行ほど)・年表・主な人物と関係・気になる所を返し、一言を待つ

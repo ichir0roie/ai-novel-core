@@ -22,7 +22,8 @@ import {
   getTimeline,
   labelOf,
   listAllRecords,
-  updateEpisodes,
+  commitPlot,
+  commitPlots,
   type Labels,
   type Rec,
   type TimelineResponse,
@@ -180,10 +181,10 @@ function changedItem({ base, days, story }: Change, calendar: Calendar | null): 
   };
 }
 
-/** 保存する欄。動かした分だけを渡す */
+/** 保存する欄。動かした分だけを渡す。話の時刻・作品は話のプロットが持つので、プロットの口で書く */
 function changeForm({ base, days, story }: Change, calendar: Calendar | null): Rec {
   return {
-    id: base.id,
+    id: base.record.plot_id,
     ...(days !== 0 ? shifted(base, days, calendar) : {}),
     ...(story !== null ? { story_id: story } : {}),
   };
@@ -813,7 +814,7 @@ export default function TimelinePage() {
             ),
           ),
         )
-          .then(updateEpisodes)
+          .then(commitPlots)
           .then(() => getTimeline({ story_id: storyId })),
       );
       // 読み直した話と溜めた分を外すのを同じ描画で替え、札が元の所へ一度戻って見えないようにする
@@ -929,7 +930,7 @@ export default function TimelinePage() {
     router.push(url);
   };
 
-  /** 押した話の時刻・プロットを保存する。時刻はどちらかを変えたら両方を渡す(溜めた移しを当てた時刻を書くため) */
+  /** 押した話の時刻・プロットを、話のプロットに保存する。時刻はどちらかを変えたら両方を渡す(溜めた移しを当てた時刻を書くため) */
   const saveEdit = async (item: Item) => {
     if (!edit) return;
     setSavingEdit(true);
@@ -942,14 +943,14 @@ export default function TimelinePage() {
       const result = await trackSaving(
         toStoryCalendar(
           {
-            id: item.id,
-            ...(plotChanged ? { plot_text: edit.plot } : {}),
+            id: item.record.plot_id,
+            ...(plotChanged ? { text: edit.plot } : {}),
             ...(timeChanged ? { start: edit.start, end: edit.end } : {}),
           },
           story,
           calendar,
         )
-          .then((form) => updateEpisodes([form]))
+          .then(commitPlot)
           .then(() => getTimeline({ story_id: storyId })),
       );
       setData(result);

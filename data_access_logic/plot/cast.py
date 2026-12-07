@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """プロットの登場人物・名前だけ出る人物・場所。
 
-登場人物も名前だけ出る人物も、本文を書く前に Claude がプロットから決めて結ぶ(`CastEpisode`・`CommitPlot`)。
+登場人物も名前だけ出る人物も、本文を書く前に Claude がプロットから決めて、プロットの口(`CommitPlot`)で結ぶ。
 本文・プロットの字面からは拾わない(同じ名の別人・語の途中の一致を拾うので)。確定のあとも結び直さない。
 """
 from __future__ import annotations

@@ -146,13 +146,10 @@ function textWidth(text: string, mono: boolean): number {
 
 /**
  * 札の最低の高さ(px)。プロットの名前は省かずに折り返すので、id と名前が占める行の数だけ高くする。
- * 話の付いたプロットは、その下に話の番号を一行に並べる(題はどれもプロットの名前なので出さない。並びきらなければ折り返す)
+ * 話とプロットは一対一で、話の題はプロットの名前なので、話の付いたプロットも札の色を変えるだけで話の行は足さない
  */
 function minHeightOf(plot: OverviewPlot): number {
-  const nameLines = Math.max(1, Math.ceil((textWidth(`pl${plot.id} `, true) + textWidth(plot.name, false)) / TEXT_WIDTH));
-  const episodes = plot.episode_ids.map((id) => `ep${id}`).join(", ");
-  const episodeLines = episodes ? Math.ceil(textWidth(episodes, true) / TEXT_WIDTH) : 0;
-  const lines = nameLines + episodeLines;
+  const lines = Math.max(1, Math.ceil((textWidth(`pl${plot.id} `, true) + textWidth(plot.name, false)) / TEXT_WIDTH));
   // 二行目からは、一点の札の太い上の枠の分も空ける
   return lines === 1 ? ITEM_HEIGHT : ITEM_HEIGHT + (lines - 1) * LINE_PX + 4;
 }
@@ -631,7 +628,7 @@ export default function OverviewPage() {
     if (inNewTab(e)) return openInNewTab(`/tables/plot/${plot.id}`);
     if (plotEdit?.id === plot.id || !closePlot()) return;
     const form = { name: plot.name, text: plot.text };
-    setPlotEdit({ id: plot.id, episodeIds: plot.episode_ids, start: plot.start, saved: form, form });
+    setPlotEdit({ id: plot.id, episodeId: plot.episode_id, start: plot.start, saved: form, form });
   };
 
   /** プロットの列の空いた所を押したら、その時刻に話の付かないプロットを足すモーダルを出す */
@@ -643,7 +640,7 @@ export default function OverviewPage() {
     setMessage(null);
     const day = snapDay(scale.fromY(e.clientY - e.currentTarget.getBoundingClientRect().top), scale.pxPerDay, calendar);
     const form = { name: "", text: "" };
-    setPlotEdit({ id: null, episodeIds: [], start: formatStamp(fromDayNumber(day, calendar)), saved: form, form });
+    setPlotEdit({ id: null, episodeId: null, start: formatStamp(fromDayNumber(day, calendar)), saved: form, form });
   };
 
   /** 別のページへ移る(Ctrl(⌘)を押しながらなら別タブで開き、書きかけは残る) */
@@ -674,7 +671,7 @@ export default function OverviewPage() {
       const fresh = await trackSaving(write.then(reread));
       invalidateOptions("plot");
       // 話の題はプロットの名前
-      if (plotEdit.episodeIds.length > 0) invalidateOptions("episode");
+      if (plotEdit.episodeId !== null) invalidateOptions("episode");
       setData(fresh);
       const label = T.nameId(form.name, id);
       if (id === null) {
@@ -1020,7 +1017,7 @@ export default function OverviewPage() {
           className={[
             "timeline-item",
             "overview-plot",
-            plot.episode_ids.length > 0 ? "with-episode" : "",
+            plot.episode_id !== null ? "with-episode" : "",
             plot.end ? "" : "point",
             plot.in_story ? "" : "overview-other-plot",
             plotEdit?.id === plot.id ? "selected" : "",
@@ -1040,7 +1037,6 @@ export default function OverviewPage() {
             !drag &&
             show(e, [
               T.nameId(plot.name, plot.id),
-              ...plot.episode_ids.map((id) => `ep${id}`),
               ...plotLines(plot),
             ])
           }
@@ -1059,10 +1055,6 @@ export default function OverviewPage() {
               </span>
             )}
           </span>
-          {/* プロットから作った話の番号。題はどれもプロットの名前なので出さない */}
-          {plot.episode_ids.length > 0 && (
-            <span className="timeline-text overview-episode-line">{plot.episode_ids.map((id) => `ep${id}`).join(", ")}</span>
-          )}
         </div>
       );
     };
@@ -1169,7 +1161,7 @@ export default function OverviewPage() {
               className={[
                 "overview-long-row",
                 plot ? "plot" : "event",
-                plot && plot.episode_ids.length > 0 ? "with-episode" : "",
+                plot && plot.episode_id !== null ? "with-episode" : "",
                 plot && !plot.in_story ? "other" : "",
                 plot && pending.has(plot.id) ? "changed" : "",
                 (plot ? plotEdit?.id === id : selected?.id === id) ? "selected" : "",
@@ -1184,7 +1176,7 @@ export default function OverviewPage() {
                 show(
                   e,
                   node.kind === "plot"
-                    ? [T.nameId(node.item.name, id), ...node.item.episode_ids.map((one) => `ep${one}`), ...plotLines(node.item)]
+                    ? [T.nameId(node.item.name, id), ...plotLines(node.item)]
                     : eventLines(node.item),
                 )
               }
@@ -1195,10 +1187,7 @@ export default function OverviewPage() {
                 {node.item.name}
               </div>
               <div className="overview-long-meta">
-                {[
-                  [node.start, node.end].filter(Boolean).map((stamp) => String(stamp).split(" ")[0]).join(" – "),
-                  ...(plot?.episode_ids.map((one) => `ep${one}`) ?? []),
-                ].join(" · ")}
+                {[node.start, node.end].filter(Boolean).map((stamp) => String(stamp).split(" ")[0]).join(" – ")}
               </div>
             </li>
           );

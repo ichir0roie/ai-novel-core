@@ -64,10 +64,12 @@ def test_batch_keeps_the_writer_guard(shown, world):
         RunBatch(requests=[_request("character.delete_history.DeleteCharacterHistory", history_id=dated["id"])]).run()
 
 
-def test_batch_updates_episodes_and_events_without_ai(shown, world, mock_ai):
+def test_batch_updates_plots_and_events_without_ai(shown, world, mock_ai):
+    with get_env_session() as s:
+        plot_id = s.get_one(Episode, world.episode_id).plot_id
     result = shown(RunBatch(requests=[
-        _request("episode.commit_episode.CommitEpisode",
-                 episode={"id": world.episode_id, "start": "1200/04/02 12:00:00", "end": "1200/04/02 18:00:00"}),
+        _request("plot.commit_plot.CommitPlot",
+                 plot={"id": plot_id, "start": "1200/04/02 12:00:00", "end": "1200/04/02 18:00:00"}),
         _request("event.update_event.UpdateEvent",
                  event={"id": world.event_id, "time": "1200/05/01 12:00:00", "end": "1200/05/02"}),
         _request("event.update_event.UpdateEvent", event={"id": world.child_event_id, "parent_event_id": None}),

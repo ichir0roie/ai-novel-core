@@ -67,8 +67,8 @@ def column_meta(column: Column, field: FieldInfo | None, section: bool = False, 
         readonly=readonly or column.primary_key, comment=column.comment)
 
 
-# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の入口は受けてプロットに書くが、
-# 一つのプロットに話がいくつか付くので、画面ではプロットの画面で直し、話の画面では読むだけにする。
+# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の口はプロットを書かないので、話の画面では読むだけにし、
+# プロットの画面で直す。
 # 題・時刻・作品・暦は欄の頭に、プロットの文・場所は後ろに置く
 _PLOT_HEAD_COLUMNS = {"title": Plot.__table__.c.name, "start": Plot.__table__.c.start, "end": Plot.__table__.c.end,
                       "story_id": Plot.__table__.c.story_id, "custom_stamp_id": Plot.__table__.c.custom_stamp_id}
@@ -135,9 +135,6 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
                                readonly=True)
             (long if meta.section else plain).append(meta.model_copy(update={"key": key}))
     extras = _extra_columns(spec)
-    if spec.name == "episode":
-        # 登場人物もプロットが持つ
-        extras = [meta.model_copy(update={"readonly": True}) if meta.key == "character_ids" else meta for meta in extras]
     return plain + [meta for meta in extras if not meta.section] + long + [meta for meta in extras if meta.section]
 
 

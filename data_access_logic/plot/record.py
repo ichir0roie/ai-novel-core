@@ -25,14 +25,14 @@ class PlotHead(Material):
 
 class PlotRecord(PlotHead):
     LOAD_OPTIONS: ClassVar[tuple] = (
-        selectinload(Plot.parent_links), selectinload(Plot.plot_characters), selectinload(Plot.episodes))
+        selectinload(Plot.parent_links), selectinload(Plot.plot_characters), selectinload(Plot.episode))
 
     text: str
     # 親のプロット(結んだ順)
     parent_plot_ids: list[int] = []
     plot_characters: list[PlotCharacterLink] = Field(exclude=True)
-    # プロットから作った話(id の順)
-    episode_ids: list[int] = []
+    # プロットから作った話(話とプロットは一対一)
+    episode_id: int | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -40,7 +40,7 @@ class PlotRecord(PlotHead):
         if isinstance(value, Plot):
             return {**{key: getattr(value, key) for key in (*PlotHead.model_fields, "text", "plot_characters")},
                     "parent_plot_ids": [link.parent_plot_id for link in value.parent_links],
-                    "episode_ids": [episode.id for episode in value.episodes]}
+                    "episode_id": None if value.episode is None else value.episode.id}
         # API(`/api/steps`)が JSON にして返した形(`character_ids`)からも読み直せるように
         if isinstance(value, dict) and "plot_characters" not in value and "character_ids" in value:
             return {**value, "plot_characters": [

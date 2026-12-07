@@ -148,7 +148,7 @@ def _fixed_slots(s: Session, character_id: int, home_id: int, hours: list[Stamp]
             PLOT_START >= hours[0], PLOT_START < day_end, Plot.text != "",
             Plot.plot_characters.any(
                 (PlotCharacter.character_id == character_id) & PlotCharacter.mentioned.is_(False)))
-        .options(selectinload(Plot.episodes)).order_by(PLOT_START, Plot.id)).all()
+        .options(selectinload(Plot.episode)).order_by(PLOT_START, Plot.id)).all()
     slots: dict[int, FixedSlot] = {}
     for plot in plots:
         start, end = plot_span(plot)
@@ -157,7 +157,7 @@ def _fixed_slots(s: Session, character_id: int, home_id: int, hours: list[Stamp]
         for hour in range(first, min(first + _span_hours(start, end), len(hours))):
             slots.setdefault(hour, FixedSlot(
                 hour=hour, location_id=plot.location_id or home_id,
-                episode_id=plot.episodes[0].id if plot.episodes else None,
+                episode_id=None if plot.episode is None else plot.episode.id,
                 label=f"{plot_title(plot)}: {plot.text[:constants.DAY_FIXED_LABEL_LETTERS]}"))
     return [slots[hour] for hour in sorted(slots)]
 
@@ -511,7 +511,7 @@ def related_episodes(s: Session, characters: list[Character], time: Stamp) -> li
     ids = {character.id for character in characters}
     names = [character.name for character in characters if character.name]
     plots = [plot for plot in s.scalars(
-        plots_select().options(selectinload(Plot.plot_characters), selectinload(Plot.episodes))
+        plots_select().options(selectinload(Plot.plot_characters), selectinload(Plot.episode))
         .where(PLOT_START.is_not(None), Plot.text != "", PLOT_START <= until, PLOT_END >= since)
         .order_by(PLOT_START, Plot.id).execution_options(populate_existing=True)).all()
         if any(link.character_id in ids and not link.mentioned for link in plot.plot_characters)
@@ -520,7 +520,7 @@ def related_episodes(s: Session, characters: list[Character], time: Stamp) -> li
     chosen = sorted(nearest[:constants.ACT_NARRATOR_EPISODE_LIMIT], key=lambda plot: (plot_span(plot)[0], plot.id))
     return [NarratedEpisode(id=plot.id, title=plot.name,
                             start=plot_span(plot)[0], end=plot_span(plot)[1], plot_text=plot.text,
-                            written=any(episode.main_text.strip() for episode in plot.episodes))
+                            written=plot.episode is not None and bool(plot.episode.main_text.strip()))
             for plot in chosen]
 
 
@@ -538,7 +538,7 @@ def parent_arc(s: Session, plot_id: int, time: Stamp) -> ParentArc:
     children = [child for child in s.scalars(
         plots_select().join(PlotLink, PlotLink.child_plot_id == Plot.id)
         .where(PlotLink.parent_plot_id == plot_id, PLOT_START.is_not(None))
-        .options(selectinload(Plot.episodes)).order_by(PLOT_START, Plot.id)).all()]
+        .options(selectinload(Plot.episode)).order_by(PLOT_START, Plot.id)).all()]
     limit = constants.ACT_ARC_SIBLING_LIMIT
     arcs = [_arc_plot(child) for child in children]
     return ParentArc(chain=chain, before=[arc for arc in arcs if arc.time is not None and arc.time < time][-limit:],

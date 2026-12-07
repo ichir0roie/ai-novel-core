@@ -11,6 +11,8 @@ from sqlalchemy import func, select
 
 from data_access_logic.episode.commit_episode import CommitEpisode
 from data_access_logic.episode.form import EpisodeCommitForm
+from data_access_logic.plot.commit_plot import CommitPlot
+from data_access_logic.plot.form import PlotForm
 from data_access_logic.story.commit_story import CommitStory
 from data_access_logic.story.form import StoryCreateForm, StoryUpdateForm
 from data_access_logic.story.update_story import UpdateStory
@@ -21,7 +23,7 @@ from data_access_logic.style_preference.form import StylePreferenceCreateForm, S
 from data_access_logic.style_preference.read_writing_style import ReadWritingStyle
 from data_access_logic.style_preference.update_style_preference import UpdateStylePreference
 from db import story_scope
-from db.schema import StylePreference, StyleScope, get_env_session
+from db.schema import Episode, StylePreference, StyleScope, get_env_session
 from db.story_scope import Scope
 
 # conftest がテストごとに `generate` をモックへ差し替えるので、差し替える前の本物を持っておく
@@ -48,6 +50,13 @@ def _story_instruction(shown, story_id: int, name: str) -> str:
     text = _text(name)
     shown(UpdateStory(StoryUpdateForm(id=story_id, instruction=text)))
     return text
+
+
+def _move_episode(shown, episode_id: int, story_id: int) -> None:
+    """話の作品は話のプロットの作品なので、プロットを移す。"""
+    with get_env_session() as s:
+        plot_id = s.get_one(Episode, episode_id).plot_id
+    shown(CommitPlot(PlotForm(id=plot_id, story_id=story_id)))
 
 
 def test_commit_style_preference_appends_to_the_row_of_its_scope(shown):
@@ -133,7 +142,8 @@ def test_acting_scope_adds_story_instructions_of_the_episode(shown, world):
     in_parent = _story_instruction(shown, world.story_id, "親の作品の指示")
     in_child = _story_instruction(shown, child_story, "子の作品の指示")
     in_episode = _text("話の指示")
-    shown(CommitEpisode(EpisodeCommitForm(id=world.episode_id, story_id=child_story, instruction=in_episode)))
+    _move_episode(shown, world.episode_id, child_story)
+    shown(CommitEpisode(EpisodeCommitForm(id=world.episode_id, instruction=in_episode)))
 
     text = shown(ReadWritingStyle(WritingStyleForm(scope=StyleScope.ACTING, episode_id=world.episode_id)))["text"]
     without_episode = shown(ReadWritingStyle(WritingStyleForm(scope=StyleScope.ACTING)))["text"]
@@ -155,7 +165,8 @@ def test_narrator_and_event_scopes_add_story_instructions(shown, world, scope):
     in_parent = _story_instruction(shown, world.story_id, "親の作品の世界の方針")
     in_child = _story_instruction(shown, child_story, "子の作品の世界の方針")
     in_episode = _text("話の指示")
-    shown(CommitEpisode(EpisodeCommitForm(id=world.episode_id, story_id=child_story, instruction=in_episode)))
+    _move_episode(shown, world.episode_id, child_story)
+    shown(CommitEpisode(EpisodeCommitForm(id=world.episode_id, instruction=in_episode)))
 
     by_episode = shown(ReadWritingStyle(WritingStyleForm(scope=scope, episode_id=world.episode_id)))["text"]
     by_story = shown(ReadWritingStyle(WritingStyleForm(scope=scope, story_id=child_story)))["text"]

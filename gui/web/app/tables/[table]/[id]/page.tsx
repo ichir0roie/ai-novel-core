@@ -307,7 +307,6 @@ export default function RecordPage() {
                 {table === "episode" && (
                   <EpisodePlots
                     plots={(loaded.related?.plot_chain as Rec[] | undefined) ?? []}
-                    episodeId={Number(id)}
                     episodeStart={loaded.record.start}
                   />
                 )}
@@ -335,8 +334,8 @@ export default function RecordPage() {
                       {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
                     </button>
                   )}
-                  {table === "plot" && (
-                    // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る。話の付いたプロットにも、もう一つ作れる
+                  {table === "plot" && loaded.record.episode_id == null && (
+                    // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る。話とプロットは一対一
                     <button
                       onClick={() => void createEpisode()}
                       disabled={busy || dirty}
@@ -345,12 +344,11 @@ export default function RecordPage() {
                       {T.plotEpisode.create}
                     </button>
                   )}
-                  {table === "plot" &&
-                    ((loaded.record.episode_ids as number[] | undefined) ?? []).map((episodeId) => (
-                      <button key={episodeId} onClick={(e) => openPage(`/tables/episode/${episodeId}`, e)}>
-                        {T.plotEpisode.open(episodeId)}
-                      </button>
-                    ))}
+                  {table === "plot" && loaded.record.episode_id != null && (
+                    <button onClick={(e) => openPage(`/tables/episode/${loaded.record.episode_id}`, e)}>
+                      {T.plotEpisode.open}
+                    </button>
+                  )}
                   {table === "character" && (
                     // 自分の芯・来歴の知る相手も直すので、画面の編集中の値と食い違わないよう保存してから開く
                     <button onClick={() => setOrganizing(true)} disabled={busy || dirty} title={dirty ? T.knowledge.openDisabled : undefined}>

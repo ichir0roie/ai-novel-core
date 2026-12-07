@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from gui.api import app as api_app
 from gui.api.app import app
+from db.schema import Episode, get_env_session
 
 
 @pytest.fixture
@@ -120,12 +121,20 @@ def test_update_record(client, world):
 
 
 def _patch_plot(client, world, plot_text: str, headers: dict[str, str] | None = None):
-    return client.patch(f"/api/tables/episode/records/{world.episode_id}", json={"plot_text": plot_text},
-                        headers=headers or {})
+    """話のプロットの文を、プロットの表の口で書く(話の口はプロットを書かない)。"""
+    with get_env_session() as s:
+        plot_id = s.get_one(Episode, world.episode_id).plot_id
+    return client.patch(f"/api/tables/plot/records/{plot_id}", json={"text": plot_text}, headers=headers or {})
+
+
+def test_episode_records_do_not_write_its_plot(client, world):
+    response = client.patch(f"/api/tables/episode/records/{world.episode_id}", json={"plot_text": "話の口で書くプロット"})
+
+    assert response.status_code == 400
 
 
 def test_plot_is_written_by_the_author_writers(client, world, monkeypatch: pytest.MonkeyPatch):
-    """プロットの本文は、画面からも web のセッションからも書ける。AI の書き手のヘッダを付けた要求は、話の行に触れない。"""
+    """プロットの本文は、画面からも web のセッションからも書ける。AI の書き手のヘッダを付けた要求は、作者のプロットに触れない。"""
     assert _patch_plot(client, world, "画面で書いたプロット").status_code == 200
     assert _patch_plot(client, world, "流れが書いたプロット", {"x-novel-generated": "1"}).status_code == 200
     assert _patch_plot(client, world, "AI が書いたプロット", {"x-novel-writer": "ai"}).status_code == 403

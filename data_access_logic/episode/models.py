@@ -91,6 +91,8 @@ def _story(story: StoryMaterial) -> dict[str, Any]:
 
 class BriefEpisode(EpisodeBase):
     id: int
+    # 話のプロット。題・時刻・場所・登場人物・プロットの文はプロットの口(`CommitPlot`)で直す
+    plot_id: int
     start: Stamp
     end: Stamp | None = None
     plot_text: str
@@ -180,6 +182,7 @@ class EpisodeBriefSerialized(EpisodeBrief):
             "作品": _story(self.story),
             "この話": {
                 "話id": episode.id,
+                "プロットid": episode.plot_id,
                 "題": episode.title,
                 "時刻": str(episode.start),
                 "終わり": str(episode.end) if episode.end else None,
@@ -200,6 +203,8 @@ class EpisodeBriefSerialized(EpisodeBrief):
 
 class CastingEpisode(EpisodeBase):
     id: int
+    # 話のプロット。登場人物・場所はプロットの口(`CommitPlot`)で結ぶ
+    plot_id: int
     start: Stamp
     plot_text: str
     viewpoint_character: CharacterMaterial | None = None
@@ -234,6 +239,7 @@ class EpisodeCastingSerialized(EpisodeCasting):
         return {
             "この話": {
                 "話id": episode.id,
+                "プロットid": episode.plot_id,
                 "題": episode.title,
                 "時刻": str(episode.start),
                 "場所(広い順)": [_place(location) for location in self.locations],

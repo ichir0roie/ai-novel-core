@@ -1,8 +1,8 @@
-"""プロット(`data_access_logic/plot/`)の入口と、話とプロットの結び(話はプロットから作り、一つのプロットに話がいくつか付くこともある)。"""
+"""プロット(`data_access_logic/plot/`)の入口と、話とプロットの結び(話はプロットから作り、話とプロットは一対一。話の口はプロットを書かない)。"""
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 
-from data_access_logic.episode.cast_episode import CastEpisode
 from data_access_logic.episode.commit_episode import CommitEpisode
 from data_access_logic.episode.delete_episode import DeleteEpisode
 from data_access_logic.episode.form import EpisodeCommitForm
@@ -23,7 +23,7 @@ def test_world_plot_without_episode(shown, world):
         story_id=world.story_id, name="テストの出陣", text="太郎が北へ発つ", start="1200/05/10", parent_plot_ids=[parent["id"]],
         location_id=world.location_id, character_ids=[taro], mentioned_character_ids=[hanako])))
 
-    assert child["episode_ids"] == [] and child["parent_plot_ids"] == [parent["id"]]
+    assert child["episode_id"] is None and child["parent_plot_ids"] == [parent["id"]]
     assert (child["character_ids"], child["mentioned_character_ids"]) == ([taro], [hanako])
 
     plots = {plot["id"]: plot for plot in shown(ReadPlots(story_id=world.story_id, since="1200/05", until="1200/05"))}
@@ -76,41 +76,45 @@ def test_episode_is_created_from_a_plot(shown, world):
     # 作品・題・時刻はプロットのものを写す
     assert episode["plot_id"] == plot["id"] and episode["story_id"] == world.story_id
     assert (episode["title"], episode["start"], episode["end"]) == ("テストの枠", "1200/07/01 10:00:00", "1200/07/01 12:00:00")
-    # 一つのプロットに話をもう一つ作れ、題・時刻を共にする
-    second = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"])))
-    assert (second["title"], second["start"]) == (episode["title"], episode["start"])
+    # 話とプロットは一対一なので、話の付いたプロットからはもう作れない
+    with pytest.raises(ValueError, match="一対一"):
+        CommitEpisode(EpisodeCommitForm(plot_id=plot["id"])).result()
     listed = shown(ReadPlots(story_id=world.story_id, since="1200/07/01", until="1200/07/01"))
-    assert [one["episode_ids"] for one in listed if one["id"] == plot["id"]] == [[episode["id"], second["id"]]]
+    assert [one["episode_id"] for one in listed if one["id"] == plot["id"]] == [episode["id"]]
     # プロットの無い話は作れない
     with pytest.raises(ValueError, match="plot_id は必須"):
-        EpisodeCommitForm(story_id=world.story_id, title="プロットの無い話")
+        EpisodeCommitForm(main_text="プロットの無い話")
     with pytest.raises(ValueError, match="付け替えない"):
         EpisodeCommitForm(id=episode["id"], plot_id=plot["id"])
     # 話の付いたプロットは消せず、話を消せばプロットは話の付かないプロットとして残る
     with pytest.raises(ValueError, match="話 id="):
         DeletePlot(plot["id"]).result()
     shown(DeleteEpisode(episode["id"]))
-    shown(DeleteEpisode(second["id"]))
     with get_env_session() as s:
         assert s.get(Plot, plot["id"]) is not None
     shown(DeletePlot(plot["id"]))
 
 
-def test_episode_writes_go_to_its_plot(shown, world):
+@pytest.mark.parametrize("field", [
+    {"title": "題"}, {"plot_text": "港で別れる"}, {"start": "1200/07/01"}, {"end": "1200/07/02"}, {"story_id": 1},
+    {"custom_stamp_id": 1}, {"location_id": 1}, {"character_ids": [1]},
+])
+def test_episode_entrance_does_not_write_its_plot(field):
+    # 話の口はプロットの列を受けない(プロットはプロットの口で書く)
+    with pytest.raises(ValidationError, match="Extra inputs"):
+        EpisodeCommitForm(id=1, **field)
+
+
+def test_episode_reads_what_its_plot_entrance_wrote(shown, world):
     taro, hanako = world.character_ids
     plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの枠", start="1200/07/01 10:00:00")))
-    episode = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"])))
+    episode = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"], viewpoint_character_id=taro)))
 
-    episode = shown(CommitEpisode(EpisodeCommitForm(id=episode["id"], plot_text="港で別れる", location_id=world.location_id)))
-    shown(CastEpisode(episode_id=episode["id"], character_ids=[taro], mentioned_character_ids=[hanako]))
-
-    with get_env_session() as s:
-        row = s.get_one(Episode, episode["id"])
-        stored = s.get_one(Plot, row.plot_id)
-        # 文・場所は話の入口から、話のプロットに書く
-        assert (stored.id, stored.text, stored.location_id) == (plot["id"], "港で別れる", world.location_id)
-    result = shown(CommitEpisode(EpisodeCommitForm(id=episode["id"], title="題だけ直す")))
-    assert (result["plot_text"], result["location_id"]) == ("港で別れる", world.location_id)
+    shown(CommitPlot(PlotForm(id=plot["id"], text="港で別れる", location_id=world.location_id, character_ids=[taro],
+                              mentioned_character_ids=[hanako])))
+    result = shown(CommitEpisode(EpisodeCommitForm(id=episode["id"], main_text="港で別れた。")))
+    assert (result["plot_text"], result["location_id"], result["viewpoint_character_id"]) == (
+        "港で別れる", world.location_id, taro)
     assert (result["character_ids"], result["mentioned_character_ids"]) == ([taro], [hanako])
 
 
@@ -120,9 +124,8 @@ def test_episode_title_and_times_live_on_its_plot(shown, world):
     plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの見取り図の筋", start="1200/04/01 08:00:00",
                                      end="1200/04/01 10:00:00")))
     episode = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"])))
-    # 話の題・時刻を直すと、話のプロットの名前・時刻が変わる
-    shown(CommitEpisode(EpisodeCommitForm(id=episode["id"], title="直した題", start="1200/04/01 12:00:00",
-                                          end="1200/04/01 14:00:00")))
+    # プロットの名前・時刻を直すと、話の題・時刻も変わる
+    shown(CommitPlot(PlotForm(id=plot["id"], name="直した題", start="1200/04/01 12:00:00", end="1200/04/01 14:00:00")))
 
     with get_env_session() as s:
         stored = s.get_one(Plot, plot["id"])
@@ -132,6 +135,6 @@ def test_episode_title_and_times_live_on_its_plot(shown, world):
         result = overview(s, world.story_id)
 
     [placed] = [one for one in result.plots if one.id == plot["id"]]
-    assert (placed.start, placed.name, placed.episode_ids) == ("1200/04/01 12:00:00", "直した題", [episode["id"]])
+    assert (placed.start, placed.name, placed.episode_id) == ("1200/04/01 12:00:00", "直した題", episode["id"])
     [shown_episode] = [one for one in result.episodes if one.id == episode["id"]]
     assert (shown_episode.start, shown_episode.title, shown_episode.plot_id) == ("1200/04/01 12:00:00", "直した題", plot["id"])

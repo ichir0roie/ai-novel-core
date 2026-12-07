@@ -708,8 +708,8 @@ export interface components {
             end: string | null;
             /** Parent Plot Ids */
             parent_plot_ids: number[];
-            /** Episode Ids */
-            episode_ids: number[];
+            /** Episode Id */
+            episode_id: number | null;
             /** Story Id */
             story_id: number;
             /** In Story */

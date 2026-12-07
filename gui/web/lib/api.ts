@@ -174,12 +174,7 @@ export const runBatch = (requests: { entrance: string; args: Rec }[]) =>
 export const updateStories = (stories: Rec[]) =>
   runBatch(stories.map((story) => ({ entrance: "story.update_story.UpdateStory", args: { story } })));
 
-const episodeRequests = (episodes: Rec[]) =>
-  episodes.map((episode) => ({ entrance: "episode.commit_episode.CommitEpisode", args: { episode } }));
 const eventRequests = (events: Rec[]) => events.map((event) => ({ entrance: "event.update_event.UpdateEvent", args: { event } }));
-
-/** 話の時刻・作品をまとめて直す。一件ずつは `episode.commit_episode.CommitEpisode`(確定のあとの AI は回さない)。 */
-export const updateEpisodes = (episodes: Rec[]) => runBatch(episodeRequests(episodes));
 
 /** 出来事の時刻・親をまとめて直す。一件ずつは `event.update_event.UpdateEvent`(要約・ミームの AI は回さない)。 */
 export const updateEvents = (events: Rec[]) => runBatch(eventRequests(events));

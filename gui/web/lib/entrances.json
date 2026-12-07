@@ -860,45 +860,6 @@
       "writes": true
     },
     {
-      "id": "episode.cast_episode.CastEpisode",
-      "area": "episode",
-      "name": "CastEpisode",
-      "doc": "本文を書く前に、Claude がプロットから決めた登場人物・場所・視点を話に結ぶ。登場人物・場所は話のプロットに書く",
-      "params": [
-        {
-          "name": "episode_id",
-          "required": true,
-          "default": null,
-          "annotation": "int"
-        },
-        {
-          "name": "character_ids",
-          "required": true,
-          "default": null,
-          "annotation": "list[int]"
-        },
-        {
-          "name": "location_id",
-          "required": false,
-          "default": null,
-          "annotation": "int | None"
-        },
-        {
-          "name": "viewpoint_character_id",
-          "required": false,
-          "default": null,
-          "annotation": "int | None"
-        },
-        {
-          "name": "mentioned_character_ids",
-          "required": false,
-          "default": null,
-          "annotation": "list[int] | None"
-        }
-      ],
-      "writes": true
-    },
-    {
       "id": "episode.commit_episode.CommitEpisode",
       "area": "episode",
       "name": "CommitEpisode",
@@ -945,27 +906,6 @@
           "required": true,
           "default": null,
           "annotation": "list[EpisodeEventLinkForm]"
-        }
-      ],
-      "writes": true
-    },
-    {
-      "id": "episode.move_episodes.MoveEpisodes",
-      "area": "episode",
-      "name": "MoveEpisodes",
-      "doc": "",
-      "params": [
-        {
-          "name": "episode_ids",
-          "required": true,
-          "default": null,
-          "annotation": "list[int]"
-        },
-        {
-          "name": "story_id",
-          "required": true,
-          "default": null,
-          "annotation": "int"
         }
       ],
       "writes": true

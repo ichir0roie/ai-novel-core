@@ -26,6 +26,8 @@ class EpisodeNeighbors(Material):
 
 class EpisodeText(Material):
     id: int
+    # 話のプロット。題・時刻・プロットの文はプロットの口(`CommitPlot`)で直す
+    plot_id: int
     story: Named
     title: str
     start: Timestamp | None = None

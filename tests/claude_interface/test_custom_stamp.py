@@ -24,10 +24,10 @@ def _call(entrance_id: str, args: dict, story_id: int | None = None):
     return interface.call(interface.entrance_class(entrance_id), args, story_id)
 
 
-def _new_episode(story_id: int, title: str, **episode):
-    """話はプロットから作るので、作品に空のプロットを足してから、そのプロットの話を作る。"""
-    plot = _call("plot.commit_plot.CommitPlot", {"plot": {"story_id": story_id, "name": title}})
-    return _call("episode.commit_episode.CommitEpisode", {"episode": {"plot_id": plot["id"], **episode}})
+def _new_episode(story_id: int, title: str, **plot):
+    """話はプロットから作るので、作品にプロット(時刻・暦はプロットが持つ)を足してから、そのプロットの話を作る。"""
+    plot = _call("plot.commit_plot.CommitPlot", {"plot": {"story_id": story_id, "name": title, **plot}})
+    return _call("episode.commit_episode.CommitEpisode", {"episode": {"plot_id": plot["id"]}})
 
 
 @dataclass
@@ -74,14 +74,16 @@ def test_new_episode_takes_the_calendar_of_its_story(saga):
 
 
 def test_record_created_without_a_scope_takes_the_calendar_of_its_story(saga):
-    """手元のスキル(`expand` の「話の行を書く」)は、文脈を立てずに表の口を直に呼ぶ。"""
+    """手元のスキル(`expand` の「話の行を書く」)は、文脈を立てずに表の口を直に呼ぶ。話の時刻はプロットの口で書く。"""
     from data_access_logic.episode.record import EpisodeRecord
+    from data_access_logic.plot.record import PlotRecord
     from gui.api import records, tables
 
-    plot = _call("plot.commit_plot.CommitPlot", {"plot": {"story_id": saga.chapter_id, "name": "文脈の無い話"}})
     with writer.writing("user"), get_env_session() as s, s.begin():
-        created = records.create_record(s, tables.spec_of("episode"),
-                                        {"plot_id": plot["id"], "start": "1592/03/15 26:00:00"})
+        plot = records.create_record(s, tables.spec_of("plot"), {
+            "story_id": saga.chapter_id, "name": "文脈の無い話", "start": "1592/03/15 26:00:00"})
+        assert isinstance(plot, PlotRecord)
+        created = records.create_record(s, tables.spec_of("episode"), {"plot_id": plot.id})
         assert isinstance(created, EpisodeRecord)
         created_id = created.id
 

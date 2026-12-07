@@ -1214,8 +1214,7 @@ class Story(OriginMixin, TextBase):
 
 class Plot(OriginMixin, TextBase):
     """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む(`plot_link`。親はいくつでも持てる)。
-    話はプロットから作り(`episode.plot_id`)、一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所はプロットが持ち、
-    話はプロットから読む(同じプロットの話は題・時刻を共にする)。"""
+    話はプロットから作り(`episode.plot_id`)、話とプロットは一対一。題・時刻・登場人物・場所はプロットが持ち、話はプロットから読む。"""
 
     __tablename__ = "plot"
 
@@ -1235,8 +1234,7 @@ class Plot(OriginMixin, TextBase):
     # 上位のプロット(このプロットを含む大きな流れ)への結び。一つの場面がいくつかの流れに属することもある
     parent_links: Mapped[list["PlotLink"]] = relationship(
         foreign_keys="PlotLink.child_plot_id", lazy="noload", viewonly=True, order_by="PlotLink.id")
-    episodes: Mapped[list["Episode"]] = relationship(
-        back_populates="plot", lazy="noload", viewonly=True, order_by="Episode.id")
+    episode: Mapped["Episode | None"] = relationship(back_populates="plot", lazy="noload", viewonly=True, uselist=False)
 
 
 class PlotLink(OriginMixin, Base):
@@ -1270,7 +1268,8 @@ class PlotCharacter(OriginMixin, Base):
 
 
 class Episode(OriginMixin, ContentBase):
-    """話。視点と本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ(一つのプロットに話がいくつか付くこともある)。"""
+    """話。視点と本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ。話とプロットは一対一。
+    話の口はプロットを書かない。プロットの列はプロットの口(`CommitPlot`)だけで書く。"""
 
     __tablename__ = "episode"
 
@@ -1290,10 +1289,10 @@ class Episode(OriginMixin, ContentBase):
         foreign_keys="Episode.viewpoint_character_id", lazy="noload")
     # 話はいつもプロットから作るので、プロットの無い話は無い。話が付いている間はプロットを消せない
     plot_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("plot.id"), index=True, nullable=False,
-        comment="この話のプロット。一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所もプロットが持つ", sort_order=285)
+        Integer, ForeignKey("plot.id"), unique=True, nullable=False,
+        comment="この話のプロット。話とプロットは一対一。題・時刻・登場人物・場所もプロットが持つ", sort_order=285)
     # 話を読むところはどこもプロットの文・場所を使うので、いつも一緒に読む
-    plot: Mapped["Plot"] = relationship(back_populates="episodes", lazy="selectin")
+    plot: Mapped["Plot"] = relationship(back_populates="episode", lazy="selectin")
     summary: Mapped["EpisodeSummary | None"] = relationship(lazy="noload", viewonly=True)
 
     letters: Mapped[int] = mapped_column(
@@ -1316,15 +1315,12 @@ class Episode(OriginMixin, ContentBase):
             self.plot = s.get_one(Plot, self.plot_id)
         return self.plot
 
-    # 題・時刻・作品・暦は話のプロットが持つ(題はプロットの名前)。話の列には持たず、プロットの列を読み書きする。
+    # 題・時刻・作品・暦は話のプロットが持つ(題はプロットの名前)。話の列には持たず、プロットの列を読むだけ(書くのはプロットの口)。
     # 問い合わせの中では、話のプロットの列を引く副問い合わせになる(作品の中の話は時刻の順に並び、空の話は後ろに id 順)
     @hybrid_property
     def story_id(self) -> int:
         return self._plot_row().story_id
 
-    @story_id.inplace.setter
-    def _story_id_setter(self, value: int) -> None:
-        self._plot_row().story_id = value
 
     @story_id.inplace.expression
     @classmethod
@@ -1336,9 +1332,6 @@ class Episode(OriginMixin, ContentBase):
     def custom_stamp_id(self) -> int:
         return self._plot_row().custom_stamp_id
 
-    @custom_stamp_id.inplace.setter
-    def _custom_stamp_id_setter(self, value: int) -> None:
-        self._plot_row().custom_stamp_id = value
 
     @custom_stamp_id.inplace.expression
     @classmethod
@@ -1349,9 +1342,6 @@ class Episode(OriginMixin, ContentBase):
     def title(self) -> str:
         return self._plot_row().name
 
-    @title.inplace.setter
-    def _title_setter(self, value: str) -> None:
-        self._plot_row().name = value
 
     @title.inplace.expression
     @classmethod
@@ -1362,9 +1352,6 @@ class Episode(OriginMixin, ContentBase):
     def start(self) -> Stamp | None:
         return self._plot_row().start
 
-    @start.inplace.setter
-    def _start_setter(self, value: Stamp | None) -> None:
-        self._plot_row().start = value
 
     @start.inplace.expression
     @classmethod
@@ -1375,9 +1362,6 @@ class Episode(OriginMixin, ContentBase):
     def end(self) -> Stamp | None:
         return self._plot_row().end
 
-    @end.inplace.setter
-    def _end_setter(self, value: Stamp | None) -> None:
-        self._plot_row().end = value
 
     @end.inplace.expression
     @classmethod

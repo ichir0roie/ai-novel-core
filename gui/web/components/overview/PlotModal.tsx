@@ -7,8 +7,8 @@ import { T } from "@/lib/text";
 
 /** プロットの枠で直す欄の値 */
 export type PlotForm = { name: string; text: string };
-/** 開いたプロット。id が null なら、札の列の空いた所を押して足すプロット(start は押した時刻)。episodeIds はプロットから作った話。saved は開いたときの値 */
-export type PlotEdit = { id: number | null; episodeIds: number[]; start: string; saved: PlotForm; form: PlotForm };
+/** 開いたプロット。id が null なら、札の列の空いた所を押して足すプロット(start は押した時刻)。episodeId はプロットから作った話(一対一)。saved は開いたときの値 */
+export type PlotEdit = { id: number | null; episodeId: number | null; start: string; saved: PlotForm; form: PlotForm };
 
 type Props = {
   edit: PlotEdit;
@@ -20,7 +20,7 @@ type Props = {
   onChange: (form: PlotForm) => void;
   onSave: () => void;
   onDelete: () => void;
-  /** このプロットから話を作る(話の付いたプロットにも、もう一つ作れる) */
+  /** このプロットから話を作る(話の付いていないプロットだけ) */
   onCreateEpisode: () => void;
   onClose: () => void;
   onOpenPage: (e: OpenModifiers) => void;
@@ -45,7 +45,7 @@ export default function PlotModal({
 }: Props) {
   const adding = edit.id === null;
   // 話の付かない、すでにあるプロット
-  const bare = !adding && edit.episodeIds.length === 0;
+  const bare = !adding && edit.episodeId === null;
   const { form } = edit;
   const dirty = form.name !== edit.saved.name || form.text !== edit.saved.text;
   return (
@@ -68,12 +68,12 @@ export default function PlotModal({
               {T.openRecord}
             </button>
           )}
-          {edit.episodeIds.map((episodeId) => (
-            <button key={episodeId} type="button" onClick={(e) => onOpenEpisode(episodeId, e)}>
-              {T.plotEpisode.open(episodeId)}
+          {edit.episodeId !== null && (
+            <button type="button" onClick={(e) => edit.episodeId !== null && onOpenEpisode(edit.episodeId, e)}>
+              {T.plotEpisode.open}
             </button>
-          ))}
-          {!adding && (
+          )}
+          {bare && (
             // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る
             <button
               type="button"

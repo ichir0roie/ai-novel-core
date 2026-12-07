@@ -25,18 +25,17 @@ type CardProps = {
   depth: number;
   /** 作品を出すか(話のプロットと、話と違う作品のプロットだけに出す) */
   showStory: boolean;
-  /** 話の id。同じプロットの話の一覧から外す */
-  episodeId: number;
   /** 歳と関係は、どのプロットでも話の開始の時点で数える */
   episodeStart: unknown;
 };
 
 /** プロット一件のカード。閲覧専用で、直すのはプロットの画面 */
-function PlotCard({ plot, depth, showStory, episodeId, episodeStart }: CardProps) {
+function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
   const openPage = useOpenPage();
   const characterIds = (plot.character_ids as number[] | null) ?? [];
   const mentionedIds = (plot.mentioned_character_ids as number[] | null) ?? [];
-  const otherEpisodeIds = ((plot.episode_ids as number[] | null) ?? []).filter((id) => id !== episodeId);
+  // 上位のプロットにも、そのプロットから作った話が付いていることがある(話のプロット自身の話はこの話なので出さない)
+  const episodeId = depth === 0 ? null : (plot.episode_id as number | null);
   const text = (plot.text as string | null) ?? "";
   const start = plot.start as string | null;
   const end = plot.end as string | null;
@@ -81,16 +80,11 @@ function PlotCard({ plot, depth, showStory, episodeId, episodeStart }: CardProps
             </dd>
           </>
         )}
-        {otherEpisodeIds.length > 0 && (
+        {episodeId != null && (
           <>
-            <dt>{depth === 0 ? T.episodePlot.otherEpisodes : T.episodePlot.episodes}</dt>
+            <dt>{T.episodePlot.episode}</dt>
             <dd>
-              {otherEpisodeIds.map((id, i) => (
-                <span key={id}>
-                  {i > 0 && " / "}
-                  <Link href={`/tables/episode/${id}`}>{T.episodePlot.episode(id)}</Link>
-                </span>
-              ))}
+              <Link href={`/tables/episode/${episodeId}`}>{T.episodePlot.episodeId(episodeId)}</Link>
             </dd>
           </>
         )}
@@ -119,8 +113,8 @@ function PlotCard({ plot, depth, showStory, episodeId, episodeStart }: CardProps
 
 /** 話のプロットと、親をたどった一番上までのプロット(`related.plot_chain`。近い順で、`depth` が話のプロットから何段上か)を、
  * 一件一枚のカードで並べる。親はいくつも持てるので、同じ段に何枚も並ぶことがある。
- * 話を書くときは上位のプロットの流れも読むので、全部を並べる。閲覧専用で、一つのプロットに話がいくつか付くので話の画面からは直さない。 */
-export default function EpisodePlots({ plots, episodeId, episodeStart }: { plots: Rec[]; episodeId: number; episodeStart: unknown }) {
+ * 話を書くときは上位のプロットの流れも読むので、全部を並べる。閲覧専用で、話の口はプロットを書かないので話の画面からは直さない。 */
+export default function EpisodePlots({ plots, episodeStart }: { plots: Rec[]; episodeStart: unknown }) {
   const episodeStoryId = plots[0]?.story_id;
   return (
     <div className="plot-cards">
@@ -134,7 +128,6 @@ export default function EpisodePlots({ plots, episodeId, episodeStart }: { plots
           plot={plot}
           depth={Number(plot.depth)}
           showStory={plot.depth === 0 || plot.story_id !== episodeStoryId}
-          episodeId={episodeId}
           episodeStart={episodeStart}
         />
       ))}

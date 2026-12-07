@@ -26,7 +26,7 @@ db(RDS)をブラウザから見て直すための道具。API(`gui/api`、FastAP
   Edit で変更モードに入ると、札を縦へドラッグしてその日数だけ日付をずらし(時・分・秒はそのまま。開始・終了を同じだけ動かす。
   1 日の縮尺では 1 時間の刻みで時刻をずらす)、
   別の作品の列へドラッグして作品を移せる。動かした札は保存せず点線の枠で示し、Apply で溜めた分をまとめて保存する
-  (一件ずつの `episode.commit_episode.CommitEpisode` をバッチ `batch.run_batch.RunBatch` にまとめる。一つでも通らなければ何も保存しない)。
+  (話の時刻・作品は話のプロットが持つので、話のプロットごとの `plot.commit_plot.CommitPlot` をバッチ `batch.run_batch.RunBatch` にまとめる。一つでも通らなければ何も保存しない)。
   Cancel で溜めた分を捨てる。変更モードの外では札は動かない。札のクリックで編集、空の所のクリックで話を足すモーダル(`RecordModal`)を開く
   (押した時刻・列の作品を初期値にする)。`at` を省けば最後の話の時刻を中心にする。
   絞り込み(`span`・`story_id`)は変えるたびにブラウザの localStorage に覚え、どれも付けずに開いたとき(ナビのリンクなど)は覚えた絞り込みに戻す
@@ -106,7 +106,7 @@ Windows は `netstat` で探す)。止められなければ終了コード 1 で
 | GET | `/api/story_characters?story_id=` | 作品(一番上の作品とその章・外伝をまとめる)の話の登場人物と出来事の当事者。出てくる回数(話と出来事の数)の多い順。話の登場人物を選ぶモーダルが、検索欄が空のときの候補に使う(話の行を読むときは `related.story_character_ids` で一緒に返る) |
 
 `table` は `story` `episode` `character` `character_relation` `event` `location` `idea` `meme` `oracle`。
-話(`episode`)はプロット(`plot_text`)と本文(`main_text`)を一緒に扱う。出来事は `character_ids`(当事者)、
+話(`episode`)は話のプロットの文(`plot_text`)を読むだけで、書くのは本文(`main_text`)・指示・視点だけ(プロットは `plot` の表で書く)。出来事は `character_ids`(当事者)、
 人物は足すときだけ `location_id`(出自)を受け取る。
 話を足す画面は、作品が決まるとその作品で開始(`start`)より前の一番後ろの話(`/api/previous_episode`。開始が空なら作品の最後の話)から場所・視点を空の欄に写す(登場人物は写さない)。開始を変えると、写した値のうち手で直していない欄を写し直す。
 人物の選択肢(`/api/tables/character/options`)はメインキャラクターを先に並べる。

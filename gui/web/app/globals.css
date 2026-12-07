@@ -821,7 +821,6 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 /* プロットの名前は省かずに折り返す(札の高さは画面が行の数だけ取る) */
 .overview-tree .overview-plot .timeline-text { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 /* プロットから作った話の番号を、プロットの行の下に並べる(札の列に貼り付けず、札の中に置く) */
-.overview-episode-line { position: static; font-family: var(--mono); font-size: 0.85em; color: var(--muted); }
 .timeline-item.overview-other-plot { opacity: 0.6; }
 .timeline-item.overview-event { background: color-mix(in srgb, var(--muted) 14%, var(--panel)); border-color: var(--muted); color: var(--muted); }
 .overview .timeline-item { color: inherit; text-decoration: none; }

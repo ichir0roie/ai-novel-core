@@ -212,7 +212,7 @@
           "key": "story_id",
           "type": "integer",
           "nullable": false,
-          "required": false,
+          "required": true,
           "section": false,
           "markdown": true,
           "side": false,
@@ -227,7 +227,7 @@
           "key": "custom_stamp_id",
           "type": "integer",
           "nullable": false,
-          "required": false,
+          "required": true,
           "section": false,
           "markdown": true,
           "side": false,
@@ -266,7 +266,7 @@
           "references": "plot",
           "readonly": true,
           "create_only": false,
-          "comment": "この話のプロット。一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所もプロットが持つ"
+          "comment": "この話のプロット。話とプロットは一対一。題・時刻・登場人物・場所もプロットが持つ"
         },
         {
           "key": "letters",
@@ -312,21 +312,6 @@
           "readonly": true,
           "create_only": false,
           "comment": "場所"
-        },
-        {
-          "key": "character_ids",
-          "type": "id_list",
-          "nullable": true,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": "character",
-          "readonly": true,
-          "create_only": false,
-          "comment": "登場人物の id"
         },
         {
           "key": "main_text",

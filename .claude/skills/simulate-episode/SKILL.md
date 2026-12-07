@@ -19,12 +19,12 @@ description: 作者が画面で時刻とプロットを入れた話(本文の無
 | --- | --- | --- |
 | 話を読む | `episode.read_episode_texts.ReadEpisodeTexts` | `{'episode_ids': [<話id>]}` |
 | 登場人物・場所と周りの人物を読む | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |
-| 登場人物・場所を結ぶ | `episode.cast_episode.CastEpisode` | `{'episode_id': …, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …, 'viewpoint_character_id': …}` |
+| 登場人物・場所を結ぶ | `plot.commit_plot.CommitPlot` | `{'plot': {'id': <話の plot_id>, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …}}`(視点は `CommitEpisode` の `viewpoint_character_id`) |
 | 人物たちの一日を動かす | `expansion.simulate_day.SimulateDay` | `{'character_ids': […], 'date': '<人物の暦の日付>', 'nudge': <作者の方向づけ。無ければ省く>}` |
 | 話の周りの出来事を読む | `episode_session.read_stage.ReadStage` | `{'episode_id': …}` |
 | プロットの書き方を読む | `style_preference.read_writing_style.ReadWritingStyle` | `{'writing_style': {'scope': 'プロット'}}` |
 | 話に出来事を結ぶ | `episode.link_episode_events.LinkEpisodeEvents` | `{'episode_id': …, 'links': [{'event_id': …, 'use': '前提' / '取り込み' / '食い違い'}]}` |
-| プロットを入れる | `episode.commit_episode.CommitEpisode` | `{'episode': {'id': …, 'plot_text': <全文>}}` |
+| プロットを入れる | `plot.commit_plot.CommitPlot` | `{'plot': {'id': <話の plot_id>, 'text': <全文>}}`(話の口はプロットを書かない。話の `plot_id` は `ReadEpisodeTexts` の `plot_id`) |
 | 人物の一日を取り消す | `expansion.revert_expansion.RevertExpansion` | `{'expansion_id': …}` |
 | 決まった居場所を下書きする | `expansion.draft_routines.DraftRoutines` | `{'around_character_id': <人物>}`(書き込むので、作者に尋ねてから) |
 
@@ -36,7 +36,7 @@ description: 作者が画面で時刻とプロットを入れた話(本文の無
    - 本文がすでにあれば止まる。日を回すと本文と食い違うので、書き直すならスキル `revise-episode` と返す
    - 動かす日は `start` の日付(話の暦の表記。`.claude/docs/db.md` の「時刻を読む・写す」)。`end` が別の日なら、`start` の日から `end` の日まで一日ずつ
 2. 登場人物・場所を結ぶ
-   - スキル `episode` の `prepare.md` の 1・2 だけを行う(`ReadEpisodeCasting` → `CastEpisode`)。関係・知る相手・プロットの前提を移すのは、プロットが 6 で変わるので、本文に進むとき(8)に行う
+   - スキル `episode` の `prepare.md` の 1・2 だけを行う(`ReadEpisodeCasting` → 話のプロットに `CommitPlot`)。関係・知る相手・プロットの前提を移すのは、プロットが 6 で変わるので、本文に進むとき(8)に行う
    - 結ぶのを動かす前にするわけ: 話の時間帯が予定で埋まるのは、話に結んだ登場人物だけ。結んでいない人物は話の時間帯も自由に動き、プロットと食い違う
 3. 動かす人物を決める
    - 登場人物(名前だけ出る人物を除く) → 名前だけ出る人物 → `ReadEpisodeCasting` の「登場人物の候補」(登場人物と関係のある人物・話の場所にいる人物)の順に、`constants.DAY_CHARACTER_LIMIT` 人まで取る
@@ -66,7 +66,7 @@ description: 作者が画面で時刻とプロットを入れた話(本文の無
    - 「食い違う」の出来事ではプロットを直さず、案を二つ並べる: その人物の一日を `RevertExpansion` で取り消して回し直す(要れば `nudge` を添える) / プロットを出来事に合わせる
    - 取り込むものが無ければ、プロットは直さない
    - 5 で「前提」「取り込む」「食い違う」に分けた出来事を、`LinkEpisodeEvents` でその使い方(「前提」「取り込み」「食い違い」)のまま話に結ぶ。「背景」は結ばない。食い違いを片付けたら(回し直して出来事が消えれば結びも消える。プロットを合わせたなら)、使い方を直すか外す
-   - 直したら、全文をスクラッチパッドのファイルに置き、`CommitEpisode` で入れる
+   - 直したら、全文をスクラッチパッドのファイルに置き、話のプロットに `CommitPlot` で入れる
 7. 作者の確かめを待つ
    - 次を返して止まる
      - 動かした日と、人物ごとの一行(`<人物> <日付>: 出来事 <id>「<名前>」(居合わせた相手: <相手>)`)
