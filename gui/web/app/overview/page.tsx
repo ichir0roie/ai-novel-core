@@ -1198,7 +1198,7 @@ export default function OverviewPage() {
 
   const columns = [
     "var(--timeline-axis)",
-    ...(longNodes.length > 0 ? ["var(--overview-long)"] : []),
+    "var(--overview-long)",
     `${tree.lanes * TREE_LANE_WIDTH}px`,
   ];
 
@@ -1336,7 +1336,7 @@ export default function OverviewPage() {
             <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
               <div className="timeline-head" style={{ gridTemplateColumns: columns.join(" ") }}>
                 <div className="timeline-corner" />
-                {longNodes.length > 0 && <div className="timeline-label">{T.overview.longTerm(longNodes.length)}</div>}
+                <div className="timeline-label">{T.overview.longTerm(longNodes.length)}</div>
                 <div className="timeline-label" title={T.overview.counts(plots.length, events.length)}>
                   {T.overview.tree}
                 </div>
@@ -1351,7 +1351,7 @@ export default function OverviewPage() {
                   showTip={show}
                   hideTip={hide}
                 />
-                {longNodes.length > 0 && <div className="timeline-col">{renderLongList()}</div>}
+                <div className="timeline-col">{renderLongList()}</div>
                 <div className="timeline-col">{renderTree()}</div>
               </div>
             </div>

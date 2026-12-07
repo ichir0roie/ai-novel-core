@@ -829,8 +829,8 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-split > .timeline { flex: 1; min-width: 0; border-width: 1px 0 0; border-radius: 0; }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
 .overview .timeline-item.linked { box-shadow: 0 0 0 2px var(--accent); outline: 2px dashed var(--accent); outline-offset: 2px; z-index: 2; }
-/* 長期の列(始まりも終わりも画面の外にあるプロット・出来事の一覧)。札の列の左で、画面の高さに貼り付き、札とは別にスクロールする */
-.timeline.overview { --overview-long: 170px; }
+/* 長期の列(始まりも終わりも画面の外にあるプロット・出来事の一覧)。空でも同じ幅で置き、札の列の左で、画面の高さに貼り付き、札とは別にスクロールする */
+.timeline.overview { --overview-long: 340px; }
 .overview-long-list {
   width: var(--overview-long); position: sticky; top: var(--timeline-head); z-index: 3; box-sizing: border-box;
   overflow-y: auto; overscroll-behavior: contain; background: var(--panel);
@@ -848,7 +848,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-long-row:hover { filter: brightness(0.95); }
 .overview-long-name { overflow-wrap: anywhere; }
 .overview-long-meta { font-family: var(--mono); font-size: 0.85em; color: var(--muted); overflow-wrap: anywhere; }
-@media (max-width: 640px) { .timeline.overview { --overview-long: 120px; } }
+@media (max-width: 640px) { .timeline.overview { --overview-long: 240px; } }
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }
 .episode-sheet-character { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
 .episode-sheet-relations { display: flex; flex-wrap: wrap; gap: 0.3rem; }
