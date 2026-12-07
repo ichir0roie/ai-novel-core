@@ -66,7 +66,7 @@ class TableWriter:
 TABLES: tuple[TableSpec, ...] = (
     TableSpec("story", Story, StoryRecord, ("name", "text"), sort="display_order", order="asc"),
     TableSpec("episode", Episode, EpisodeRecord, ("title", "plot.text"), sort="start", order="desc"),
-    TableSpec("plot", Plot, PlotRecord, ("name", "text"), sort="start", order="desc", tree_parent_column="parent_plot_id"),
+    TableSpec("plot", Plot, PlotRecord, ("name", "text"), sort="start", order="desc"),
     TableSpec("character", Character, CharacterRecord,
               ("name", "appearance", "text", "meme", "principle", "plot", "histories.description")),
     TableSpec("character_relation", CharacterRelation, CharacterRelationRecord, ("relation", "text", "histories.description")),

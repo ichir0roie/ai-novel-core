@@ -77,7 +77,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
                 for episode in found if episode.start is not None]
 
     found_plots = s.scalars(
-        select(Plot).options(selectinload(Plot.plot_characters), selectinload(Plot.episodes), joinedload(Plot.location))
+        select(Plot).options(selectinload(Plot.parent_links), selectinload(Plot.plot_characters), selectinload(Plot.episodes),
+                             joinedload(Plot.location))
         .where(Plot.start.is_not(None), Plot.start <= until, func.coalesce(Plot.end, Plot.start) >= since)
         .order_by(Plot.start, Plot.id).execution_options(populate_existing=True)).all()
     plots = []
@@ -85,7 +86,7 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
         assert plot.start is not None
         plots.append(OverviewPlot(
             id=plot.id, name=plot.name, start=str(plot.start), end=_text(plot.end),
-            parent_plot_id=plot.parent_plot_id, episode_ids=[episode.id for episode in plot.episodes],
+            parent_plot_ids=[link.parent_plot_id for link in plot.parent_links], episode_ids=[episode.id for episode in plot.episodes],
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
             location_name=None if plot.location is None else plot.location.name, origin=plot.origin, text=plot.text,
             character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned]))

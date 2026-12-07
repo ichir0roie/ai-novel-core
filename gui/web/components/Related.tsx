@@ -10,16 +10,10 @@ import { T } from "@/lib/text";
 /** label は見出しに出す名前(スキルのモーダルの題に使う) */
 type Owner = { table: string; id: number | string; label?: string };
 
-type EpisodeCharactersProps = {
-  characterIds: number[];
-  onChangeCharacterIds: (ids: number[]) => void;
-  episodeStart: unknown;
-  episodeStoryId: unknown;
-};
-
+/** episodeStoryId は話の作品(話のページの道のりの地図を開く) */
 export default function Related({
-  related, owner, characterIds, onChangeCharacterIds, episodeStart, episodeStoryId,
-}: { related: Record<string, unknown>; owner?: Owner } & Partial<EpisodeCharactersProps>) {
+  related, owner, episodeStoryId,
+}: { related: Record<string, unknown>; owner?: Owner; episodeStoryId?: unknown }) {
   const episodes = related.episodes as EpisodeLink[] | undefined;
   const context = related.context as Parameters<typeof EpisodeContext>[0]["context"] | undefined;
   // 詳細の場所は全体の地図に出ないので、親の詳細マップで選んだ形で開く
@@ -36,8 +30,7 @@ export default function Related({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const skills = owner?.table === "character" ? owner : null;
   const hasContext = context && Object.values(context).some((block) => block.items.length > 0);
-  const showCharacters = characterIds !== undefined && onChangeCharacterIds !== undefined;
-  if (!episodes && !graph && !hasContext && !showCharacters) return null;
+  if (!episodes && !graph && !hasContext) return null;
   return (
     <>
       {(episodes || graph) && (
@@ -69,15 +62,7 @@ export default function Related({
       {skills && skillsOpen && (
         <SkillsModal characterId={Number(skills.id)} characterName={skills.label ?? T.idMark(skills.id)} onClose={() => setSkillsOpen(false)} />
       )}
-      {(hasContext || showCharacters) && (
-        <EpisodeContext
-          context={context ?? {}}
-          characterIds={characterIds}
-          onChangeCharacterIds={onChangeCharacterIds}
-          episodeStart={episodeStart}
-          episodeStoryId={episodeStoryId}
-        />
-      )}
+      {hasContext && <EpisodeContext context={context} />}
     </>
   );
 }

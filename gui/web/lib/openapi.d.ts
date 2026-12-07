@@ -706,8 +706,8 @@ export interface components {
             start: string;
             /** End */
             end: string | null;
-            /** Parent Plot Id */
-            parent_plot_id: number | null;
+            /** Parent Plot Ids */
+            parent_plot_ids: number[];
             /** Episode Ids */
             episode_ids: number[];
             /** Story Id */

@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import BaseModel, Field, SerializeAsAny, model_serializer
 from sqlalchemy import Column, ColumnElement, func, inspect as sa_inspect, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy.orm import InstrumentedAttribute, Session, joinedload
 
 from data_access_logic.character.location_characters import location_character_ids
 from data_access_logic.entrypoint import UnknownFieldError, loading, record_of
@@ -22,6 +22,8 @@ from data_access_logic.label import clipped, label_of
 from data_access_logic.location.record import LocationRecord
 from data_access_logic.map.collect import detail_children_of
 from data_access_logic.material import Material
+from data_access_logic.plot.chain import plot_chain_depths
+from data_access_logic.plot.record import PlotRecord
 from data_access_logic.query import common_query
 from data_access_logic.story import scope
 from data_access_logic.story.record import StoryRecord
@@ -89,6 +91,9 @@ class EpisodeRelated(Related):
     location_character_ids: list[int] | None
     # 同じ作品の話・出来事に出てくる人物(登場人物の候補)。出てくる回数の多い順
     story_character_ids: list[int]
+    # 話のプロットと、親をたどった一番上までのプロット(`PlotRecord` と、話のプロットから何段上かの `depth`)。
+    # 近い順で、時刻はプロットごとにその暦で書く
+    plot_chain: list[dict[str, Any]]
 
 
 class LocationRelated(Related):
@@ -266,6 +271,12 @@ def _episode_context(s: Session, episode: EpisodeRecord) -> EpisodeContext:
                           story=_context_block(s, "story", stories))
 
 
+def _plot_in_own_calendar(s: Session, plot: Plot) -> dict[str, Any]:
+    """先祖のプロットは話と暦が違うこともあるので、プロットごとにその暦で時刻を書く。"""
+    with using_calendar(scope.calendar_of(s, plot.custom_stamp_id)):
+        return PlotRecord.model_validate(plot).model_dump(mode="json")
+
+
 def related_of(s: Session, record: Material) -> Related:
     if isinstance(record, StoryRecord):
         episodes = s.scalars(common_query.story_episodes_select(record.id)).all()
@@ -280,7 +291,9 @@ def related_of(s: Session, record: Material) -> Related:
             neighbors=neighbor_episodes(s, record.id),
             location_character_ids=location_character_ids(s, record.location_id, record.start)
             if record.location_id is not None and record.start is not None else None,
-            story_character_ids=story_character_ids(s, record.story_id))
+            story_character_ids=story_character_ids(s, record.story_id),
+            plot_chain=[{**_plot_in_own_calendar(s, plot), "depth": depth} for plot, depth in plot_chain_depths(
+                s, record.plot_id, joinedload(Plot.parent_links), joinedload(Plot.plot_characters), joinedload(Plot.episodes))])
     if isinstance(record, LocationRecord):
         return LocationRelated(detail_children=detail_children_of(s, [record.id]).get(record.id, 0),
                                detail_map_id=record.parent_id if record.map_detail else None)

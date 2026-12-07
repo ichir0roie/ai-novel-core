@@ -6,6 +6,8 @@ from data_access_logic.episode.cast_episode import CastEpisode
 from data_access_logic.episode.commit_episode import CommitEpisode
 from data_access_logic.episode.delete_episode import DeleteEpisode
 from data_access_logic.episode.form import EpisodeCommitForm
+from data_access_logic.episode.read_episode_brief import ReadEpisodeBrief
+from data_access_logic.plot.chain import plot_chain
 from data_access_logic.plot.commit_plot import CommitPlot
 from data_access_logic.plot.delete_plot import DeletePlot
 from data_access_logic.plot.form import PlotForm
@@ -18,10 +20,10 @@ def test_world_plot_without_episode(shown, world):
     parent = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの戦の流れ", text="北で戦が起きる",
                                        start="1200/05/01", end="1200/06/30")))
     child = shown(CommitPlot(PlotForm(
-        story_id=world.story_id, name="テストの出陣", text="太郎が北へ発つ", start="1200/05/10", parent_plot_id=parent["id"],
+        story_id=world.story_id, name="テストの出陣", text="太郎が北へ発つ", start="1200/05/10", parent_plot_ids=[parent["id"]],
         location_id=world.location_id, character_ids=[taro], mentioned_character_ids=[hanako])))
 
-    assert child["episode_ids"] == [] and child["parent_plot_id"] == parent["id"]
+    assert child["episode_ids"] == [] and child["parent_plot_ids"] == [parent["id"]]
     assert (child["character_ids"], child["mentioned_character_ids"]) == ([taro], [hanako])
 
     plots = {plot["id"]: plot for plot in shown(ReadPlots(story_id=world.story_id, since="1200/05", until="1200/05"))}
@@ -31,6 +33,39 @@ def test_world_plot_without_episode(shown, world):
         DeletePlot(parent["id"]).result()
     shown(DeletePlot(child["id"]))
     shown(DeletePlot(parent["id"]))
+
+
+def test_plot_with_several_parents(shown, world):
+    def plot(name: str, start: str, parent_ids: list[int] | None = None) -> int:
+        return shown(CommitPlot(PlotForm(story_id=world.story_id, name=name, start=start, parent_plot_ids=parent_ids)))["id"]
+
+    top = plot("テストの一年", "1200/01/01")
+    war = plot("テストの戦", "1200/04/01", [top])
+    love = plot("テストの恋", "1200/03/01")
+    scene = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの別れ", start="1200/05/01",
+                                      parent_plot_ids=[war, love])))
+    assert scene["parent_plot_ids"] == [war, love]
+
+    # 近い順で、同じ段は早い順。親がいくつあっても一件ずつ
+    with get_env_session() as s:
+        assert [row.id for row in plot_chain(s, scene["id"])] == [scene["id"], love, war, top]
+    # 親をたどって自分に戻る結びは止まる
+    with pytest.raises(ValueError, match="輪"):
+        CommitPlot(PlotForm(id=top, parent_plot_ids=[scene["id"]])).result()
+    with pytest.raises(ValueError, match="子のプロット"):
+        DeletePlot(war).result()
+
+    # 話の材料には、話のプロットの先祖を始まりの早い順に渡す
+    with get_env_session() as s:
+        episode_plot_id = s.get_one(Episode, world.episode_id).plot_id
+    shown(CommitPlot(PlotForm(id=episode_plot_id, parent_plot_ids=[scene["id"]])))
+    brief = shown(ReadEpisodeBrief(episode_id=world.episode_id))
+    assert [one["名前"] for one in brief["この話"]["上位のプロット(早い順)"]] == ["テストの一年", "テストの恋", "テストの戦", "テストの別れ"]
+
+    shown(CommitPlot(PlotForm(id=episode_plot_id, parent_plot_ids=[])))
+    shown(CommitPlot(PlotForm(id=scene["id"], parent_plot_ids=[love])))
+    for plot_id in (war, scene["id"], love, top):
+        shown(DeletePlot(plot_id))
 
 
 def test_episode_is_created_from_a_plot(shown, world):

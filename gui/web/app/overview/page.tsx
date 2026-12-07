@@ -101,9 +101,10 @@ const isWire = (mode: DragMode) => mode === "out" || mode === "in";
 // 押した親子の線と、押した所(プロットの列の中の位置)
 type PickedLink = { parent: number; child: number; x: number; y: number };
 // 溜めた変更。札を動かす・親子を結ぶ・外すたびには書かず、ここに溜めて保存のボタンでまとめて書く。
-// 値は変えたあとの値で、db の値に戻したら外す。parent は undefined なら親を変えていない、null なら親を外す。
+// 値は変えたあとの値で、db の値に戻したら外す。parents は親のプロットをまるごと置き換えた値(undefined なら変えていない)。
 // 話の題・時刻は話のプロットが持つので、話の付いたプロットを動かせば話の時刻も変わる
-type PlotChange = { range?: TimeRange; parent?: number | null };
+type PlotChange = { range?: TimeRange; parents?: number[] };
+const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 type Pending = Map<number, PlotChange>;
 const NO_PENDING: Pending = new Map();
 const sameRange = (a: TimeRange, b: TimeRange) => a.start === b.start && a.end === b.end;
@@ -245,7 +246,11 @@ const laneRight = (lane: number) => (lane + 1) * TREE_LANE_WIDTH - TREE_LANE_PAD
  * 親の札の右から子の札の左へ、筋の間の余白で折れる線(出来事のタイムラインと同じ)。
  * 子が隣より右の筋にあれば、横の線は間の筋が空いた高さに通す。その高さが親の期間の外なら、親のすぐ右の余白で縦に折ってから渡る
  */
-function treeLinks<T extends Card>(placed: PlacedCard<T>[], parentOf: (item: T) => string | null) {
+function treeLinks<T extends Card>(
+  placed: PlacedCard<T>[],
+  parentOf: (item: T) => string | null,
+  otherParentsOf: (item: T) => string[],
+) {
   const byId = new Map(placed.map((one) => [one.item.key, one]));
   // 筋ごとの札の上端・下端。親子の線が、間の筋の札を横切らない高さを探すのに使う
   const byLane = new Map<number, PlacedCard<T>[]>();
@@ -256,10 +261,8 @@ function treeLinks<T extends Card>(placed: PlacedCard<T>[], parentOf: (item: T) 
         return false;
     return true;
   };
-  return placed.flatMap((child) => {
-    const parentId = parentOf(child.item);
-    const parent = parentId == null ? undefined : byId.get(parentId);
-    if (!parent) return [];
+  /** 札を置いた親(一つ目の親)への線。子は親のすぐ右の筋より右にある */
+  const placedLink = (parent: PlacedCard<T>, child: PlacedCard<T>) => {
     const y2 = child.y + ITEM_HEIGHT / 2;
     const [low, high] = [parent.y + 4, parent.y + parent.height - 4];
     const near = Math.min(Math.max(y2, parent.y + ITEM_HEIGHT / 2), high);
@@ -277,7 +280,22 @@ function treeLinks<T extends Card>(placed: PlacedCard<T>[], parentOf: (item: T) 
       out === across
         ? `M ${x1} ${across} H ${xm} V ${y2} H ${x2}`
         : `M ${x1} ${out} H ${x1 + TREE_LANE_PAD} V ${across} H ${xm} V ${y2} H ${x2}`;
-    return [{ key: `${parent.item.key}-${child.item.key}`, parent: parent.item.key, child: child.item.key, d }];
+    return { key: `${parent.item.key}-${child.item.key}`, parent: parent.item.key, child: child.item.key, d, other: false };
+  };
+  /** ほかの親への線(点線)。親が子より右・同じ筋にあれば、親の左から子の左の余白へ回り込む */
+  const otherLink = (parent: PlacedCard<T>, child: PlacedCard<T>) => {
+    if (parent.lane < child.lane) return { ...placedLink(parent, child), other: true };
+    const [y1, y2] = [parent.y + ITEM_HEIGHT / 2, child.y + ITEM_HEIGHT / 2];
+    const [x1, x2] = [laneLeft(parent.lane), laneLeft(child.lane)];
+    const xm = x2 - TREE_LANE_PAD;
+    const d = `M ${x1} ${y1} H ${xm} V ${y2} H ${x2}`;
+    return { key: `${parent.item.key}-${child.item.key}`, parent: parent.item.key, child: child.item.key, d, other: true };
+  };
+  return placed.flatMap((child) => {
+    const parentId = parentOf(child.item);
+    const parent = parentId == null ? undefined : byId.get(parentId);
+    const others = otherParentsOf(child.item).flatMap((id) => byId.get(id) ?? []);
+    return [...(parent ? [placedLink(parent, child)] : []), ...others.map((other) => otherLink(other, child))];
   });
 }
 
@@ -415,7 +433,7 @@ export default function OverviewPage() {
       episodes: data.episodes.map((episode) => ({ ...episode, ...ranges.get(episode.plot_id) })),
       plots: data.plots.map((plot) => {
         const change = pending.get(plot.id);
-        return { ...plot, ...change?.range, ...(change?.parent !== undefined ? { parent_plot_id: change.parent } : {}) };
+        return { ...plot, ...change?.range, ...(change?.parents !== undefined ? { parent_plot_ids: change.parents } : {}) };
       }),
     };
   }, [data, pending]);
@@ -450,17 +468,34 @@ export default function OverviewPage() {
     ],
     [plots, events],
   );
+  // プロットの札は、並んでいる親のうち一つ目の下に置き、ほかの親とは線だけで結ぶ
+  const shownPlotIds = useMemo(() => new Set(plots.map((plot) => plot.id)), [plots]);
+  const placedParentOf = useCallback(
+    (plot: OverviewPlot) => plot.parent_plot_ids.find((id) => shownPlotIds.has(id)) ?? null,
+    [shownPlotIds],
+  );
+  const otherParentKeys = useCallback(
+    (node: Node): string[] => {
+      if (node.kind !== "plot") return [];
+      const placedParent = placedParentOf(node.item);
+      return node.item.parent_plot_ids.filter((id) => id !== placedParent && shownPlotIds.has(id)).map(plotKey);
+    },
+    [placedParentOf, shownPlotIds],
+  );
   const parentKeys = useMemo(() => {
     const plotOf = new Map<number, number>();
     for (const episode of episodes)
       for (const eventId of episode.event_ids) if (!plotOf.has(eventId)) plotOf.set(eventId, episode.plot_id);
     return (node: Node): string | null => {
-      if (node.kind === "plot") return node.item.parent_plot_id == null ? null : plotKey(node.item.parent_plot_id);
+      if (node.kind === "plot") {
+        const parent = placedParentOf(node.item);
+        return parent === null ? null : plotKey(parent);
+      }
       const plotId = plotOf.get(node.item.id);
       if (plotId !== undefined) return plotKey(plotId);
       return node.item.parent_event_id == null ? null : eventKey(node.item.parent_event_id);
     };
-  }, [episodes]);
+  }, [episodes, placedParentOf]);
 
   // 軸は章の話・プロットの期間(API が読む期間)だけにする。章の外の話・プロット・出来事は、その期間に掛かるものだけを期間の中に切り詰めて置き、
   // 軸を広げない(広げると、章と関わりの無い時期まで延びてスクロールしきれない)
@@ -695,8 +730,7 @@ export default function OverviewPage() {
         const plots = new Map<number, PlotChange>();
         for (const [one, change] of p) {
           if (one === id) continue;
-          if (change.parent !== id) plots.set(one, change);
-          else if (change.range) plots.set(one, { range: change.range });
+          plots.set(one, change.parents?.includes(id) ? { ...change, parents: change.parents.filter((parent) => parent !== id) } : change);
         }
         return plots;
       });
@@ -715,9 +749,9 @@ export default function OverviewPage() {
       const original = data?.plots.find((one) => one.id === id);
       const next = { ...p.get(id), ...change };
       if (original && next.range && sameRange(original, next.range)) delete next.range;
-      if (original && next.parent !== undefined && next.parent === original.parent_plot_id) delete next.parent;
+      if (original && next.parents !== undefined && sameIds(next.parents, original.parent_plot_ids)) delete next.parents;
       const plots = new Map(p);
-      if (next.range === undefined && next.parent === undefined) plots.delete(id);
+      if (next.range === undefined && next.parents === undefined) plots.delete(id);
       else plots.set(id, next);
       return plots;
     });
@@ -737,7 +771,7 @@ export default function OverviewPage() {
               {
                 id,
                 ...(change.range ? { start: change.range.start, end: change.range.end } : {}),
-                ...(change.parent !== undefined ? { parent_plot_id: change.parent } : {}),
+                ...(change.parents !== undefined ? { parent_plot_ids: change.parents } : {}),
               },
               ["start", "end"],
               calendar,
@@ -759,10 +793,15 @@ export default function OverviewPage() {
     }
   };
 
-  /** 丸点から引いた線を落とした先と結ぶ。右の点(out)からなら落とした先を子に、左の点(in)からなら落とした先を親にする */
+  /** 今の(溜めた変更を当てた)親のプロット */
+  const parentsOf = (id: number) => shown?.plots.find((one) => one.id === id)?.parent_plot_ids ?? [];
+
+  /** 丸点から引いた線を落とした先と結ぶ。右の点(out)からなら落とした先を子に、左の点(in)からなら落とした先を親にする。
+   * 今の親はそのまま残し、親を一つ足す */
   const stageWire = (plot: OverviewPlot, mode: DragMode, over: number) => {
     const [child, parent] = mode === "out" ? [over, plot.id] : [plot.id, over];
-    stagePlot(child, { parent });
+    const parents = parentsOf(child);
+    if (!parents.includes(parent)) stagePlot(child, { parents: [...parents, parent] });
   };
 
   // プロットのモーダルを開いていればそれを、溜めた変更があればそれを保存する
@@ -806,7 +845,7 @@ export default function OverviewPage() {
     const found = new Set<number>();
     const walk = (at: number) => {
       for (const plot of shown?.plots ?? [])
-        if (plot.parent_plot_id === at && !found.has(plot.id)) {
+        if (plot.parent_plot_ids.includes(at) && !found.has(plot.id)) {
           found.add(plot.id);
           walk(plot.id);
         }
@@ -818,10 +857,14 @@ export default function OverviewPage() {
   /** プロットの祖先(読んである分) */
   const ancestorsOf = (id: number) => {
     const found = new Set<number>();
-    for (let at = shown?.plots.find((one) => one.id === id); at?.parent_plot_id != null && !found.has(at.parent_plot_id); ) {
-      found.add(at.parent_plot_id);
-      at = shown?.plots.find((one) => one.id === at!.parent_plot_id);
-    }
+    const walk = (at: number) => {
+      for (const parent of parentsOf(at))
+        if (!found.has(parent)) {
+          found.add(parent);
+          walk(parent);
+        }
+    };
+    walk(id);
     return found;
   };
 
@@ -884,7 +927,8 @@ export default function OverviewPage() {
     }
     // Ctrl(⌘)を押しながらなら、行のページを別タブで開く
     if (Math.abs(d.dx) <= DRAG_THRESHOLD && Math.abs(d.dy) <= DRAG_THRESHOLD) return openPlot(plot, e);
-    if (d.over !== null) return stagePlot(plot.id, { parent: d.over });
+    // 重ねた札を一つ目の親にして、その下に置く。ほかの親はそのまま残す
+    if (d.over !== null) return stagePlot(plot.id, { parents: [d.over, ...plot.parent_plot_ids.filter((id) => id !== d.over)] });
     const range = draggedRange({ start: plot.start, end: plot.end }, d);
     if (range && !sameRange(range, plot)) stagePlot(plot.id, { range });
   };
@@ -937,7 +981,7 @@ export default function OverviewPage() {
   const renderTree = () => {
     const { placed, lanes } = tree;
     const byKey = new Map(placed.map((one) => [one.item.key, one]));
-    const links = treeLinks(placed, parentKeys);
+    const links = treeLinks(placed, parentKeys, otherParentKeys);
     // 丸点から引いている線。重ねた札があれば、結んだときに線が付く側の丸点まで引く
     const wiring = drag && isWire(drag.mode) ? drag : null;
     const wireFrom = wiring ? byKey.get(plotKey(wiring.id)) : undefined;
@@ -1060,7 +1104,7 @@ export default function OverviewPage() {
             isPlotKey(one.parent) && isPlotKey(one.child) ? (
               <g
                 key={one.key}
-                className={link?.parent === plotIdOf(one.parent) && link.child === plotIdOf(one.child) ? "picked" : ""}
+                className={[one.other ? "other" : "", link?.parent === plotIdOf(one.parent) && link.child === plotIdOf(one.child) ? "picked" : ""].join(" ")}
                 onClick={(e) => {
                   e.stopPropagation();
                   hide();
@@ -1091,7 +1135,7 @@ export default function OverviewPage() {
               className="danger"
               onClick={() => {
                 setLink(null);
-                stagePlot(link.child, { parent: null });
+                stagePlot(link.child, { parents: parentsOf(link.child).filter((id) => id !== link.parent) });
               }}
             >
               {T.overview.unlink}

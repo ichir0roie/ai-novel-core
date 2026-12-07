@@ -1217,7 +1217,7 @@ class Story(OriginMixin, TextBase):
 
 
 class Plot(OriginMixin, TextBase):
-    """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む。
+    """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む(`plot_link`。親はいくつでも持てる)。
     話はプロットから作り(`episode.plot_id`)、一つのプロットに話がいくつか付くこともある。題・時刻・登場人物・場所はプロットが持ち、
     話はプロットから読む(同じプロットの話は題・時刻を共にする)。"""
 
@@ -1230,17 +1230,30 @@ class Plot(OriginMixin, TextBase):
     start: Mapped[Stamp | None] = mapped_column(
         StampType, index=True, comment="時刻。話の付いたプロットでは話の時刻(話の題はプロットの名前)", sort_order=220)
     end: Mapped[Stamp | None] = mapped_column(StampType, sort_order=230)
-    parent_plot_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("plot.id"), index=True, comment="上位のプロット(このプロットを含む大きな流れ)", sort_order=240)
     location_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("location.id"), index=True, comment="場所", sort_order=250)
 
     location: Mapped[Location | None] = relationship(lazy="noload")
     plot_characters: Mapped[list["PlotCharacter"]] = relationship(
         back_populates="plot", lazy="noload", cascade="all, delete-orphan", order_by="PlotCharacter.id")
-    parent_plot: Mapped["Plot | None"] = relationship(remote_side="Plot.id", lazy="noload", viewonly=True)
+    # 上位のプロット(このプロットを含む大きな流れ)への結び。一つの場面がいくつかの流れに属することもある
+    parent_links: Mapped[list["PlotLink"]] = relationship(
+        foreign_keys="PlotLink.child_plot_id", lazy="noload", viewonly=True, order_by="PlotLink.id")
     episodes: Mapped[list["Episode"]] = relationship(
         back_populates="plot", lazy="noload", viewonly=True, order_by="Episode.id")
+
+
+class PlotLink(OriginMixin, Base):
+    """プロットの親子。子のプロットは、親のプロット(子を含む大きな流れ)をいくつでも持てる。輪は作らない。"""
+
+    __tablename__ = "plot_link"
+    __table_args__ = (UniqueConstraint("parent_plot_id", "child_plot_id"),)
+
+    # どちらのプロットを消しても結びが残らないよう db で消す
+    parent_plot_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, comment="親のプロット", sort_order=100)
+    child_plot_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, comment="子のプロット", sort_order=110)
 
 
 class PlotCharacter(OriginMixin, Base):

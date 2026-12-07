@@ -34,14 +34,15 @@ from data_access_logic.expansion.act_models import (
     PeopleForm, PlacePeople, PresentPerson,
 )
 from data_access_logic.idea.context import resolve_ideas
-from data_access_logic.plot.timing import PLOT_END, PLOT_START, plot_span, plot_title, plots_select
+from data_access_logic.plot.chain import plot_chain
+from data_access_logic.plot.timing import PLOT_END, PLOT_START, plot_span, plot_title, plots_select, start_order
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.query import common_query, expansion_query, world_creation_query
 from data_access_logic.summary_targets import SummaryTargets
 from db.schema import (
     CHARACTER_KIND_PERSON, Character, CharacterDay, CharacterLocation, CharacterMotivation, CharacterRelation,
     CharacterRoutine, Event, EventAction, EventCharacter, IdeaHistory, IdeaHistoryKnower,
-    Location, Origin, Plot, PlotCharacter,
+    Location, Origin, Plot, PlotCharacter, PlotLink,
 )
 from db.stamp import Stamp, active_calendar
 
@@ -531,13 +532,12 @@ def _arc_plot(plot: Plot) -> ArcPlot:
 
 def parent_arc(s: Session, plot_id: int, time: Stamp) -> ParentArc:
     """作者が置いたプロットと、その先祖(一番上まで)と、そのプロットの子のうちその日の前・後に近いものを上限まで。"""
-    chain: list[ArcPlot] = []
-    plot: Plot | None = common_query.get_row(s, Plot, plot_id)
-    while plot is not None and len(chain) < constants.ACT_ARC_DEPTH_LIMIT:
-        chain.insert(0, _arc_plot(plot))
-        plot = None if plot.parent_plot_id is None else s.get(Plot, plot.parent_plot_id)
+    # 近い先祖から上限まで。親がいくつもあれば、いくつもの流れを早い順に並べる
+    nearest = plot_chain(s, plot_id)[:constants.ACT_ARC_DEPTH_LIMIT]
+    chain = [_arc_plot(plot) for plot in sorted(nearest, key=start_order)]
     children = [child for child in s.scalars(
-        plots_select().where(Plot.parent_plot_id == plot_id, PLOT_START.is_not(None))
+        plots_select().join(PlotLink, PlotLink.child_plot_id == Plot.id)
+        .where(PlotLink.parent_plot_id == plot_id, PLOT_START.is_not(None))
         .options(selectinload(Plot.episodes)).order_by(PLOT_START, Plot.id)).all()]
     limit = constants.ACT_ARC_SIBLING_LIMIT
     arcs = [_arc_plot(child) for child in children]

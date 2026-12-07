@@ -174,7 +174,7 @@
           "choices": null,
           "default": null,
           "references": null,
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": null
         },
@@ -189,7 +189,7 @@
           "choices": null,
           "default": null,
           "references": null,
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": "時刻。話の付いたプロットでは話の時刻(話の題はプロットの名前)"
         },
@@ -204,7 +204,7 @@
           "choices": null,
           "default": null,
           "references": null,
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": null
         },
@@ -219,7 +219,7 @@
           "choices": null,
           "default": null,
           "references": "story",
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": "属する作品。章の話は章の作品に付け、書くときは親の作品の筋書きまでたどる"
         },
@@ -234,7 +234,7 @@
           "choices": null,
           "default": null,
           "references": "custom_stamp",
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": "この行と子の行の時刻を数える暦"
         },
@@ -309,7 +309,7 @@
           "choices": null,
           "default": null,
           "references": "location",
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": "場所"
         },
@@ -324,7 +324,7 @@
           "choices": null,
           "default": null,
           "references": "character",
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": "登場人物の id"
         },
@@ -369,7 +369,7 @@
           "choices": null,
           "default": null,
           "references": null,
-          "readonly": false,
+          "readonly": true,
           "create_only": false,
           "comment": null
         }
@@ -473,21 +473,6 @@
           "comment": null
         },
         {
-          "key": "parent_plot_id",
-          "type": "integer",
-          "nullable": true,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": "plot",
-          "readonly": false,
-          "create_only": false,
-          "comment": "上位のプロット(このプロットを含む大きな流れ)"
-        },
-        {
           "key": "location_id",
           "type": "integer",
           "nullable": true,
@@ -516,6 +501,21 @@
           "readonly": true,
           "create_only": false,
           "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+        },
+        {
+          "key": "parent_plot_ids",
+          "type": "id_list",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "side": false,
+          "choices": null,
+          "default": null,
+          "references": "plot",
+          "readonly": false,
+          "create_only": false,
+          "comment": "上位のプロット(このプロットを含む大きな流れ)の id"
         },
         {
           "key": "character_ids",

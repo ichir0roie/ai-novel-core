@@ -1977,16 +1977,12 @@
             ],
             "title": "End"
           },
-          "parent_plot_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Plot Id"
+          "parent_plot_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Parent Plot Ids"
           },
           "episode_ids": {
             "items": {
@@ -2036,7 +2032,7 @@
           "name",
           "start",
           "end",
-          "parent_plot_id",
+          "parent_plot_ids",
           "episode_ids",
           "story_id",
           "in_story",

@@ -67,10 +67,13 @@ def column_meta(column: Column, field: FieldInfo | None, section: bool = False, 
         readonly=readonly or column.primary_key, comment=column.comment)
 
 
-# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の画面で今までどおり直せるよう、話の入口が受けてプロットに書く。
+# 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の入口は受けてプロットに書くが、
+# 一つのプロットに話がいくつか付くので、画面ではプロットの画面で直し、話の画面では読むだけにする。
 # 題・時刻は欄の頭に、プロットの文・場所は後ろに置く
 _PLOT_HEAD_COLUMNS = {"title": Plot.__table__.c.name, "start": Plot.__table__.c.start, "end": Plot.__table__.c.end}
 _PLOT_COLUMNS = {"plot_text": Plot.__table__.c.text, "location_id": Plot.__table__.c.location_id}
+# 話の列のうち、画面で直さないもの
+_EPISODE_READONLY = {"letters", "plot_id", "story_id", "custom_stamp_id"}
 
 
 # 表の列でない欄のうち、フォームに出さないもの。人物の誕生・死亡は専用の列を持たず parameters の期間で表すので、
@@ -106,8 +109,8 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     model = spec.model
     sections = set(model.TEXT_COLUMNS)
     # 字数は本文から自動で数えるので、フォームでは直に書けない。出自は書き込むときに守り(`db/guard.py`)が決める
-    # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない
-    readonly_columns = {"origin", *({"letters", "plot_id"} if spec.name == "episode" else ())}
+    # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない。作品・暦はプロットに揃うので、プロットの側で直す
+    readonly_columns = {"origin", *(_EPISODE_READONLY if spec.name == "episode" else ())}
     # AI 生成前のプロットは、AI が書く本文とは並べず、左側の欄の下にスクロール欄で置く
     side_columns = {"plot_text"} if spec.name == "episode" else set()
     # 話の本文は小説の地の文なので、マークダウンとして解釈せずただのテキストとして扱う
@@ -122,14 +125,18 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
                            markdown=column.key not in plain_text_columns, side=column.key in side_columns)
         (long if meta.section else plain).append(meta)
     if spec.name == "episode":
-        head = [column_meta(column, create_fields.get(key)).model_copy(update={"key": key})
+        head = [column_meta(column, create_fields.get(key), readonly=True).model_copy(update={"key": key})
                 for key, column in _PLOT_HEAD_COLUMNS.items()]
         # id の後ろに置く
         plain = [*(meta for meta in plain if meta.key == "id"), *head, *(meta for meta in plain if meta.key != "id")]
         for key, column in _PLOT_COLUMNS.items():
-            meta = column_meta(column, create_fields.get(key), section=key == "plot_text", side=key in side_columns)
+            meta = column_meta(column, create_fields.get(key), section=key == "plot_text", side=key in side_columns,
+                               readonly=True)
             (long if meta.section else plain).append(meta.model_copy(update={"key": key}))
     extras = _extra_columns(spec)
+    if spec.name == "episode":
+        # 登場人物もプロットが持つ
+        extras = [meta.model_copy(update={"readonly": True}) if meta.key == "character_ids" else meta for meta in extras]
     return plain + [meta for meta in extras if not meta.section] + long + [meta for meta in extras if meta.section]
 
 

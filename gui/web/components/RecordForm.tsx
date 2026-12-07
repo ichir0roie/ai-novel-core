@@ -102,10 +102,11 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
     && !hidden?.includes(column.key));
   // 名前の欄は見出しで直し、id は見出しの横に出すので、フォームには並べない
   const titleColumn = columns.find((c) => c.key === meta.label_column && c.type === "string" && !c.section && !c.readonly);
-  // episode の登場人物(character_ids)は、通常のフォーム欄ではなく「time & place」の行のボタン
-  // (EpisodeCharacters。side の Related 経由)で編集するので、編集画面では二重に出さない
-  const plain = columns.filter((c) => !c.section && c !== titleColumn && c.key !== "id"
-    && !(mode === "edit" && meta.name === "episode" && c.key === "character_ids"));
+  // 名前の欄を直せない表(話の題はプロットが持つ)は、見出しに出すだけにする
+  const fixedTitleColumn = titleColumn || mode === "create" ? undefined
+    : meta.columns.find((c) => c.key === meta.label_column && c.readonly);
+  const fixedTitle = fixedTitleColumn ? ((value[fixedTitleColumn.key] as string | null) ?? "") : null;
+  const plain = columns.filter((c) => !c.section && c !== titleColumn && c.key !== "id");
   const textLeft = aside !== undefined;
   const sections = columns.filter((c) => c.section && !c.side && !textLeft);
   const sideSections = columns.filter((c) => c.section && (c.side || textLeft));
@@ -153,6 +154,7 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
                 onChange={(v) => set(titleColumn.key, v === "" && titleColumn.nullable ? null : v)}
               />
             )}
+            {fixedTitle !== null && <h1 className="title-fixed">{fixedTitle}</h1>}
             {titleHelp}
             {titleNote && <span className="hint">{titleNote}</span>}
           </div>
@@ -165,16 +167,16 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
                 <Spec hint={columnHint(column)}>{column.key}</Spec>
                 {column.required && <span className="hint">{T.required}</span>}
               </label>
-              {(meta.name === "episode" || meta.name === "event") && column.key === "character_ids" ? (
-                // 全人物のチェック欄は縦に長く、下のプロットを押し縮めるので、ボタンからモーダルで選ぶ。
-                // 並んだ名前を押すと、その人物を話・出来事の時刻の時点で見るモーダルを開く
+              {meta.name === "event" && column.key === "character_ids" ? (
+                // 全人物のチェック欄は縦に長く、下の本文を押し縮めるので、ボタンからモーダルで選ぶ。
+                // 並んだ名前を押すと、その人物を出来事の時刻の時点で見るモーダルを開く
                 <div className="episode-characters-field">
                   <EpisodeCharacters
                     characterIds={(value.character_ids as number[] | null) ?? []}
                     onChange={(ids) => set("character_ids", ids)}
-                    episodeStart={meta.name === "event" ? value.time : value.start}
+                    episodeStart={value.time}
                     episodeStoryId={value.story_id}
-                    modalTitle={meta.name === "event" ? T.episodeCharacters.eventModalTitle : undefined}
+                    modalTitle={T.episodeCharacters.eventModalTitle}
                   />
                 </div>
               ) : (

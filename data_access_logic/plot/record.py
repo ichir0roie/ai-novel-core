@@ -20,14 +20,16 @@ class PlotHead(Material):
     name: str
     start: Timestamp | None = None
     end: Timestamp | None = None
-    parent_plot_id: int | None = None
     location_id: int | None = None
 
 
 class PlotRecord(PlotHead):
-    LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Plot.plot_characters), selectinload(Plot.episodes))
+    LOAD_OPTIONS: ClassVar[tuple] = (
+        selectinload(Plot.parent_links), selectinload(Plot.plot_characters), selectinload(Plot.episodes))
 
     text: str
+    # 親のプロット(結んだ順)
+    parent_plot_ids: list[int] = []
     plot_characters: list[PlotCharacterLink] = Field(exclude=True)
     # プロットから作った話(id の順)
     episode_ids: list[int] = []
@@ -37,6 +39,7 @@ class PlotRecord(PlotHead):
     def _from_row(cls, value: Any) -> Any:
         if isinstance(value, Plot):
             return {**{key: getattr(value, key) for key in (*PlotHead.model_fields, "text", "plot_characters")},
+                    "parent_plot_ids": [link.parent_plot_id for link in value.parent_links],
                     "episode_ids": [episode.id for episode in value.episodes]}
         # API(`/api/steps`)が JSON にして返した形(`character_ids`)からも読み直せるように
         if isinstance(value, dict) and "plot_characters" not in value and "character_ids" in value:

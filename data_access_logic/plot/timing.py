@@ -19,6 +19,11 @@ def plots_select() -> Select[Plot]:
     return select(Plot)
 
 
+def start_order(plot: Plot) -> tuple[bool, Stamp | int, int]:
+    """プロットを始まりの早い順に並べる鍵。時刻の無いプロットは後ろに id 順。"""
+    return (plot.start is None, plot.start or 0, plot.id)
+
+
 def plot_span(plot: Plot) -> tuple[Stamp | None, Stamp | None]:
     """プロットのいつ(始まり、終わり)。"""
     return plot.start, plot.end

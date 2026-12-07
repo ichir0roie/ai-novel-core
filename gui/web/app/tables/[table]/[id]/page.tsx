@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import EpisodePlots from "@/components/EpisodePlots";
 import InstructionModal from "@/components/InstructionModal";
 import KnowledgeModal from "@/components/KnowledgeModal";
 import RecordForm from "@/components/RecordForm";
@@ -67,6 +68,9 @@ function receiveRelated(table: string, result: RecordResponse) {
   const storyIds = result.related?.story_character_ids;
   if (table === "episode" && Array.isArray(storyIds)) receiveStoryCharacterIds(result.record.story_id, storyIds as number[]);
 }
+
+/** 話の欄のうち、プロットが持つもの・プロットに揃うもの。フォームには並べず、閲覧専用のプロットのカード(`EpisodePlots`)に出す */
+const EPISODE_PLOT_KEYS = ["title", "start", "end", "story_id", "custom_stamp_id", "location_id", "character_ids", "plot_id", "plot_text"];
 
 /** 記録のページから戻る一覧。話は同じ作品で、スキル・モチベーションは同じ人物で絞った一覧に戻す。 */
 function listHref(table: string, record: Rec): string {
@@ -258,7 +262,7 @@ export default function RecordPage() {
             onChange={setValue}
             mode="edit"
           titleHelp={<PageHelp page={meta.name} help={T.help.record} extra={T.help.tables[table] ? [T.help.tables[table]] : []} />}
-            hidden={hasInstruction ? ["instruction"] : undefined}
+            hidden={[...(hasInstruction ? ["instruction"] : []), ...(table === "episode" ? EPISODE_PLOT_KEYS : [])]}
             onSave={() => void save(false)}
             onRefresh={refresh}
             sectionLabel={table === "episode" ? T.nameId(value.title, id) : undefined}
@@ -294,19 +298,20 @@ export default function RecordPage() {
               </>
             }
             side={
-              <Related
-                related={loaded.related ?? {}}
-                owner={{ table, id, label: T.nameId(loaded.label, id) }}
-                {...(table === "episode"
-                  ? {
-                      characterIds: (value.character_ids as number[] | null) ?? [],
-                      onChangeCharacterIds: (ids: number[]) => setValue({ ...value, character_ids: ids }),
-                      episodeStart: value.start,
-                      // 地図は保存した行から引くので、作品も保存した値で渡す
-                      episodeStoryId: loaded.record.story_id,
-                    }
-                  : {})}
-              />
+              <>
+                <Related
+                  related={loaded.related ?? {}}
+                  owner={{ table, id, label: T.nameId(loaded.label, id) }}
+                  episodeStoryId={table === "episode" ? loaded.record.story_id : undefined}
+                />
+                {table === "episode" && (
+                  <EpisodePlots
+                    plots={(loaded.related?.plot_chain as Rec[] | undefined) ?? []}
+                    episodeId={Number(id)}
+                    episodeStart={loaded.record.start}
+                  />
+                )}
+              </>
             }
             aside={
               table === "story" ? (
@@ -346,11 +351,6 @@ export default function RecordPage() {
                         {T.plotEpisode.open(episodeId)}
                       </button>
                     ))}
-                  {table === "episode" && (
-                    <button onClick={(e) => openPage(`/tables/plot/${loaded.record.plot_id}`, e)}>
-                      {T.plotEpisode.openPlot}
-                    </button>
-                  )}
                   {table === "character" && (
                     // 自分の芯・来歴の知る相手も直すので、画面の編集中の値と食い違わないよう保存してから開く
                     <button onClick={() => setOrganizing(true)} disabled={busy || dirty} title={dirty ? T.knowledge.openDisabled : undefined}>

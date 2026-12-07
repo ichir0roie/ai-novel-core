@@ -137,7 +137,7 @@ class ArcPlot(Material):
 class ParentArc(BaseModel):
     """作者が置いたプロットの筋。記録する段が逆らわないように読む。"""
 
-    # 一番上の先祖から作者が置いたプロットまでの順
+    # 作者が置いたプロットと、その先祖(親はいくつも持てる)。始まりの早い順
     chain: list[ArcPlot]
     # 作者が置いたプロットの子のうち、その日より前・後に置かれたもの(時刻の順)
     before: list[ArcPlot] = []
@@ -147,7 +147,7 @@ class ParentArc(BaseModel):
         def rows(plots: list[ArcPlot]) -> list[dict[str, Any]]:
             return [{"名前": plot.name, "時刻": None if plot.time is None else str(plot.time),
                      "終わり": None if plot.end is None else str(plot.end), "筋": plot.text} for plot in plots]
-        return {"作者が置いたプロットと、その上のプロット(大きい順)": rows(self.chain),
+        return {"作者が置いたプロットと、その上のプロット(早い順)": rows(self.chain),
                 "そのプロットの下で、その日より前に置かれたプロット": rows(self.before),
                 "そのプロットの下で、その日より後に置かれたプロット": rows(self.after)}
 

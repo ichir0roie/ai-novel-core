@@ -16,7 +16,7 @@ from data_access_logic.episode.caster import candidate_characters
 from data_access_logic.episode.mentions import cast_characters, mentioned_in
 from data_access_logic.episode.models import (
     BriefEpisode, BriefEventLink, CastEpisodesSerialized, CastingEpisode, EpisodeBriefSerialized, EpisodeCastingSerialized,
-    StoryMaterial,
+    StoryMaterial, UpperPlot,
 )
 from data_access_logic.episode.material import known_locations, load_episode, location_events
 from data_access_logic.episode.event_links import links_select
@@ -25,6 +25,8 @@ from data_access_logic.idea.context import resolve_ideas
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.idea.whole import whole_ideas
 from data_access_logic.location.reading import location_path_at
+from data_access_logic.plot.chain import plot_chain
+from data_access_logic.plot.timing import start_order
 from data_access_logic.query import common_query
 from data_access_logic.style_preference.extras import episode_style
 from data_access_logic.material import Material
@@ -91,9 +93,11 @@ def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> Epi
     mentioned = mentioned_in(episode)
     context = resolve_ideas(s, keywords, location_id, time, names_only=True)
     idea_ids = [*(related.idea.id for related in context.related), *(candidate.id for candidate in context.candidates)]
+    upper_plots = sorted(plot_chain(s, episode.plot_id, with_self=False), key=start_order)
     return EpisodeBriefSerialized(
         story=StoryMaterial.model_validate(episode.story),
         main_episode=main_episode,
+        upper_plots=[UpperPlot.model_validate(plot) for plot in upper_plots],
         locations=location_path_at(s, location_id, time) if location_id is not None else [],
         cast=cast_of(s, characters, time),
         mentioned=mentioned_of(mentioned, time),

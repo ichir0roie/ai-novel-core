@@ -8,7 +8,7 @@ description: 作者モード(世界の展開)。作者(ユーザ)が一言(「�
 - 合図: 「ex<作品id> <一言>」は、その作品の枝として一言を展開する。「ex <一言>」は作品を限らずに展開する。「ex<作品id>」だけなら、作品を読み込んで整理し(下の 1)、そのあとのメッセージを一言として受ける
 - 作者の一言が本筋の正。AI が足した行はその肉付けで、作者の一言と作者の行に合わせて直してよい
 - **作者の行(出自 `user`)には AI の書き手で触れない**。守り(`db/guard.py`)が止める。作者の行を直すのは、案を作者が認めてから、作者の書き手で(下の 3)
-- 話の本文(`main_text`)は書かない・直さない。AI は話・作品を作らない(守りが止める)。筋はプロット(`plot`)で持つ: 大きな筋を親のプロット(`start` / `end` で期間)、場面を子のプロット(`parent_plot_id`)にする。出来事(`event`)は人物を動かした記録なので、展開では足さない・直さない(人物を動かすのはスキル `generate-event`)。本文に進むのは、作者が「ep<話id>」を頼んだときだけ
+- 話の本文(`main_text`)は書かない・直さない。AI は話・作品を作らない(守りが止める)。筋はプロット(`plot`)で持つ: 大きな筋を親のプロット(`start` / `end` で期間)、場面を子のプロット(`parent_plot_ids`。一つの場面がいくつかの流れに属すなら、親をいくつも結ぶ)にする。出来事(`event`)は人物を動かした記録なので、展開では足さない・直さない(人物を動かすのはスキル `generate-event`)。本文に進むのは、作者が「ep<話id>」を頼んだときだけ
 - 作者に尋ねずに AI の行を入れる(認めを待たない)。合わなければ作者が展開ごと取り消す(下の 4)
 
 ## 書き手と展開の id
@@ -46,7 +46,7 @@ with writing('ai', <展開id>):
 | これまでの一言を読む | `expansion.list_expansions.ListExpansions` `{'mode': 'author', 'status': 'done', 'limit': 200}` の `prompt` | 作者の一言はどれも本筋の正 |
 | 関わる行を引く | `world.search_world.SearchWorld` `{'words': [<語と言い換え>], 'story_id': …}` | 当たった行の `origin` で、AI が直せる行か作者の行かが分かる |
 | 設定(アイデア) | `idea.resolve_ideas.ResolveIdeas`(当たらない語は候補として足す)・`CommitIdea` / `UpdateIdea`(AI の行だけ)・呼び名を足すのは `idea.append_history.AppendIdeaHistory` | 人名・場所の名前は足さない |
-| プロット(筋) | `plot.commit_plot.CommitPlot`(足す・直す。AI の書き手は AI のプロットだけ直せる)・`plot.delete_plot.DeletePlot`(AI の行だけ)・`plot.read_plots.ReadPlots`(作品のプロットを時刻の順に) | db だけの入口。筋の親のプロットを先に足し、場面はその `parent_plot_id` で子にする。登場人物を結ぶと、人物モードはその時間をプロットの予定で埋める |
+| プロット(筋) | `plot.commit_plot.CommitPlot`(足す・直す。AI の書き手は AI のプロットだけ直せる)・`plot.delete_plot.DeletePlot`(AI の行だけ)・`plot.read_plots.ReadPlots`(作品のプロットを時刻の順に) | db だけの入口。筋の親のプロットを先に足し、場面は `parent_plot_ids` に親を並べて子にする(渡すと親をまるごと置き換える)。登場人物を結ぶと、人物モードはその時間をプロットの予定で埋める |
 | 人物 | `character.generate_character.GenerateCharacter`(`plot_text` に主張を渡す)・`CommitCharacter`・来歴を足すのは `character.append_history.AppendCharacterHistory`・AI の来歴の行を一つ直すのは `character.update_history.UpdateCharacterHistory`(行の id で指す)・`UpdateCharacter`(AI の人物だけ。配列はまるごと置き換わる) | 作者の人物には来歴の行を足すだけ(`AppendCharacterHistory`) |
 | 関係 | `CommitCharacterRelation`・来歴は `character.append_relation_history.AppendRelationHistory` | 間柄が変わるなら `end` で区切った新しい関係の行 |
 | 場所 | `CommitLocation`・来歴は `location.append_history.AppendLocationHistory` | |

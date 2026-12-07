@@ -16,7 +16,9 @@ class PlotForm(Form):
     text: str | None = None
     start: Timestamp | None = None
     end: Timestamp | None = None
-    parent_plot_id: Annotated[int | None, References("plot")] = Field(default=None, description="上位のプロット")
+    # 渡すと親のプロットをまるごと置き換える。一つの場面がいくつかの流れに属すこともある
+    parent_plot_ids: Annotated[list[int] | None, References("plot")] = Field(
+        default=None, description="上位のプロット(このプロットを含む大きな流れ)の id")
     location_id: Annotated[int | None, References("location")] = None
     # 渡すと登場人物をまるごと置き換える
     character_ids: Annotated[list[int] | None, References("character")] = Field(default=None, description="登場人物の id")

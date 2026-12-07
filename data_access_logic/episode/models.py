@@ -98,6 +98,14 @@ class BriefEpisode(EpisodeBase):
     viewpoint_character: CharacterMaterial | None = None
 
 
+class UpperPlot(Material):
+    id: int
+    name: str
+    start: Stamp | None = None
+    end: Stamp | None = None
+    text: str
+
+
 class BriefLinkedEvent(EventSource):
     id: int
     location: LocationMaterial | None = None
@@ -118,6 +126,8 @@ def _linked_event(link: BriefEventLink) -> dict[str, Any]:
 class EpisodeBrief(Material):
     story: StoryMaterial
     main_episode: BriefEpisode
+    # 話のプロットの先祖(親はいくつも持てる)。始まりの早い順で、時刻の無いものは後ろ
+    upper_plots: list[UpperPlot]
     # 話の場所とその親。広い順。来歴は話の時刻の年まで
     locations: list[LocationLine]
     cast: list[CastMaterial]
@@ -134,6 +144,11 @@ class EpisodeBrief(Material):
     event_links: list[BriefEventLink]
     # 書き方の決まり(世界ごとの文体 `style_preference` と作品・話の指示)
     guide: str
+
+
+def _upper_plot(plot: UpperPlot) -> dict[str, Any]:
+    return {"プロットid": plot.id, "名前": plot.name, "時刻": None if plot.start is None else str(plot.start),
+            "終わり": None if plot.end is None else str(plot.end), "筋": plot.text}
 
 
 def _place(location: LocationMaterial) -> dict[str, Any]:
@@ -174,6 +189,7 @@ class EpisodeBriefSerialized(EpisodeBrief):
                 "登場人物": [self._member(member) for member in self.cast],
                 "名前だけ出る人物": [self._member(member) for member in self.mentioned],
                 "設定": [{"アイデアid": whole.idea.id, **whole_idea_for_prompt(whole)} for whole in self.ideas],
+                "上位のプロット(早い順)": [_upper_plot(plot) for plot in self.upper_plots],
                 "プロット": episode.plot_text,
                 "今の本文": episode.main_text,
             },

@@ -23,6 +23,7 @@ from data_access_logic.query.world_search_query import SearchedTable
 from data_access_logic.world.record import LinkedRow, WorldHit, WorldHits
 from db.schema import (
     Base, Character, CharacterLocation, CharacterRelation, Episode, Event, EventCharacter, Location, Plot,
+    PlotLink,
 )
 
 # 抜き書きに語の前後を何字ずつ添えるか
@@ -92,8 +93,9 @@ def _linked(s: Session, row: Base) -> list[LinkedRow]:
             linked = [_ref(episode, "話") for episode in s.scalars(select(Episode).where(Episode.plot_id == row.id)).all()]
             if row.location_id is not None:
                 linked.append(_ref(s.get_one(Location, row.location_id), "場所"))
-            if row.parent_plot_id is not None:
-                linked.append(_ref(s.get_one(Plot, row.parent_plot_id), "親のプロット"))
+            parents = s.scalars(select(Plot).join(PlotLink, PlotLink.parent_plot_id == Plot.id)
+                                .where(PlotLink.child_plot_id == row.id).order_by(PlotLink.id)).all()
+            linked += [_ref(parent, "親のプロット") for parent in parents]
             return linked
         case _:
             return []

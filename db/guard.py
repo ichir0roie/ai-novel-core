@@ -31,7 +31,7 @@ AI_FORBIDDEN_TABLES = frozenset({
     "personality_level",
 })
 # 人物モードが足す・直すこともできない表。プロットは作者と作者モードの AI が組み、人物は出来事で動く
-AI_APPEND_FORBIDDEN_TABLES = frozenset({"plot", "plot_character"})
+AI_APPEND_FORBIDDEN_TABLES = frozenset({"plot", "plot_link", "plot_character"})
 # 守りも記録もしない表(本文から作り直す派生と、展開の記録そのもの)
 UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion", "expansion_change", "expansion_conflict"})
 # 人物モードが直してよい列。終わりを付ける(空なら時刻を入れ、入っていればそれより前に早める)ことだけを許す

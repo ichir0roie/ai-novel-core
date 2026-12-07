@@ -289,6 +289,7 @@ a.button-link:hover { border-color: var(--accent); }
   .section-open { display: flex; }
   .section-full { display: none; }
   .record-side .field.section.side:has(> .section-open) { min-height: 0; }
+  .plot-cards { flex: none; overflow: visible; }
 }
 
 /* 保存系のボタンを、左の欄の一番下に置く(フロートさせず、通常の流れの末尾) */
@@ -440,8 +441,24 @@ a.button-link:hover { border-color: var(--accent); }
 .related ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
 .related.context-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.6rem 1.1rem; }
 .related.context-bar .context-title { color: var(--muted); font-size: 0.85rem; margin-right: 0.3rem; }
-/* 話のページの登場人物ごとの関係(EpisodeCharacterRelations)は、ボタンの行の下に一行を取って並べる */
-.related.context-bar > :is(.episode-sheet-characters, .status) { flex-basis: 100%; }
+/* 話のページのプロットのカード(EpisodePlots)。閲覧専用。話のプロットと先祖のプロットを近い順に並べ、
+   左の欄の残りの高さを使って中でスクロールする(保存のボタンを見るのに左の欄ごとスクロールしなくてよい) */
+.plot-cards { flex: 1 1 24rem; min-height: 18rem; overflow: auto; display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
+.plot-cards-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.plot-cards-head .hint { font-size: 0.8rem; }
+.panel.plot-card { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0.7rem 1rem; flex: none; }
+.panel.plot-card.own { border-color: var(--accent); }
+.plot-card-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.plot-card-head .spacer { flex: 1; }
+.plot-card-head button { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
+.plot-card-depth { color: var(--muted); font-size: 0.8rem; }
+.plot-card.own .plot-card-depth { color: var(--accent); }
+.plot-card-title { font-weight: 700; }
+.plot-card-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0; align-items: baseline; }
+.plot-card-facts dt { color: var(--muted); font-size: 0.8rem; }
+.plot-card-facts dd { margin: 0; }
+.panel.plot-card div.plot-card-text { flex: none; min-height: 0; cursor: default; background: var(--bg); overflow: visible; }
+.panel.plot-card div.plot-card-text:hover { border-color: var(--line); }
 .episode-characters-field { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .episode-characters-summary { color: var(--muted); font-size: 0.85rem; }
 /* 登場人物の名前。押すと人物のモーダル(CharacterSheetModal)を開く */
@@ -790,6 +807,8 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-links path { fill: none; pointer-events: stroke; cursor: pointer; }
 .overview-link { stroke: color-mix(in srgb, var(--accent) 55%, var(--muted)); stroke-width: 1.5; }
 .overview-link-hit { stroke: transparent; stroke-width: 10; }
+/* 札を置いた親でない、ほかの親への線 */
+.overview-links g.other .overview-link { stroke-dasharray: 5 4; }
 .overview-links g:hover .overview-link, .overview-links g.picked .overview-link { stroke: var(--danger); stroke-width: 2.5; }
 .overview-link-menu {
   position: absolute; z-index: 4; display: flex; gap: 0.4rem; align-items: center; padding: 0.3rem 0.5rem; transform: translate(8px, 8px);
