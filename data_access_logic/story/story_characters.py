@@ -21,8 +21,8 @@ def story_character_ids(s: Session, story_id: int) -> list[int]:
         select(PlotCharacter.character_id).join(Plot, Plot.id == PlotCharacter.plot_id)
         .where(Plot.story_id.in_(story_ids), PlotCharacter.mentioned.is_(False))).all())
     since, until = s.execute(
-        select(func.min(Episode.start), func.max(func.coalesce(Episode.end, Episode.start)))
-        .where(Episode.story_id.in_(story_ids))).one()
+        select(func.min(Plot.start), func.max(func.coalesce(Plot.end, Plot.start))).join(Episode, Episode.plot_id == Plot.id)
+        .where(Plot.story_id.in_(story_ids))).one()
     if since is not None and until is not None:
         counts.update(s.scalars(
             select(EventCharacter.character_id).join(Event, Event.id == EventCharacter.event_id)

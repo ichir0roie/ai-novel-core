@@ -221,7 +221,7 @@
           "references": "story",
           "readonly": true,
           "create_only": false,
-          "comment": "属する作品。章の話は章の作品に付け、書くときは親の作品の筋書きまでたどる"
+          "comment": "属する作品(章)"
         },
         {
           "key": "custom_stamp_id",

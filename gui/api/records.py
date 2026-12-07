@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, Field, SerializeAsAny, model_serializer
-from sqlalchemy import Column, ColumnElement, func, inspect as sa_inspect, or_, select
+from sqlalchemy import ColumnElement, func, inspect as sa_inspect, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import InstrumentedAttribute, Session, joinedload
 
@@ -133,8 +133,11 @@ def reference_labels(s: Session, spec: TableSpec, records: list[Material]) -> La
             ids = {getattr(record, column.key) for record in records} - {None}
             wanted.setdefault(foreign_key.column.table.name, {})[column.key] = ids
     if spec.model is Episode:
-        wanted.setdefault("location", {})["location_id"] = {
-            record.location_id for record in records if isinstance(record, EpisodeRecord)} - {None}
+        # 作品・暦・場所は話のプロットの列
+        episodes = [record for record in records if isinstance(record, EpisodeRecord)]
+        wanted.setdefault("story", {})["story_id"] = {record.story_id for record in episodes}
+        wanted.setdefault("custom_stamp", {})["custom_stamp_id"] = {record.custom_stamp_id for record in episodes} - {None}
+        wanted.setdefault("location", {})["location_id"] = {record.location_id for record in episodes} - {None}
     if spec.model in (Event, Episode):
         wanted.setdefault("character", {})["character_ids"] = {
             id_ for record in records if isinstance(record, (EventRecord, EpisodeRecord)) for id_ in record.character_ids}
@@ -151,7 +154,7 @@ def reference_labels(s: Session, spec: TableSpec, records: list[Material]) -> La
     return labels
 
 
-def _filter_value(column: Column, value: str) -> Any:
+def _filter_value(column: ColumnElement[Any], value: str) -> Any:
     if value == "null":
         return None
     python_type = getattr(column.type, "python_type", str)
@@ -197,6 +200,9 @@ def list_records(s: Session, spec: TableSpec, q: str | None, limit: int, offset:
         conditions.append(_search_condition(spec, q))
     for key, value in filters.items():
         column = model.__table__.columns.get(key)
+        # 話の作品・暦は話のプロットの列を写した属性(`Episode.story_id` など)で、列ではないが絞れる
+        if column is None and isinstance(sa_inspect(model).all_orm_descriptors.get(key), hybrid_property):
+            column = getattr(model, key)
         if column is None or value == "":
             continue
         parsed = _filter_value(column, value)

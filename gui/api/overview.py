@@ -53,10 +53,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
     """`since`〜`until` に掛かる話・プロットと出来事。省いた端は章の話・プロットの始まり・終わり。画面は章の期間だけを軸に並べる"""
     story = common_query.get_row(s, Story, story_id)
     chapter_ids = common_query.descendant_story_ids(s, story_id)
-    spans = [*s.execute(select(Episode.start, Episode.end)
-                        .where(Episode.story_id.in_(chapter_ids), Episode.start.is_not(None))).all(),
-             *s.execute(select(Plot.start, Plot.end)
-                        .where(Plot.story_id.in_(chapter_ids), Plot.start.is_not(None))).all()]
+    # 話の時刻は話のプロットの時刻なので、プロットだけを見る
+    spans = s.execute(select(Plot.start, Plot.end).where(Plot.story_id.in_(chapter_ids), Plot.start.is_not(None))).all()
     chapter_since, chapter_until = _window([(start, end) for start, end in spans if start is not None])
     since = since or chapter_since
     until = until or chapter_until

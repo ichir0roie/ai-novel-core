@@ -179,10 +179,10 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「展開を始める・終える」「展開の一覧」「展開を取り消して」 | `expansion.start_expansion.StartExpansion(expansion)` / `finish_expansion.FinishExpansion(expansion)` / `list_expansions.ListExpansions(limit=50, status=None, mode=None, actor_id=None)` / `read_expansion.ReadExpansion(expansion_id)` / `revert_expansion.RevertExpansion(expansion_id)`。食い違いは `add_conflict.AddConflict(conflict)`(作者の行にだけ) / `resolve_conflict.ResolveConflict(conflict)`(下の「世界の展開」) |
 | 「生成した出来事が作者の行(緑)になっている」「AI の行に戻して」 | `expansion.restore_ai_origin.RestoreAiOrigin(table_name, row_ids)`。展開が足した記録(`expansion_change` の add)の残る行のうち、作者の直しで出自が user になった行を ai に戻す(展開の取り消しと同じ書き方で、守り・記録は通らない)。記録の無い行・行の無い id・もう ai の行は、わけを添えて飛ばす |
 | 「この話を推敲して」「初登場キャラの描写を厚くして」 | スキル `revise-episode`。このセッションの Claude が `ReadEpisodeBrief` で材料を読んで自分で書き直し、`ReviseEpisode` で確定する(指示はプロットの「## 推敲」の節に積む。登場人物・場所が変わるなら、書く前に `CastEpisode` で結び直して材料を読み直す) |
-| 「本文を確定する」「話のプロットを入れる」 | `episode.commit_episode.CommitEpisode(episode)`。`id` を渡せばその話を直し(渡した欄だけ)、省けば `plot_id` のプロットから新しい話を作る(作品・暦はプロットのもの。話はいつもプロットを一つ持ち、付け替えない。一つのプロットに話がいくつか付くこともある)。話の題・時刻(`title`・`start`・`end`)は話のプロットの名前・時刻で、渡すとプロットに書く。`main_text` は渡したまま入れる(改行・記号を整え直さない)。話に番号は無く、作品の中では `start` の順に並ぶ(`start` の無い話は後ろに id 順)。あいだに話を足すときは、前後の話のあいだの `start` を付ける。db だけの入口で、確定のあとに AI を回さない(世界への反映は下の「本文を世界に反映する」) |
+| 「本文を確定する」「話のプロットを入れる」 | `episode.commit_episode.CommitEpisode(episode)`。`id` を渡せばその話を直し(渡した欄だけ)、省けば `plot_id` のプロットから新しい話を作る(作品・暦はプロットのもの。話はいつもプロットを一つ持ち、付け替えない。一つのプロットに話がいくつか付くこともある)。話の題・時刻・作品・暦(`title`・`start`・`end`・`story_id`・`custom_stamp_id`)は話のプロットの列で、渡すとプロットに書く(同じプロットのほかの話も変わる)。`main_text` は渡したまま入れる(改行・記号を整え直さない)。話に番号は無く、作品の中では `start` の順に並ぶ(`start` の無い話は後ろに id 順)。あいだに話を足すときは、前後の話のあいだの `start` を付ける。db だけの入口で、確定のあとに AI を回さない(世界への反映は下の「本文を世界に反映する」) |
 | 「本文を世界に反映する」「話の差分を入れて」 | 本文を確定したあと、登場人物ごとの差分(この話で起きたこと・知ったことの来歴、知り合った相手との関係、身に着けた・外した装い、移った住まい)とセリフを入れる(下の「話の差分」)。手番を回した話は `tool.episode_session apply --episode <id>`(人物役が `close` で書いた差分と手番のセリフを、db だけの入口 `episode.apply_outcomes.ApplyOutcomes(episode_id, outcomes, speeches=None, motivations=None)` で入れる)。手番を回していない話は `episode.reflect_episode.ReflectEpisode(episode_id)`(AI が本文から差分を一度に書いて同じ入れ方で入れる。セリフは本文から拾わない) |
 | 「本文だけを推敲して確定する」     | `episode.revise_episode.ReviseEpisode(episode=EpisodeReviseForm(id=…, main_text=…, plot_text=None, title=None))`。本文のある話の本文(と、渡せばプロット・題)だけを直す。時刻・登場人物・場所は変えない。確定のあとに AI を回さない(db だけの入口)。差分は入れないので、登場人物の居場所・関係も本文から動かない(昔の話を直しても、今の居場所が戻らない) |
-| 「話を別の作品(章)へ移して」       | `episode.move_episodes.MoveEpisodes(episode_ids, story_id)`。話の作品を付け替える。本文・要約はそのまま |
+| 「話を別の作品(章)へ移して」       | `episode.move_episodes.MoveEpisodes(episode_ids, story_id)`。話の作品は話のプロットの作品なので、プロットごと移す(同じプロットのほかの話も移る)。本文・要約はそのまま |
 | 「話の時刻・作品をまとめて直して」   | `RunBatch` に、話ごとの `episode.commit_episode.CommitEpisode` のリクエスト(`{'episode': {'id': …, 'start': …, 'end': …, 'story_id': …}}`)を並べて渡す(上の「まとめて直して」) |
 | 「話を消して」                       | `episode.delete_episode.DeleteEpisode(episode_id)`。登場人物・踏まえたアイデアとの中間テーブルの行も消す。本文から足した出来事・アイデアの候補・差分(来歴・関係・装い)は残るので、要らなければ別に消す |
 | 「この場所・この時の出来事を起こして」「ヴァレンツァで1579/03/02に〇〇な場面」 | `event.generate_event.GenerateEvent(event=EventForm(location_id=…, time=…, name="〇〇な場面"))`。当事者はその時刻にそこにいて手の空いたサブキャラクターから選ぶ(下の「出来事の生成」)。当事者を決めるなら `character_ids` |
@@ -511,7 +511,7 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 - `CommitEvent` / `UpdateEvent` は確定したあとに毎回、その場での要約(`event_summary`。本文が変わっていれば作り直す)を行う。
   出来事の種は、いまは確定のあとに抜き出さない(下の「出来事の生成・話の材料」)。要約の取りこぼしは `RefreshGeneratedContent` が拾う
 - 話は `episode` テーブルに一話一行で持つ。本文(AI か作者が書く、投稿する本文。`main_text`)・時期(`start` / `end`)・
-  視点(`viewpoint_character_id`)を持ち、題・時刻・プロット・場所・登場人物は、話のプロット(`plot`。`episode.plot_id`)が持つ
+  視点(`viewpoint_character_id`)を持ち、題・時刻・作品・暦・プロット・場所・登場人物は、話のプロット(`plot`。`episode.plot_id`)が持つ
   (下の「話のプロット」)。話の入口・レコードの `plot_text` / `location_id` / `character_ids` / `mentioned_character_ids` は、
   話のプロットの文・場所・登場人物を写したもの。字数(`letters`)は本文から数える。書いたモデル・effort は db に残さない
   (選択肢はその場の Claude 呼び出しにだけ効く)
@@ -616,7 +616,7 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 **話のプロット**: プロットは `plot` に持つ。話の中身の筋も、話にしない世界の動き・章の流れも同じ形で、親子(`plot_link` の `parent_plot_id`・`child_plot_id`)で組む。一つの場面がいくつかの流れに属すこともあるので、親はいくつも持てる(輪は作らない)。話の本文の材料(`ReadEpisodeBrief`)には、話のプロットの先祖を「上位のプロット」として始まりの早い順に渡す。
 話はプロットから作り(`episode.plot_id`)、話の付かないプロットも、話がいくつか付くプロットもある(同じプロットの話は題・時刻を共にする)。プロットは文(`text`)・場所(`location_id`)・登場人物と名前だけ出る人物
 (`plot_character`)を持ち、話の入口(`CommitEpisode` の `plot_text`・`location_id`・`character_ids`、`CastEpisode`)は話のプロットに書く
-(話はいつもプロットから作り(`CommitEpisode` の `plot_id`)、プロットの無い話は無い。話の題・時刻もプロットの名前・時刻に持ち、`Episode.title`・`start`・`end` はプロットの列を読み書きする属性(問い合わせの中ではプロットを引く副問い合わせ)。話が付いている間はプロットを消せず、話を消してもプロットは話の付かないプロットとして残る)。
+(話はいつもプロットから作り(`CommitEpisode` の `plot_id`)、プロットの無い話は無い。話の題・時刻・作品・暦もプロットの名前・時刻・作品・暦に持ち、`Episode.title`・`start`・`end`・`story_id`・`custom_stamp_id` はプロットの列を読み書きする属性(問い合わせの中ではプロットを引く副問い合わせ。`episode` を FROM に持たない問い合わせでは相関が外れるので、集計はプロットの列を `Episode` と join して引く)。話が付いている間はプロットを消せず、話を消してもプロットは話の付かないプロットとして残る)。
 話の付いたプロットのいつも、付かないプロットのいつも、プロットの時刻(`start` / `end`)を使う(`data_access_logic/plot/timing.py`)。
 人物モード(`SimulateDay`)は、その日に始まるプロット(話の付かないものも)の登場人物の時間を予定で埋め、記録する段に前後
 `constants.ACT_NARRATOR_EPISODE_DAYS` 日のプロットを渡して逆らわせない(遠くのプロットは見ない)。

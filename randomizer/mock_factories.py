@@ -275,12 +275,12 @@ class EpisodeFactory(_ModelFactory):
         model = Episode
 
     class Params:
-        # 題・時刻は話のプロットが持つ
+        # 作品・題・時刻は話のプロットが持つ
+        story_id = _pool(Story, "StoryFactory")
         title = factory.Faker("sentence", nb_words=4, locale=_LOCALE)
         start = _optional_stamp()
         end = _end_after_start()
 
-    story_id = _pool(Story, "StoryFactory")
     main_text = _text()
     viewpoint_character_id = _pool(Character, "CharacterFactory", p_none=0.3)
     # 話はプロットから作るので、話ごとにプロットを一つ足して結ぶ

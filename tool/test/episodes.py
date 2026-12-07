@@ -12,16 +12,16 @@ from db.schema import Episode, Plot, PlotCharacter
 def episode_with_plot(s: Session, story_id: int, title: str, plot_text: str = "", location_id: int | None = None,
                       character_ids: Iterable[int] = (), mentioned_ids: Iterable[int] = (),
                       **episode_columns: Any) -> Episode:
-    """`episode_columns` は話の列(`main_text`・`custom_stamp_id`・`viewpoint_character_id` など)。
-    題・時刻(`start`・`end`)は話のプロットに書く。"""
+    """`episode_columns` は話の列(`main_text`・`viewpoint_character_id` など)。
+    時刻(`start`・`end`)と暦(`custom_stamp_id`)は話のプロットに書く。"""
     start, end = episode_columns.pop("start", None), episode_columns.pop("end", None)
     plot = Plot(story_id=story_id, name=title, text=plot_text, location_id=location_id, start=start, end=end,
-                custom_stamp_id=episode_columns.get("custom_stamp_id"),
+                custom_stamp_id=episode_columns.pop("custom_stamp_id", None),
                 plot_characters=[*(PlotCharacter(character_id=id_) for id_ in character_ids),
                                  *(PlotCharacter(character_id=id_, mentioned=True) for id_ in mentioned_ids)])
     s.add(plot)
     s.flush()
-    episode = Episode(story_id=story_id, plot_id=plot.id, **episode_columns)
+    episode = Episode(plot_id=plot.id, plot=plot, **episode_columns)
     s.add(episode)
     s.flush()
     return episode

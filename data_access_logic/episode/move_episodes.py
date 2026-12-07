@@ -19,8 +19,7 @@ class MoveEpisodes(CommitEntrypoint):
         common_query.get_row(s, Story, self.story_id)
         for episode_id in self.episode_ids:
             common_query.get_row(s, Episode, episode_id)
-        s.execute(update(Episode).where(Episode.id.in_(self.episode_ids)).values(story_id=self.story_id))
-        # 話のプロットも同じ作品へ移す(題・時刻・登場人物はプロットが持つ)
+        # 話の作品は話のプロットの作品なので、プロットを移す
         s.execute(update(Plot).where(Plot.id.in_(select(Episode.plot_id).where(Episode.id.in_(self.episode_ids))))
                   .values(story_id=self.story_id))
         rows = s.scalars(select(Episode).where(Episode.id.in_(self.episode_ids))

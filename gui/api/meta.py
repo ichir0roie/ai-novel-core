@@ -69,11 +69,12 @@ def column_meta(column: Column, field: FieldInfo | None, section: bool = False, 
 
 # 話の欄のうち、話のプロット(`plot`)の列を写して出すもの。話の入口は受けてプロットに書くが、
 # 一つのプロットに話がいくつか付くので、画面ではプロットの画面で直し、話の画面では読むだけにする。
-# 題・時刻は欄の頭に、プロットの文・場所は後ろに置く
-_PLOT_HEAD_COLUMNS = {"title": Plot.__table__.c.name, "start": Plot.__table__.c.start, "end": Plot.__table__.c.end}
+# 題・時刻・作品・暦は欄の頭に、プロットの文・場所は後ろに置く
+_PLOT_HEAD_COLUMNS = {"title": Plot.__table__.c.name, "start": Plot.__table__.c.start, "end": Plot.__table__.c.end,
+                      "story_id": Plot.__table__.c.story_id, "custom_stamp_id": Plot.__table__.c.custom_stamp_id}
 _PLOT_COLUMNS = {"plot_text": Plot.__table__.c.text, "location_id": Plot.__table__.c.location_id}
 # 話の列のうち、画面で直さないもの
-_EPISODE_READONLY = {"letters", "plot_id", "story_id", "custom_stamp_id"}
+_EPISODE_READONLY = {"letters", "plot_id"}
 
 
 # 表の列でない欄のうち、フォームに出さないもの。人物の誕生・死亡は専用の列を持たず parameters の期間で表すので、
@@ -109,7 +110,7 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     model = spec.model
     sections = set(model.TEXT_COLUMNS)
     # 字数は本文から自動で数えるので、フォームでは直に書けない。出自は書き込むときに守り(`db/guard.py`)が決める
-    # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない。作品・暦はプロットに揃うので、プロットの側で直す
+    # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない
     readonly_columns = {"origin", *(_EPISODE_READONLY if spec.name == "episode" else ())}
     # AI 生成前のプロットは、AI が書く本文とは並べず、左側の欄の下にスクロール欄で置く
     side_columns = {"plot_text"} if spec.name == "episode" else set()

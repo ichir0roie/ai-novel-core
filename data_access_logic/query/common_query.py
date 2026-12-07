@@ -44,7 +44,8 @@ def span(when: Stamp | str | int) -> tuple[Stamp, Stamp]:
 def resolve_time(s: Session, when: Stamp | str | None, story: Story | None) -> tuple[Stamp, Stamp]:
     if when is not None:
         return span(when)
-    latest = s.scalar(select(func.max(Episode.start)).where(Episode.story_id == story.id)) if story else None
+    latest = s.scalar(select(func.max(Plot.start)).join(Episode, Episode.plot_id == Plot.id)
+                      .where(Plot.story_id == story.id)) if story else None
     if latest is not None:
         return span(latest)
     raise ValueError("時刻が決まらない(作品に時刻の決まった話が無いので time を渡す)")

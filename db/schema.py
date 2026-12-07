@@ -150,7 +150,7 @@ WESTERN_STAMP_NAME = "西暦"
 
 
 def _calendar_column(sort_order: int) -> Any:
-    """持ち主の行(話・出来事・人物・アイデア・場所・関係)の暦。子の行(来歴・知る相手・住まいなど)は持ち主の暦で数える。"""
+    """持ち主の行(プロット・出来事・人物・アイデア・場所・関係)の暦。子の行(来歴・知る相手・住まいなど)は持ち主の暦で数える。"""
     return mapped_column(Integer, ForeignKey("custom_stamp.id"), nullable=False, index=True,
                          comment="この行と子の行の時刻を数える暦", sort_order=sort_order)
 
@@ -1140,7 +1140,7 @@ def _place_new_rows_in_story(s: Session, _flush_context, _instances) -> None:
 
 
 class CustomStamp(ContentBase):
-    """暦。持ち主の行(話・出来事・人物・アイデア・場所・関係)が `custom_stamp_id` で持ち、その行と子の行の時刻を数える。
+    """暦。持ち主の行(プロット・出来事・人物・アイデア・場所・関係)が `custom_stamp_id` で持ち、その行と子の行の時刻を数える。
     時刻は西暦(`Stamp`)のまま db に入れ、表示と読み取りだけをこの暦で数える(`db/stamp.py` の `Calendar`)。
     月を持たない行は西暦(名は `WESTERN_STAMP_NAME`)。"""
 
@@ -1211,10 +1211,6 @@ class Story(OriginMixin, TextBase):
         String, nullable=False, default="", server_default="",
         comment="この作品と子孫(章・外伝)の作品で AI が書くすべての文に足す指示。空なら何も足さない", sort_order=10010)
 
-    episodes: Mapped[list["Episode"]] = relationship(
-        back_populates="story", lazy="noload",
-        order_by="[Episode.start.asc().nulls_last(), Episode.id.asc()]")
-
 
 class Plot(OriginMixin, TextBase):
     """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む(`plot_link`。親はいくつでも持てる)。
@@ -1274,7 +1270,7 @@ class PlotCharacter(OriginMixin, Base):
 
 
 class Episode(OriginMixin, ContentBase):
-    """話。視点と本文を持つ。題・時刻・プロット・登場人物・場所は、話のプロット(`plot_id`)が持つ(一つのプロットに話がいくつか付くこともある)。"""
+    """話。視点と本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ(一つのプロットに話がいくつか付くこともある)。"""
 
     __tablename__ = "episode"
 
@@ -1284,11 +1280,10 @@ class Episode(OriginMixin, ContentBase):
         String, nullable=False, default="", server_default="",
         comment="本文。まだ書いていない話(枠だけ)は空文字", sort_order=10000)
 
-    story_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("story.id"), comment="属する作品。章の話は章の作品に付け、書くときは親の作品の筋書きまでたどる",
-        sort_order=200)
-    custom_stamp_id: Mapped[int] = _calendar_column(205)
-    story: Mapped[Story] = relationship(back_populates="episodes", lazy="noload")
+    # 作品は話のプロットの作品。章の話は章の作品に付け、書くときは親の作品の筋書きまでたどる
+    story: Mapped[Story] = relationship(
+        secondary="plot", primaryjoin="Episode.plot_id == Plot.id", secondaryjoin="Plot.story_id == Story.id",
+        lazy="noload", viewonly=True)
     viewpoint_character_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("character.id"), comment="視点。誰に寄って語るか", sort_order=270)
     viewpoint_character: Mapped["Character | None"] = relationship(
@@ -1321,8 +1316,35 @@ class Episode(OriginMixin, ContentBase):
             self.plot = s.get_one(Plot, self.plot_id)
         return self.plot
 
-    # 題・時刻は話のプロットが持つ(題はプロットの名前)。話の列には持たず、プロットの列を読み書きする。
+    # 題・時刻・作品・暦は話のプロットが持つ(題はプロットの名前)。話の列には持たず、プロットの列を読み書きする。
     # 問い合わせの中では、話のプロットの列を引く副問い合わせになる(作品の中の話は時刻の順に並び、空の話は後ろに id 順)
+    @hybrid_property
+    def story_id(self) -> int:
+        return self._plot_row().story_id
+
+    @story_id.inplace.setter
+    def _story_id_setter(self, value: int) -> None:
+        self._plot_row().story_id = value
+
+    @story_id.inplace.expression
+    @classmethod
+    def _story_id_expression(cls):
+        return select(Plot.story_id).where(Plot.id == cls.plot_id).correlate_except(Plot).scalar_subquery()
+
+    # この話と子の行の時刻を数える暦
+    @hybrid_property
+    def custom_stamp_id(self) -> int:
+        return self._plot_row().custom_stamp_id
+
+    @custom_stamp_id.inplace.setter
+    def _custom_stamp_id_setter(self, value: int) -> None:
+        self._plot_row().custom_stamp_id = value
+
+    @custom_stamp_id.inplace.expression
+    @classmethod
+    def _custom_stamp_id_expression(cls):
+        return select(Plot.custom_stamp_id).where(Plot.id == cls.plot_id).correlate_except(Plot).scalar_subquery()
+
     @hybrid_property
     def title(self) -> str:
         return self._plot_row().name
@@ -1446,7 +1468,8 @@ class CharacterSpeech(Base):
 
 
 # 暦(`custom_stamp_id`)を持つ持ち主の行の表
-CALENDAR_OWNERS: tuple[type[Base], ...] = (Episode, Plot, Event, Character, Idea, Location, CharacterRelation)
+# 話の暦は話のプロットの暦
+CALENDAR_OWNERS: tuple[type[Base], ...] = (Plot, Event, Character, Idea, Location, CharacterRelation)
 
 
 @cache
@@ -1458,9 +1481,11 @@ def _calendar_range(s: Session, custom_stamp_id: int) -> tuple[Stamp, Stamp] | N
     """その暦の話・出来事の時刻の範囲(db にある値)。"""
     found: list[Stamp] = []
     with s.no_autoflush:
-        for column, owner_stamp in ((Episode.start, Episode.custom_stamp_id), (Event.time, Event.custom_stamp_id)):
-            ends = s.execute(select(func.min(column), func.max(column)).where(owner_stamp == custom_stamp_id)).one()
-            found += [value for value in ends if value is not None]
+        # 話の時刻・暦は話のプロットの列
+        for query in (select(func.min(Plot.start), func.max(Plot.start)).join(Episode, Episode.plot_id == Plot.id)
+                      .where(Plot.custom_stamp_id == custom_stamp_id),
+                      select(func.min(Event.time), func.max(Event.time)).where(Event.custom_stamp_id == custom_stamp_id)):
+            found += [value for value in s.execute(query).one() if value is not None]
     return (min(found), max(found)) if found else None
 
 
