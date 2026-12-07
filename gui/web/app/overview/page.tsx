@@ -13,7 +13,7 @@ import {
   type PointerEvent,
 } from "react";
 import Modal from "@/components/Modal";
-import PlotModal, { type PlotEdit } from "@/components/overview/PlotModal";
+import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/overview/PlotPanel";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import ReferenceSelect, { invalidateOptions } from "@/components/ReferenceSelect";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
@@ -55,6 +55,8 @@ import { useRefresh } from "@/lib/refresh";
 
 // 縮尺と詰め方・絞り込みを覚えておく localStorage のキー。話のタイムラインとは別に覚える
 const VIEW_STORAGE_KEY = "overview-view";
+// 長期の列に入った札を札の列へ戻すまでの遊び(px)。横のスクロールバーの太さより広くとる
+const LONG_SLACK = 40;
 const FILTER_STORAGE_KEY = "overview-filter";
 // 札の列の筋の幅と、筋の左右の余白(px)。札は筋の幅から余白を引いた幅で、余白に親子を結ぶ線を通す
 const TREE_LANE_WIDTH = 150;
@@ -318,7 +320,7 @@ export default function OverviewPage() {
   const [scrollTop, setScrollTop] = useState(0);
   // 押した出来事のモーダル(読むだけ)
   const [selected, setSelected] = useState<OverviewEvent | null>(null);
-  // 押した・足すプロットのモーダル
+  // 押した・足すプロットの右の枠
   const [plotEdit, setPlotEdit] = useState<PlotEdit | null>(null);
   const [savingPlot, setSavingPlot] = useState(false);
   const [plotError, setPlotError] = useState<string | null>(null);
@@ -525,19 +527,26 @@ export default function OverviewPage() {
     [spans, view, box.viewport, calendar],
   );
   // 画面より長い札(始まりが画面の上、終わりが画面の下の外)。札にすると画面を埋めるので、長期の列に一覧で出す。
-  // スクロールのたびに札を置き直さないよう、どれが長いかが変わったときだけ組み直す
-  const longKey = (() => {
+  // スクロールのたびに札を置き直さないよう、どれが長いかが変わったときだけ組み直す。
+  // 札を列から出し入れすると列の幅が変わり、見える高さ(横のスクロールバー)と縮尺が揺れて、境目の札が二つの列を行き来し続ける。
+  // それを止めるため、長期の列にある札は LONG_SLACK px 内側に入るまでそのままにする
+  const [longKey, setLongKey] = useState("");
+  const nextLongKey = (() => {
     if (!scale || box.viewport === 0) return "";
+    const before = new Set(longKey.split(","));
     const [from, to] = [scale.fromY(scrollTop), scale.fromY(scrollTop + box.viewport)];
+    const [keepFrom, keepTo] = [scale.fromY(scrollTop + LONG_SLACK), scale.fromY(scrollTop + box.viewport - LONG_SLACK)];
     return nodes
       .filter((node) => {
         const start = dayOf(node.start, calendar);
         const end = dayOf(node.end, calendar);
-        return start !== null && end !== null && start < from && end > to;
+        if (start === null || end === null) return false;
+        return before.has(node.key) ? start < keepFrom && end > keepTo : start < from && end > to;
       })
       .map((node) => node.key)
       .join(",");
   })();
+  if (nextLongKey !== longKey) setLongKey(nextLongKey);
   const longNodes = useMemo(() => {
     const keys = new Set(longKey.split(",").filter(Boolean));
     return nodes
@@ -597,8 +606,7 @@ export default function OverviewPage() {
     setScrollTop(element.scrollTop);
   };
 
-  const plotDirty =
-    !!plotEdit && (plotEdit.form.name !== plotEdit.saved.name || plotEdit.form.text !== plotEdit.saved.text);
+  const plotDirty = !!plotEdit && plotFormDirty(plotEdit);
   const canSavePlot = plotDirty && !savingPlot && !!plotEdit?.form.name.trim();
 
   useEffect(() => {
@@ -615,7 +623,7 @@ export default function OverviewPage() {
     return true;
   };
 
-  /** プロットのモーダルを閉じる。書きかけがあれば捨ててよいかを尋ね、捨てないなら false */
+  /** プロットの枠を閉じる。書きかけがあれば捨ててよいかを尋ね、捨てないなら false */
   const closePlot = () => {
     if (plotDirty && !window.confirm(T.overview.confirmDiscardPlot)) return false;
     setPlotEdit(null);
@@ -623,15 +631,16 @@ export default function OverviewPage() {
     return true;
   };
 
-  /** 押したプロット(話の付いたプロットも)を、名前と本文を直すモーダルに開く */
+  /** 押したプロット(話の付いたプロットも)を、名前・時刻・本文を直す右の枠に開く。時刻は溜めた変更を当てた値 */
   const openPlot = (plot: OverviewPlot, e: OpenModifiers) => {
     if (inNewTab(e)) return openInNewTab(`/tables/plot/${plot.id}`);
     if (plotEdit?.id === plot.id || !closePlot()) return;
-    const form = { name: plot.name, text: plot.text };
-    setPlotEdit({ id: plot.id, episodeId: plot.episode_id, start: plot.start, saved: form, form });
+    const shownPlot = shown?.plots.find((one) => one.id === plot.id) ?? plot;
+    const form = { name: plot.name, text: plot.text, start: shownPlot.start, end: shownPlot.end };
+    setPlotEdit({ id: plot.id, episodeId: plot.episode_id, saved: form, form });
   };
 
-  /** プロットの列の空いた所を押したら、その時刻に話の付かないプロットを足すモーダルを出す */
+  /** プロットの列の空いた所を押したら、その時刻に話の付かないプロットを足す枠を出す */
   const onPlotTrackClick = (e: MouseEvent<HTMLDivElement>) => {
     // 線のボタンを出しているときは、空いた所を押したらボタンを閉じるだけにする
     if (link) return setLink(null);
@@ -639,8 +648,8 @@ export default function OverviewPage() {
     hide();
     setMessage(null);
     const day = snapDay(scale.fromY(e.clientY - e.currentTarget.getBoundingClientRect().top), scale.pxPerDay, calendar);
-    const form = { name: "", text: "" };
-    setPlotEdit({ id: null, episodeId: null, start: formatStamp(fromDayNumber(day, calendar)), saved: form, form });
+    const form = { name: "", text: "", start: formatStamp(fromDayNumber(day, calendar)), end: null };
+    setPlotEdit({ id: null, episodeId: null, saved: form, form });
   };
 
   /** 別のページへ移る(Ctrl(⌘)を押しながらなら別タブで開き、書きかけは残る) */
@@ -652,22 +661,35 @@ export default function OverviewPage() {
     openPage(url, e);
   };
 
-  /** プロットのモーダルの名前・本文を書く。足すプロットは押した時刻の一点で、選んだ章の作品に足す */
+  /** プロットの枠の名前・時刻・本文を書く。足すプロットは選んだ章の作品に足す。
+   * 時刻を書いたら、そのプロットに溜めてあった時刻の変更は外す(親の変更は残す) */
   const savePlot = async () => {
     if (!plotEdit || !canSavePlot || storyId === null) return;
-    const { id, start, form, saved } = plotEdit;
+    const { id, form, saved } = plotEdit;
+    const { start } = form;
+    const moved = form.start !== saved.start || form.end !== saved.end;
     setSavingPlot(true);
     setPlotError(null);
     setMessage(null);
     try {
       const write =
         id === null
-          ? toStoryCalendar({ story_id: storyId, name: form.name, text: form.text, start }, storyId, calendar).then(commitPlot)
-          : commitPlot({
-              id,
-              ...(form.name !== saved.name ? { name: form.name } : {}),
-              ...(form.text !== saved.text ? { text: form.text } : {}),
-            });
+          ? toStoryCalendar(
+              { story_id: storyId, name: form.name, text: form.text, start, end: form.end },
+              storyId,
+              calendar,
+            ).then(commitPlot)
+          : convertForWrite(
+              {
+                id,
+                ...(form.name !== saved.name ? { name: form.name } : {}),
+                ...(form.text !== saved.text ? { text: form.text } : {}),
+                ...(moved ? { start: form.start, end: form.end } : {}),
+              },
+              ["start", "end"],
+              calendar,
+              { table: "plot", id },
+            ).then(commitPlot);
       const fresh = await trackSaving(write.then(reread));
       invalidateOptions("plot");
       // 話の題はプロットの名前
@@ -682,6 +704,15 @@ export default function OverviewPage() {
         setMessage(outside ? T.overview.addedPlotOutside(fresh.since, fresh.until) : T.overview.added(form.name));
       } else {
         setPlotEdit((p) => (p?.id === id ? { ...p, saved: form } : p));
+        if (moved)
+          setPending((p) => {
+            const change = p.get(id);
+            if (!change?.range) return p;
+            const plots = new Map(p);
+            if (change.parents === undefined) plots.delete(id);
+            else plots.set(id, { parents: change.parents });
+            return plots;
+          });
         setMessage(T.timeline.saved(label));
       }
     } catch (e) {
@@ -801,7 +832,7 @@ export default function OverviewPage() {
     if (!parents.includes(parent)) stagePlot(child, { parents: [...parents, parent] });
   };
 
-  // プロットのモーダルを開いていればそれを、溜めた変更があればそれを保存する
+  // プロットの枠を開いていればそれを、溜めた変更があればそれを保存する
   useSaveShortcut(() => {
     if (plotEdit) {
       if (canSavePlot) void savePlot();
@@ -1239,13 +1270,14 @@ export default function OverviewPage() {
     </Modal>
   );
 
-  /** プロットのモーダル。足すプロットは押した時刻だけを出す */
+  /** プロットの右の枠。足すプロットは作品の名だけを出す */
   const renderPlot = (edit: PlotEdit) => {
     const plot = edit.id === null ? undefined : shown?.plots.find((one) => one.id === edit.id);
     return (
-      <PlotModal
+      <PlotPanel
+        key={edit.id ?? "new"}
         edit={edit}
-        lines={plot ? plotLines(plot) : [edit.start, data?.story_name ?? ""]}
+        lines={plot ? plotLines(plot).slice(1) : [data?.story_name ?? ""]}
         error={plotError}
         saving={savingPlot}
         canSave={canSavePlot}
@@ -1356,6 +1388,7 @@ export default function OverviewPage() {
               </div>
             </div>
           </div>
+          {plotEdit && renderPlot(plotEdit)}
         </div>
       )}
       {/* 溜めた変更があるあいだだけ、画面の下の真ん中に浮かべる。表の並びを押し下げず、スクロールしても見えたままにする */}
@@ -1371,7 +1404,6 @@ export default function OverviewPage() {
         </div>
       )}
       {selected && renderEvent(selected)}
-      {plotEdit && renderPlot(plotEdit)}
       <Tooltip tip={tip} />
     </div>
   );

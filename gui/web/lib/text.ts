@@ -556,13 +556,14 @@ export const T = {
     addedPlotOutside: (since: string, until: string) =>
       `Added the plot. It is outside this period (${since} – ${until}), so it is not shown here.`,
     newPlot: "New plot",
+    plotPanel: "Plot",
     addPlot: "Add",
     plotName: "name",
     plotText: "text",
     deletePlot: "Delete",
     confirmDeletePlot: (label: string) => `Delete ${label}? (It fails while it still has child plots.)`,
     deletedPlot: (label: string) => `Deleted ${label}`,
-    confirmDiscardPlot: "Discard the unsaved plot name / text?",
+    confirmDiscardPlot: "Discard the unsaved plot name / time / text?",
   },
 
   episodeSheet: {
@@ -998,7 +999,7 @@ export const T = {
             "札を動かす・親子を結ぶ・外すのは、すぐには保存しない。変えた札は赤い破線で出し、画面の下の真ん中に出る Save でまとめて保存する(Ctrl+S でも)。Discard で捨てる。保存せずに章を変える・画面を離れるときは確かめる。",
             "プロットの札を別のプロットの札に重ねて離すと、そのプロットを一つ目の親にして下に置く(ほかの親は残す。時刻は動かさない)。プロットどうしの親子の線を押して Remove link を押すと、その親だけを外す。出来事への線は外せない。",
             "プロットの札の左右の丸点(マウスでは札に乗せると出る)から線を引き、別のプロットの札で離すと親子を結ぶ(今の親は残して親を足す)。右の点からなら離した札を子に、左の点からなら離した札を親にする。親子が輪になる札とは結べない。",
-            "プロットの札(話の青い札も)を押すと、名前と本文を直す枠が出る。話の札の名前は話の題、本文は話のプロット。Create episode でそのプロットから話を作る(題・時刻はプロットのもの。一つのプロットに話がいくつ付いてもよく、札にはプロットの行の下に話の番号を並べる)。話の付いたプロットなら、Open ep<番号> でその話のページを開く。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。書きかけの名前・本文は先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
+            "プロットの札(話の青い札も)を押すと、画面の右の 1/3 ほどに、名前・始まり・終わり・本文を直す枠を開く。枠を開いたまま札の列を動かせ、別の札を押すと枠の中身が替わる。枠で直した時刻は Save ですぐ保存し、その札に溜めてあった時刻の変更は外す。話の札の名前は話の題、時刻は話の時刻、本文は話のプロット。Create episode でそのプロットから話を作る(題・時刻はプロットのもの。一つのプロットに話は一つ)。話の付いたプロットなら、Open ep<番号> でその話のページを開く。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。書きかけの名前・時刻・本文は先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
             "札の列の空いた所を押すと、その時刻に話の付かないプロットを足す(選んだ章の作品に足す)。章の時期の外に足したプロットは、読み直すとこの画面には出ない。",
             "出来事の札を押すと、時刻・親・場所・重視度・当事者・本文を読むだけの枠で出す。そこから出来事のページを開ける。",
           ],
