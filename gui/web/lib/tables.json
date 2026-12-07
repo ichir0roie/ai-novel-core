@@ -2129,6 +2129,21 @@
           "comment": "起きた場所。場所の断面(ReadBrief)は、その場所と配下で起きた出来事を読む"
         },
         {
+          "key": "expansion_id",
+          "type": "integer",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "side": false,
+          "choices": null,
+          "default": null,
+          "references": "expansion",
+          "readonly": true,
+          "create_only": false,
+          "comment": "足した展開。展開の中で足すと守り(`db/guard.py`)が入れるので、コードから書かない"
+        },
+        {
           "key": "end",
           "type": "stamp",
           "nullable": true,
@@ -3002,6 +3017,7 @@
             "人物役",
             "語り部",
             "推敲",
+            "知識",
             "講評"
           ],
           "default": null,

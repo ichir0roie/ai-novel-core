@@ -1,7 +1,5 @@
 from typing import Literal
 
-from pydantic import Field
-
 from data_access_logic.material import Form, Timestamp
 from db.schema import ExpansionMode
 
@@ -21,18 +19,3 @@ class ExpansionFinishForm(Form):
     # 何を足し・直したかの要約
     summary: str = ""
     status: Literal["done", "failed"] = "done"
-
-
-class ConflictCreateForm(Form):
-    expansion_id: int
-    # 食い違う作者の行
-    table_name: str
-    row_id: int
-    detail: str = Field(min_length=1)
-    # こう直せば合う、という案
-    proposal: str = ""
-
-
-class ConflictResolveForm(Form):
-    id: int
-    status: Literal["accepted", "dismissed"]

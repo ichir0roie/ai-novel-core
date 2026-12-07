@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""既にある来歴・呼び名の行に、知る相手を一人(か一つの場所)足す。今ある知る相手には触れない。
-人物が話を聞いて知った、噂が町に広まった、などを足すのに使う。`table` は来歴・呼び名の表の名前。
+"""既にある来歴・呼び名の行に、知る人物を一人足す。今ある知る相手には触れない。
+人物が話を聞いて知った、などを足すのに使う。`table` は来歴・呼び名の表の名前。
 
     AddKnower(table="character_history", row_id=40, knower=KnowerRow(knower_id=7, start="1200/05/01")).show()
 """
@@ -36,8 +36,7 @@ class AddKnower(CommitEntrypoint):
         knower_model = child_model(history_model, "knowers")
         foreign_key = next(column.key for column in knower_model.__table__.columns
                            if any(key.column.table.name == self.table for key in column.foreign_keys))
-        same = (knower_model.knower_id == self.knower.knower_id if self.knower.knower_id is not None
-                else knower_model.location_id == self.knower.location_id)
+        same = knower_model.knower_id == self.knower.knower_id
         if s.scalar(select(knower_model.id).where(getattr(knower_model, foreign_key) == history.id, same)) is not None:
             raise ValueError(f"{self.table} id={history.id} の知る相手に、もう入っている")
         row = knower_model(**{foreign_key: history.id})

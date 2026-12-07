@@ -14,11 +14,11 @@ from data_access_logic.character.record import MotivationChange
 from data_access_logic.event.progress_models import NuanceChangeDraft
 from data_access_logic.character.models import CharacterParameterValues
 from data_access_logic.expansion import acting, budget, needs
+from data_access_logic.expansion.delete_day import DeleteDay
 from data_access_logic.expansion.act_models import (
     ActIdeaDraft, DayOutcomeDraft, DayPlace, HourDraft, HourScene, ImpactFrame, NeedProfile, Needs, PeopleForm, ResponseDraft,
 )
 from data_access_logic.expansion.draft_routines import DraftRoutines
-from data_access_logic.expansion.revert_expansion import RevertExpansion
 from data_access_logic.expansion.routines import RoutineCharacter, RoutineDraft, RoutineDraftRow, usable_rows
 from data_access_logic.expansion.simulate_day import SimulateDay
 from data_access_logic.flows import act
@@ -226,7 +226,7 @@ def test_hours_of_a_plot_without_episode_are_filled_with_the_plan(world):
     assert all(action.location_id == home_id for action in fixed)
 
 
-def test_a_day_is_moved_only_once_and_can_be_reverted(world):
+def test_a_day_is_moved_only_once_and_its_event_points_at_the_expansion(world):
     _home_id, market_id = _detail_places(world)
     actor_id = world.character_ids[1]
     first = act.simulate_day([actor_id], _DAY, seed=1, ai=ScriptedAI(market_id))
@@ -235,10 +235,29 @@ def test_a_day_is_moved_only_once_and_can_be_reverted(world):
     again = act.simulate_day([actor_id], _DAY, seed=1, ai=ScriptedAI(market_id))
 
     assert not again.acted and "もう動かしてある" in again.failed[0].error
-    RevertExpansion(expansion_id=acted.expansion_id).run()
+    with get_env_session() as s:
+        assert s.get_one(Event, acted.event.id).expansion_id == acted.expansion_id
+
+
+def test_a_deleted_day_can_be_moved_again_and_later_days_go_first(world):
+    _home_id, market_id = _detail_places(world)
+    actor_id = world.character_ids[1]
+    first = act.simulate_day([actor_id], _DAY, seed=1, ai=ScriptedAI(market_id)).acted[0]
+    second = act.simulate_day([actor_id], "1200/05/02", seed=1, ai=ScriptedAI(market_id)).acted[0]
+
+    with pytest.raises(ValueError, match="後の日から消す"):
+        DeleteDay(expansion_id=first.expansion_id).run()
+
+    DeleteDay(expansion_id=second.expansion_id).run()
+    with get_env_session() as s, s.begin():
+        deleted = DeleteDay(expansion_id=first.expansion_id).execute(s)
+
+    assert (deleted.event_ids, deleted.actions, deleted.days) == ([first.event.id], 24, 1)
     assert not _actions(actor_id)
     with get_env_session() as s:
-        assert s.get(Event, acted.event.id) is None
+        assert s.get(Event, first.event.id) is None and s.get(Expansion, first.expansion_id) is None
+    again = act.simulate_day([actor_id], _DAY, seed=1, ai=ScriptedAI(market_id))
+    assert again.acted and not again.failed
 
 
 def test_the_next_day_follows_the_night_and_the_shortage(world):
@@ -383,9 +402,6 @@ def test_a_week_of_short_sleep_makes_a_motivation_and_a_tired_one_rests(world):
         assert day is not None and day.bedtime <= 23
     assert (actions[-1].kind, actions[-1].location_id) == ("眠る", _home_id)
     assert acted.actions == 24
-    RevertExpansion(expansion_id=acted.expansion_id).run()
-    with get_env_session() as s:
-        assert s.get(CharacterMotivation, wanted.id) is None
 
 
 def test_clamp_keeps_the_actor_first_and_cuts_the_rest():

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from pydantic import BaseModel
 from sqlalchemy.orm import selectinload
@@ -21,53 +21,24 @@ class ExpansionRecord(Material):
     created_at: datetime
 
 
-class ExpansionChangeRecord(Material):
+class ExpansionEventRecord(Material):
     id: int
-    table_name: str
-    row_id: int
-    op: str
-    before: dict[str, Any] | None = None
-    reason: str
-    created_at: datetime
-
-
-class ExpansionConflictRecord(Material):
-    id: int
-    expansion_id: int
-    table_name: str
-    row_id: int
-    detail: str
-    proposal: str
-    status: str
+    name: str
+    time: Timestamp | None = None
 
 
 class ExpansionDetail(ExpansionRecord):
-    LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Expansion.changes), selectinload(Expansion.conflicts))
+    LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Expansion.events),)
 
-    changes: list[ExpansionChangeRecord]
-    conflicts: list[ExpansionConflictRecord]
-
-
-class ExpansionCounts(BaseModel):
-    added: int = 0
-    updated: int = 0
-    deleted: int = 0
-    open_conflicts: int = 0
+    # この展開で足した出来事
+    events: list[ExpansionEventRecord]
 
 
-class ExpansionListItem(ExpansionRecord):
-    counts: ExpansionCounts
-
-
-class RevertedExpansion(BaseModel):
-    id: int
-    # 戻した変更の数
-    reverted: int
-
-
-class RestoredAiOrigin(BaseModel):
-    table_name: str
-    # 出自を ai に戻した行の id
-    restored: list[int]
-    # 戻さなかった行と、そのわけ
-    skipped: list[str]
+class DeletedDay(BaseModel):
+    expansion_id: int
+    actor_id: int | None
+    # 消した出来事(子の出来事を含む)
+    event_ids: list[int]
+    # 消した一時間ごとの行動と、一日の記録の行の数
+    actions: int
+    days: int

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """世界の展開を一回始める(`.docs/world-expansion.md`)。返った id を書き手と一緒に立てて(`db.writer.writing`)、
-その中で書いた行を `expansion_change` に記録する。
+その中で足した出来事に、この展開を結ぶ。
 
     StartExpansion(ExpansionCreateForm(mode="author", prompt="北の港で疫病が流行る", story_id=3)).show()
 """

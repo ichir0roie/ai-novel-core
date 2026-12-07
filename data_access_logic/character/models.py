@@ -156,12 +156,8 @@ class CharacterSecrets(Material):
 
 
 def _dated_histories_for_prompt(histories: list[HistoryMaterial]) -> list[dict[str, Any]]:
-    lines = []
-    for history in histories:
-        secret = secret_for_prompt(history.knowers)
-        lines.append({"時期": start_for_prompt(history.start), "来歴": history.description,
-                      **({} if secret is None else {"秘密": secret})})
-    return lines
+    return [{"時期": start_for_prompt(history.start), "来歴": history.description,
+             "秘密": secret_for_prompt(history.knowers)} for history in histories]
 
 
 def _brief_histories(histories: list[CharacterHistoryMaterial]) -> list[CharacterHistoryMaterial]:

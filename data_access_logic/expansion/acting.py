@@ -267,7 +267,7 @@ def _day_character(s: Session, character: Character, hours: list[Stamp], day_end
     done = s.scalar(select(func.count()).select_from(EventAction).where(
         EventAction.character_id == character.id, EventAction.time >= day_start, EventAction.time < day_end))
     if done:
-        raise ValueError(f"{label}の {day_start} の一日は、もう動かしてある(行動 {done} 件)。動かし直すなら、その展開を取り消す")
+        raise ValueError(f"{label}の {day_start} の一日は、もう動かしてある(行動 {done} 件)。動かし直すなら、その日の展開を DeleteDay で消す")
     profile, strengths = _profile(s, character, day_start, len(hours), _recent_days(s, character.id, day_start))
     fixed = _fixed_slots(s, character.id, location.id, hours, day_end)
     fixed = sorted([*fixed, *_hosted_slots(s, character, hours, day_end, profile, {slot.hour for slot in fixed})],

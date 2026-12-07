@@ -6,7 +6,7 @@
 今も続いている種別付きの行は「3年前から、持ち物: 〜」と言う。
 
 - 人物の来歴(持ち物・記憶・隠し事も種別付きの行)・スキルの来歴・アイデアの履歴・場所の来歴は、知る相手(`KnowerMixin`)に
-  当たる行だけ。知る相手が場所なら、その時刻にその場所(配下も含む)に住む人物が、知った時刻から知る。
+  当たる行だけ。アイデアの履歴と場所の来歴の知る相手は、話の前に AI が登場人物ごとに決めて足す(`data_access_logic/knowledge/`)。
 - 行はその時刻までに起きたものだけ(人物・スキルの来歴は `end` を過ぎた行も外す)。期間・知った時刻の始まりが空の行
   (アイデアの履歴・関係・知る相手)は、いつからか決まっていないので渡さない。
 - アイデア・スキルの本文と場所の説明(`text`)は作者だけが読むので渡さない。人物が知るのは、アイデアの履歴(作中の呼び名と
@@ -66,11 +66,10 @@ from db.stamp import Calendar, Stamp, active_calendar
 
 @dataclass(frozen=True)
 class Viewer:
-    """知る側の人物と、その時刻に住む場所・そこから最上位までの場所。"""
+    """知る側の人物と、知ることを読む時刻。"""
 
     character_id: int
     time: Stamp
-    location_ids: frozenset[int]
 
 
 def knowing_time(s: Session, episode_id: int | None, time: Stamp | str | None) -> Stamp:
@@ -86,17 +85,9 @@ def knowing_time(s: Session, episode_id: int | None, time: Stamp | str | None) -
     return start
 
 
-def viewer_of(s: Session, character: Character, time: Stamp) -> Viewer:
-    here = s.scalars(common_query.character_location_select(character.id, time)).first()
-    home_id = here.location_id if here is not None else None
-    location_ids = common_query.idea_scope_ids(s, home_id) if home_id is not None else []
-    return Viewer(character_id=character.id, time=time, location_ids=frozenset(location_ids))
-
-
 def knows(knowers: Sequence[KnowerMixin], viewer: Viewer) -> bool:
     """知った時刻の決まっていない相手は、まだ知らないものとする。"""
-    return any(knower.start is not None and knower.start <= viewer.time
-               and (knower.knower_id == viewer.character_id or knower.location_id in viewer.location_ids)
+    return any(knower.knower_id == viewer.character_id and knower.start is not None and knower.start <= viewer.time
                for knower in knowers)
 
 
@@ -407,8 +398,7 @@ def _skills(s: Session, character: Character, viewer: Viewer) -> list[KnownSkill
 
 def _ideas(s: Session, viewer: Viewer, mentioned: Callable[[list[str]], bool]) -> list[KnownIdea]:
     """知っているアイデアのうち、本質の名前か知っている呼び名で `mentioned` に当たるもの。"""
-    told = select(IdeaHistoryKnower.idea_history_id).where(or_(
-        IdeaHistoryKnower.knower_id == viewer.character_id, IdeaHistoryKnower.location_id.in_(list(viewer.location_ids))))
+    told = select(IdeaHistoryKnower.idea_history_id).where(IdeaHistoryKnower.knower_id == viewer.character_id)
     rows = s.scalars(
         select(IdeaHistory)
         .where(IdeaHistory.id.in_(told), dated_alive_at(IdeaHistory, viewer.time))
@@ -428,9 +418,7 @@ def _ideas(s: Session, viewer: Viewer, mentioned: Callable[[list[str]], bool]) -
 
 def _places(s: Session, viewer: Viewer) -> list[KnownPlace]:
     """知っている場所の来歴を、場所ごとに。知る相手に当たる行が一つも無い場所は入れない。"""
-    told = select(LocationHistoryKnower.location_history_id).where(or_(
-        LocationHistoryKnower.knower_id == viewer.character_id,
-        LocationHistoryKnower.location_id.in_(list(viewer.location_ids))))
+    told = select(LocationHistoryKnower.location_history_id).where(LocationHistoryKnower.knower_id == viewer.character_id)
     rows = s.scalars(
         select(LocationHistory)
         .where(LocationHistory.id.in_(told))
@@ -521,7 +509,7 @@ def knowledge_of(
     居合わせた出来事は `with_events`、本人のモチベーションは `with_motivations`、今の時刻は `with_now` のときだけ入れる
     (人物モードは出来事・モチベーション・今の時刻を別に渡す)。"""
     character = common_query.get_row(s, Character, character_id)
-    viewer = viewer_of(s, character, time)
+    viewer = Viewer(character_id=character.id, time=time)
     other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
     return KnowledgeSerialized(
         time=time,
@@ -552,12 +540,12 @@ def _known_characters(s: Session, viewer: Viewer, other_ids: list[int], time: St
 
 def known_characters_of(s: Session, character_id: int, other_ids: list[int], time: Stamp) -> KnownCharactersSerialized:
     """`character_id` の人物が知っている、`other_ids` の人物の外見・芯・来歴(知る行だけ)。"""
-    viewer = viewer_of(s, common_query.get_row(s, Character, character_id), time)
+    viewer = Viewer(character_id=common_query.get_row(s, Character, character_id).id, time=time)
     return KnownCharactersSerialized(time=time, characters=_known_characters(s, viewer, other_ids, time))
 
 
 def known_ideas_by_words(s: Session, character_id: int, time: Stamp, words: list[str]) -> KnownIdeasSerialized:
     """語ごとに、人物が知っているアイデアのうち名前の当たるもの。知らなければ空。"""
-    viewer = viewer_of(s, common_query.get_row(s, Character, character_id), time)
+    viewer = Viewer(character_id=common_query.get_row(s, Character, character_id).id, time=time)
     return KnownIdeasSerialized(words=[KnownIdeasOfWord(word=word, ideas=_ideas(s, viewer, _of_word(word)))
                                        for word in dict.fromkeys(words)])

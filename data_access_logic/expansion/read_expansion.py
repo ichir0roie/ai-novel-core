@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""展開を一つ、変えた行と食い違いの一覧つきで読む。
+"""展開を一つ、足した出来事の一覧つきで読む。
 
     ReadExpansion(expansion_id=12).show()
 """

@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import {
-  listExpansions, readExpansion, resolveConflict, revertExpansion, type ExpansionDetail, type ExpansionListItem,
-} from "@/lib/api";
+import { deleteDay, listExpansions, readExpansion, type Expansion, type ExpansionDetail } from "@/lib/api";
 import { TABLES, PageTitle } from "@/lib/meta";
 import PageHelp from "@/components/PageHelp";
 import { useRefresh } from "@/lib/refresh";
@@ -17,21 +15,18 @@ function RowRef({ table, id }: { table: string; id: number }) {
   return PAGED_TABLES.has(table) ? <Link href={`/tables/${table}/${id}`}>{`${table} #${id}`}</Link> : <span>{`${table} #${id}`}</span>;
 }
 
-function Detail({ expansion, onChanged }: { expansion: ExpansionDetail; onChanged: () => void }) {
-  const [status, setStatus] = useState<string | null>(null);
-  const act = async (work: () => Promise<string | null>) => {
-    setStatus(null);
+function Detail({ expansion, onDeleted }: { expansion: ExpansionDetail; onDeleted: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const remove = async () => {
+    if (!window.confirm(T.expansions.confirmDeleteDay(expansion.id))) return;
+    setError(null);
     try {
-      setStatus(await work());
-      onChanged();
+      await deleteDay(expansion.id);
+      onDeleted();
     } catch (e) {
-      setStatus(T.expansions.actionFailed(e instanceof Error ? e.message : String(e)));
+      setError(T.expansions.actionFailed(e instanceof Error ? e.message : String(e)));
     }
   };
-  const revert = () => act(async () => {
-    if (!window.confirm(T.expansions.confirmRevert(expansion.id))) return null;
-    return T.expansions.reverted((await revertExpansion(expansion.id)).reverted);
-  });
 
   return (
     <div className="expansion-detail panel">
@@ -51,63 +46,35 @@ function Detail({ expansion, onChanged }: { expansion: ExpansionDetail; onChange
           <pre>{expansion.summary}</pre>
         </>
       )}
-      <h3>{T.expansions.conflicts}</h3>
-      {expansion.conflicts.length === 0 && <div className="hint">{T.expansions.noConflicts}</div>}
-      {expansion.conflicts.map((conflict) => (
-        <div key={conflict.id} className="conflict">
-          <div>
-            <RowRef table={conflict.table_name} id={conflict.row_id} />{" "}
-            <span className="status-tag">{conflict.status}</span>
-          </div>
-          <div>{conflict.detail}</div>
-          {conflict.proposal && <div className="hint">{T.expansions.proposal}: {conflict.proposal}</div>}
-          {conflict.status === "open" && (
-            <div className="actions">
-              <button type="button" title={T.expansions.acceptHint}
-                onClick={() => act(async () => { await resolveConflict(conflict.id, "accepted"); return null; })}>
-                {T.expansions.accept}
-              </button>
-              <button type="button" onClick={() => act(async () => { await resolveConflict(conflict.id, "dismissed"); return null; })}>
-                {T.expansions.dismiss}
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
-      <h3>{T.expansions.changes}</h3>
-      {expansion.changes.length === 0 ? (
-        <div className="hint">{T.expansions.noChanges}</div>
+      <h3>{T.expansions.events}</h3>
+      {expansion.events.length === 0 ? (
+        <div className="hint">{T.expansions.noEvents}</div>
       ) : (
-        <div className="scroll-x">
-          <table className="list">
-            <tbody>
-              {expansion.changes.map((change) => (
-                <tr key={change.id}>
-                  <td>{T.expansions.op[change.op] ?? change.op}</td>
-                  <td><RowRef table={change.table_name} id={change.row_id} /></td>
-                  <td className="before" title={change.before ? JSON.stringify(change.before, null, 1) : undefined}>
-                    {change.before ? `${T.expansions.before}: ${JSON.stringify(change.before)}` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <table className="list">
+          <tbody>
+            {expansion.events.map((event) => (
+              <tr key={event.id}>
+                <td>{event.time}</td>
+                <td><Link href={`/tables/event/${event.id}`}>{event.name}</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-      {expansion.status !== "reverted" && expansion.changes.length > 0 && (
+      {expansion.mode === "character" && (
         <div>
-          <button type="button" className="danger" onClick={revert}>{T.expansions.revert}</button>
+          <button type="button" className="danger" title={T.expansions.deleteDayHint} onClick={remove}>{T.expansions.deleteDay}</button>
         </div>
       )}
-      {status && <div className="status info">{status}</div>}
+      {error && <div className="status error">{error}</div>}
     </div>
   );
 }
 
-/** 世界の展開(作者モード・人物モード)の一覧と、一つの展開で変えた行・作者の判断を待つ食い違い。 */
+/** 世界の展開(作者モード・人物モード)の一覧と、一つの展開で足した出来事。 */
 export default function ExpansionsPage() {
   const [mode, setMode] = useState("");
-  const [items, setItems] = useState<ExpansionListItem[] | null>(null);
+  const [items, setItems] = useState<Expansion[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [detail, setDetail] = useState<ExpansionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -161,15 +128,13 @@ export default function ExpansionsPage() {
                   <td>{item.id}</td>
                   <td>{T.expansions.mode[item.mode] ?? item.mode}</td>
                   <td className="prompt">{item.prompt || item.summary}</td>
-                  <td>{T.expansions.counts(item.counts.added, item.counts.updated, item.counts.deleted)}</td>
-                  <td>{item.counts.open_conflicts > 0 && <span className="chip on">{T.expansions.openConflicts(item.counts.open_conflicts)}</span>}</td>
                   <td><span className={`status-tag ${item.status}`}>{T.expansions.status[item.status] ?? item.status}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {detail && <Detail expansion={detail} onChanged={refresh} />}
+        {detail && <Detail expansion={detail} onDeleted={() => { setSelected(null); refresh(); }} />}
       </div>
     </>
   );

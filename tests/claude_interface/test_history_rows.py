@@ -93,7 +93,7 @@ def test_update_entrances_for_skill_relation_location_and_idea_histories(shown, 
     assert (skill_row["description"], skill_row["end"]) == ("剣を習う", "1195/01/01 00:00:00")
     assert (relation["start"], relation["description"]) == ("1200/01/01 00:00:00", "港で再会する")
     assert place["description"] == "港で大火事が起きる"
-    assert [knower["location_id"] for knower in place["knowers"]] == [world.location_id]
+    assert place["knowers"] == []
     assert (called["name"], called["detail"]) == ("テスト術", "都での古い呼び名")
 
 

@@ -7,7 +7,7 @@
 人物役がはじめに読む材料(knowledge・played)は標準出力に出さずファイルに書き、そのパスを出す(Read で最後まで読む)。
 
     人物役: knowledge / style / ideas / played / turn / answer / close(演じ終えた話の自分の差分とモチベーションの増減)
-    語り部: knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / wait / add-ideas / moves / read
+    語り部: resolve-knowledge(登場人物がアイデアの呼び名・場所の来歴を知っているかを AI が決める)/ knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / wait / add-ideas / moves / read
     本文を確定したあと: apply(人物役の差分・モチベーションの増減と手番のセリフを db に入れる)
     演じ直す前・掛け合いを終えたとき: clear(--from で、その行から後だけ)
 
@@ -47,6 +47,15 @@ def call(entrance_id: str, args: dict[str, Any]) -> Any:
         return run_entrance(entrance_id, args)
     from gui.api import interface
     return interface.call(interface.db_entrance_class(entrance_id), args)
+
+
+def call_claude(entrance_id: str, args: dict[str, Any]) -> Any:
+    """AI を回す入口(`CLAUDE_ENTRANCES`)。web のセッションは db の段だけを API に差し替えて回す。"""
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        from web_session.flows import run
+        return run(entrance_id, args)
+    from gui.api import interface
+    return interface.call(interface.entrance_class(entrance_id), args)
 
 
 def read_turn(store: SessionStore, character_id: int, record_id: int | None, open_seconds: float = 0) -> dict[str, Any]:
@@ -229,6 +238,11 @@ def main() -> None:
     # 時刻を話の暦で読むため(相手の人物が別の作品・作品の無い人物でも)
     appearance.add_argument("--episode", type=int, required=True)
 
+    resolve_knowledge = commands.add_parser(
+        "resolve-knowledge", help="登場人物ごとに、プロットに出るアイデアの呼び名と話の場所の来歴を知っているかを AI に決めさせ、"
+                                  "知っている行に知る相手を足す")
+    resolve_knowledge.add_argument("--episode", type=int, required=True)
+
     knower_gaps = commands.add_parser(
         "knower-gaps", help="登場人物の来歴のうち、ほかの登場人物の名前が出るのに、その人物が知る相手に入っていない行を挙げる")
     knower_gaps.add_argument("--episode", type=int, required=True)
@@ -317,6 +331,8 @@ def run(args: argparse.Namespace) -> Any:
         case "appearance":
             return call("character.read_appearance.ReadAppearance",
                         {"character_id": args.character, "time": args.time, "episode_id": args.episode})
+        case "resolve-knowledge":
+            return call_claude("knowledge.resolve_knowledge.ResolveKnowledge", {"episode_id": args.episode})
         case "knower-gaps":
             return call("episode_session.read_knower_gaps.ReadKnowerGaps", {"episode_id": args.episode})
         case "stage":

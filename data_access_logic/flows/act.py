@@ -13,8 +13,7 @@
 - 動けるのは、人物のいるエリア(詳細の場所の一番近い、詳細でない上の場所)の詳細の場所のあいだだけ。詳細の場所にいない人物は動かさない
 - 一日の終わりに、欲の満ち足り方と行動量を人物の一日の記録(`character_day`)に足す。次の日の欲の強さ・眠り・休みがちさと、
   欲を満たしたいモチベーションは、この記録から決まる
-- 人物ごとに展開(`expansion`、mode=character)を一つ立て、書き手 `ai_append` で書くので、その一日の行動・記録・出来事・来歴などは
-  `RevertExpansion` で人物の一日ごとに取り消せる
+- 人物ごとに展開(`expansion`、mode=character)を一つ立て、書き手 `ai_append` で書く。一日の出来事には、その展開が結ばれる
 
 db の段は `data_access_logic/expansion/steps.py`、AI の段は `data_access_logic/expansion/actor.py`。
 """

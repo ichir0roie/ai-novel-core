@@ -226,8 +226,8 @@ class LocationHistory(OriginMixin, Base):
     関係の来歴(CharacterRelationHistory)と同じく、ある時刻の話・出来事には、その時刻までに始まった行だけを渡す
     (`data_access_logic/location/reading.py` の `location_at`)ので、先の時刻の行を書き足しても、それより前には効かない。
     `start` が空の行は、起きる時期がまだ決まっていない構想で、作者が読むときだけ出す。
-    行は、知る相手(`knowers`)に当たる人物だけが知る(人物の来歴・アイデアの履歴と同じ形)。既定の知る相手はその場所自身で、
-    その時刻にその場所(配下も含む)に住む人物が知る。秘密は人物だけを知る相手にする。
+    行は、知る相手(`knowers`)に当たる人物だけが知る(人物の来歴・アイデアの履歴と同じ形)。足したときは知る相手が無く、
+    話の前に AI が登場人物ごとに知っているかを決めて足す(`data_access_logic/knowledge/`)。
     """
 
     __tablename__ = "location_history"
@@ -271,6 +271,9 @@ class Event(OriginMixin, TextBase):
         Integer, ForeignKey("location.id"), index=True,
         comment="起きた場所。場所の断面(ReadBrief)は、その場所と配下で起きた出来事を読む", sort_order=240)
     location: Mapped[Location | None] = relationship(lazy="noload")
+    expansion_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("expansion.id", ondelete="SET NULL"), index=True,
+        comment="足した展開。展開の中で足すと守り(`db/guard.py`)が入れるので、コードから書かない", sort_order=250)
 
     # 行動もここに入る(人物の行動に別表は無い)。誰の行動かは
     # event_character(中間テーブル、多対多)が持つ。空なら
@@ -394,6 +397,9 @@ class StyleScope(enum.StrEnum):
     NARRATOR = "語り部"
     # これまでの推敲で直したことと、その直し方をまとめた記録。本文の範囲の本文の行の後に足し、本文を書く・直すたびに見直す
     REVISION = "推敲"
+    # 話の前に、登場人物がアイデアの呼び名・場所の来歴を知っているかを AI が決めるときの見立て(`data_access_logic/knowledge/`)。
+    # 世界ごとの、何をどこまで知っているものとするかの好み
+    KNOWLEDGE = "知識"
     # 作者が自分で書いた本文を講評して見つけた、作者の書く力の課題の記録(スキル `critique-episode`)。
     # 作者が読み返すためのもので、AI に書かせる文にはどこにも足さない
     CRITIQUE = "講評"
@@ -485,23 +491,20 @@ PERSON_PARAMETER_COLUMNS = (
 
 
 class KnowerMixin:
-    """来歴・履歴を知る相手と、知った時刻(`data_access_logic/character/knowledge.py`)。
+    """来歴・履歴を知る人物と、知った時刻(`data_access_logic/character/knowledge.py`)。
 
-    知る相手は人物か場所のどちらか一方。場所なら、その時刻にその場所(配下も含む)に住む人物が知る。誰もが知ることは世界の場所で表す。
+    知る相手は人物だけ。アイデアの呼び名と場所の来歴は、話の前に AI が登場人物ごとに知っているかを決めて足す
+    (`data_access_logic/knowledge/`)ので、まだ決めていない人物は行が無い。
     """
 
-    knower_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("character.id"), index=True, comment="知る人物", sort_order=110)
-    location_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("location.id"), index=True,
-        comment="知る場所。その時刻にこの場所(配下も含む)に住む人物が知る", sort_order=120)
+    knower_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("character.id"), index=True, nullable=False, comment="知る人物", sort_order=110)
     start: Mapped[Stamp | None] = mapped_column(
         StampType, comment="知った時刻。空ならいつ知ったか決まっておらず、人物役には渡さない", sort_order=130)
 
 
-def _knower_args(table: str, subject: str) -> tuple:
-    return (UniqueConstraint(subject, "knower_id"), UniqueConstraint(subject, "location_id"),
-            CheckConstraint("(knower_id IS NULL) <> (location_id IS NULL)", name=f"ck_{table}_one_knower"))
+def _knower_args(subject: str) -> tuple:
+    return (UniqueConstraint(subject, "knower_id"),)
 
 
 class Character(OriginMixin, ContentBase):
@@ -828,13 +831,13 @@ class CharacterHistoryKnower(OriginMixin, KnowerMixin, Base):
     """人物の来歴の行を知る相手。この行に当たる人物だけが来歴を知る。"""
 
     __tablename__ = "character_history_knower"
-    __table_args__ = _knower_args("character_history_knower", "character_history_id")
+    __table_args__ = _knower_args("character_history_id")
 
     character_history_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("character_history.id"), index=True, nullable=False, sort_order=100)
 
     history: Mapped[CharacterHistory] = relationship(back_populates="knowers", lazy="noload")
-    knower: Mapped["Character | None"] = relationship(lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
 
 
 class CharacterSkill(OriginMixin, TextBase):
@@ -905,13 +908,13 @@ class CharacterSkillHistoryKnower(OriginMixin, KnowerMixin, Base):
     """スキルの来歴の行を知る相手。この行に当たる人物だけが来歴を知る。"""
 
     __tablename__ = "character_skill_history_knower"
-    __table_args__ = _knower_args("character_skill_history_knower", "character_skill_history_id")
+    __table_args__ = _knower_args("character_skill_history_id")
 
     character_skill_history_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("character_skill_history.id"), index=True, nullable=False, sort_order=100)
 
     history: Mapped[CharacterSkillHistory] = relationship(back_populates="knowers", lazy="noload")
-    knower: Mapped["Character | None"] = relationship(lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
 
 
 class CharacterMotivation(OriginMixin, TextBase):
@@ -1051,6 +1054,7 @@ class IdeaHistory(OriginMixin, Base):
         String, comment="作中での受け止め方(作中の人物が、このアイデアについて知っていること)", sort_order=150)
 
     idea: Mapped[Idea] = relationship(back_populates="histories", lazy="noload")
+    location: Mapped["Location | None"] = relationship(lazy="noload", viewonly=True)
     # 人物役(`data_access_logic/character/knowledge.py`)には、知る相手に当たる人物にだけ渡す。
     # アイデアの本文は人物役に渡さないので、人物が知ることのできるアイデアはこの行だけ
     knowers: Mapped[list["IdeaHistoryKnower"]] = relationship(
@@ -1058,54 +1062,35 @@ class IdeaHistory(OriginMixin, Base):
 
 
 class IdeaHistoryKnower(OriginMixin, KnowerMixin, Base):
-    """アイデアの履歴(呼び名)の行を知る相手。この行に当たる人物だけが履歴を知る(効く場所・期間に住んでいても、当たらなければ知らない)。"""
+    """アイデアの履歴(呼び名)の行を知る人物。この行に当たる人物だけが履歴を知る(効く場所・期間に住んでいても、当たらなければ知らない)。"""
 
     __tablename__ = "idea_history_knower"
-    __table_args__ = _knower_args("idea_history_knower", "idea_history_id")
+    __table_args__ = _knower_args("idea_history_id")
 
     idea_history_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("idea_history.id"), index=True, nullable=False, sort_order=100)
 
     history: Mapped[IdeaHistory] = relationship(back_populates="knowers", lazy="noload")
-    knower: Mapped["Character | None"] = relationship(lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
 
 
 class LocationHistoryKnower(OriginMixin, KnowerMixin, Base):
-    """場所の来歴の行を知る相手。この行に当たる人物だけが来歴を知る。"""
+    """場所の来歴の行を知る人物。この行に当たる人物だけが来歴を知る。"""
 
     __tablename__ = "location_history_knower"
-    __table_args__ = _knower_args("location_history_knower", "location_history_id")
+    __table_args__ = _knower_args("location_history_id")
 
     location_history_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("location_history.id"), index=True, nullable=False, sort_order=100)
 
     history: Mapped[LocationHistory] = relationship(back_populates="knowers", lazy="noload")
-    knower: Mapped["Character | None"] = relationship(lazy="noload")
-
-
-def _subject_start(s: Session, row: KnowerMixin) -> Stamp | None:
-    """知る相手の行の、知られる行の始まり。"""
-    match row:
-        case IdeaHistoryKnower():
-            history = row.history or s.get(IdeaHistory, row.idea_history_id)
-            return None if history is None else history.start
-        case CharacterHistoryKnower():
-            return (row.history or s.get_one(CharacterHistory, row.character_history_id)).start
-        case CharacterSkillHistoryKnower():
-            return (row.history or s.get_one(CharacterSkillHistory, row.character_skill_history_id)).start
-        case LocationHistoryKnower():
-            return (row.history or s.get_one(LocationHistory, row.location_history_id)).start
-        case _:
-            return None
+    knower: Mapped["Character"] = relationship(lazy="noload")
 
 
 def _knower_start(s: Session, row: KnowerMixin) -> Stamp | None:
-    """知る人物なら生まれ。場所なら、知られる行の始まりか、場所のできた時刻。"""
-    character = getattr(row, "knower", None) or (None if row.knower_id is None else s.get(Character, row.knower_id))
-    if character is not None:
-        return character.start
-    location = None if row.location_id is None else s.get(Location, row.location_id)
-    return _subject_start(s, row) or (None if location is None else location.start)
+    """知る人物の生まれ。"""
+    character = getattr(row, "knower", None) or s.get(Character, row.knower_id)
+    return None if character is None else character.start
 
 
 @event.listens_for(Session, "before_flush")
@@ -1410,7 +1395,7 @@ class EpisodeEvent(OriginMixin, Base):
     __tablename__ = "episode_event"
     __table_args__ = (UniqueConstraint("episode_id", "event_id"),)
 
-    # 出来事は人物モードの取り消し(`RevertExpansion`)でも消えるので、どの消し方でも結びが残らないよう db で消す
+    # どの消し方でも結びが残らないよう db で消す
     episode_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("episode.id", ondelete="CASCADE"), index=True, nullable=False, sort_order=100)
     event_id: Mapped[int] = mapped_column(
@@ -1517,11 +1502,10 @@ class ExpansionStatus(enum.StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
-    REVERTED = "reverted"
 
 
 class Expansion(Base):
-    """世界の展開の一回(`.docs/world-expansion.md`)。その中で変えた行は `ExpansionChange` に、作者の行との食い違いは `ExpansionConflict` に持つ。"""
+    """世界の展開の一回(`.docs/world-expansion.md`)。その中で足した出来事は `Event.expansion_id` で指す。"""
 
     __tablename__ = "expansion"
 
@@ -1539,65 +1523,11 @@ class Expansion(Base):
         Integer, ForeignKey("location.id"), comment="展開の場所", sort_order=150)
     status: Mapped[str] = mapped_column(
         String, nullable=False, default=ExpansionStatus.RUNNING.value, server_default=ExpansionStatus.RUNNING.value,
-        comment="running / done / failed / reverted", sort_order=160)
+        comment="running / done / failed", sort_order=160)
     summary: Mapped[str] = mapped_column(
         String, nullable=False, default="", server_default="", comment="何を足し・直したかの要約", sort_order=10000)
 
-    changes: Mapped[list["ExpansionChange"]] = relationship(
-        back_populates="expansion", lazy="noload", order_by="ExpansionChange.id", viewonly=True)
-    conflicts: Mapped[list["ExpansionConflict"]] = relationship(
-        back_populates="expansion", lazy="noload", order_by="ExpansionConflict.id", viewonly=True)
-
-
-class ChangeOp(enum.StrEnum):
-    ADD = "add"
-    UPDATE = "update"
-    DELETE = "delete"
-
-
-class ExpansionChange(Base):
-    """展開の中で変えた行を一行ずつ。書き込むときに守り(`db/guard.py`)が書くので、コードから書かない。
-    取り消し(`RevertExpansion`)は、これを逆の順にたどって戻す。"""
-
-    __tablename__ = "expansion_change"
-
-    expansion_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("expansion.id"), index=True, nullable=False, sort_order=100)
-    table_name: Mapped[str] = mapped_column(String, nullable=False, comment="変えた行の表", sort_order=110)
-    row_id: Mapped[int] = mapped_column(Integer, nullable=False, comment="変えた行の id", sort_order=120)
-    op: Mapped[str] = mapped_column(String, nullable=False, comment="add / update / delete", sort_order=130)
-    before: Mapped[dict | None] = mapped_column(
-        JSON().with_variant(JSONB(), "postgresql"),
-        comment="直す・消す前の行の列の値。足した行は空", sort_order=140)
-    reason: Mapped[str] = mapped_column(
-        String, nullable=False, default="", server_default="", comment="なぜ変えたか", sort_order=150)
-
-    expansion: Mapped[Expansion] = relationship(back_populates="changes", lazy="noload")
-
-
-class ConflictStatus(enum.StrEnum):
-    OPEN = "open"
-    ACCEPTED = "accepted"
-    DISMISSED = "dismissed"
-
-
-class ExpansionConflict(Base):
-    """展開が見つけた、作者の行との食い違い。AI は作者の行を直せないので、直す案を添えて作者の判断を待つ。"""
-
-    __tablename__ = "expansion_conflict"
-
-    expansion_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("expansion.id"), index=True, nullable=False, sort_order=100)
-    table_name: Mapped[str] = mapped_column(String, nullable=False, comment="食い違う作者の行の表", sort_order=110)
-    row_id: Mapped[int] = mapped_column(Integer, nullable=False, comment="食い違う作者の行の id", sort_order=120)
-    detail: Mapped[str] = mapped_column(String, nullable=False, comment="何と何が食い違うか", sort_order=130)
-    proposal: Mapped[str] = mapped_column(
-        String, nullable=False, default="", server_default="", comment="こう直せば合う、という案", sort_order=140)
-    status: Mapped[str] = mapped_column(
-        String, nullable=False, default=ConflictStatus.OPEN.value, server_default=ConflictStatus.OPEN.value,
-        comment="open / accepted / dismissed", sort_order=150)
-
-    expansion: Mapped[Expansion] = relationship(back_populates="conflicts", lazy="noload")
+    events: Mapped[list["Event"]] = relationship(lazy="noload", viewonly=True, order_by="Event.time")
 
 
 class EventAction(OriginMixin, TextBase):

@@ -165,13 +165,9 @@ class OverviewEpisode(BaseModel):
 
 
 class OverviewSize(BaseModel):
-    """出来事の大きさ。当事者の数と、人物モードの一手が足した行(居場所の移動・場所・現れた人物・事柄)を同じ重みで足す。"""
+    """出来事の大きさ。当事者の数。"""
 
     people: int
-    moves: int
-    locations: int
-    new_characters: int
-    ideas: int
     total: int
 
 

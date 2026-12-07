@@ -7,10 +7,9 @@ import pytest
 
 from data_access_logic.episode_session.store import SessionStore
 from data_access_logic.step import run_json
-from db.guard import _jsonable, restored_value
 from db.schema import (
     Character, CharacterHistory, CharacterHistoryKnower, CharacterLocation, CharacterParameter, CharacterSkill, CharacterSkillHistory,
-    CharacterSpeech, Event, Location, Plot, Story, get_env_session,
+    CharacterSpeech, Event, Location, Story, get_env_session,
 )
 from db.stamp import Calendar, Stamp, using_calendar
 from gui.api import interface
@@ -107,18 +106,6 @@ def test_session_turn_tells_now_and_the_gap_since_the_last_turn(long_day):
     assert turn["いま"] == {"日付": "3月15日", "週": "週の3日目", "時間帯": "夜", "時刻": "25時ごろ"}
     assert turn["前の番から"] == "15時間"
     session.clear()
-
-
-def test_revert_snapshots_keep_the_western_time_whatever_the_calendar(long_day):
-    column = Plot.__table__.columns["start"]
-    with using_calendar(long_day.calendar):
-        start = Stamp(1592, 3, 15, 26)
-        kept = _jsonable(start)
-    # 控えは暦に依らない西暦の表記なので、暦の無い文脈で戻しても同じ時刻を指す
-    assert kept == start.western_text()
-    assert restored_value(column, kept) == start
-    with using_calendar(long_day.calendar):
-        assert restored_value(column, kept) == start
 
 
 def test_steps_carry_times_as_western_text(long_day):

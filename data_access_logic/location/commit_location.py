@@ -25,6 +25,6 @@ class CommitLocation(CommitEntrypoint):
         s.add(record)
         # 来歴の既定の知る相手はこの場所なので、先に id を決める
         s.flush()
-        record.histories = replaced_histories([], form.histories, LocationHistory, owner=record)
+        record.histories = replaced_histories([], form.histories, LocationHistory)
         self.finalize(s, record)
         return LocationRecord.model_validate(record)

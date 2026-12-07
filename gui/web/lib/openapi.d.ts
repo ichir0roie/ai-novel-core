@@ -748,19 +748,11 @@ export interface components {
         };
         /**
          * OverviewSize
-         * @description 出来事の大きさ。当事者の数と、人物モードの一手が足した行(居場所の移動・場所・現れた人物・事柄)を同じ重みで足す。
+         * @description 出来事の大きさ。当事者の数。
          */
         OverviewSize: {
             /** People */
             people: number;
-            /** Moves */
-            moves: number;
-            /** Locations */
-            locations: number;
-            /** New Characters */
-            new_characters: number;
-            /** Ideas */
-            ideas: number;
             /** Total */
             total: number;
         };

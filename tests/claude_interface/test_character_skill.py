@@ -18,9 +18,6 @@ from data_access_logic.character.update_knowledge import UpdateKnowledge
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.episode.read_episode_brief import ReadEpisodeBrief
 from data_access_logic.knowers import KnowerRow
-from data_access_logic.location.delete_location import DeleteLocation
-from data_access_logic.location.commit_location import CommitLocation
-from data_access_logic.location.form import LocationCreateForm
 from db.schema import CharacterSkill, CharacterSkillHistory, CharacterSkillHistoryKnower, get_env_session
 
 
@@ -43,8 +40,8 @@ def test_commit_character_skill_knows_its_owner(shown, world):
     assert (skill["character_id"], skill["name"], skill["text"]) == (taro, "テスト剣術", "型を重んじる剣")
     # knowers を渡さない新しい行は、スキルを持つ本人だけが知る。知った時刻を渡さなければ、知る人物の生まれから知る
     by_description = {history["description"]: history["knowers"] for history in skill["histories"]}
-    assert by_description == {"道場に入る": [{"knower_id": taro, "location_id": None, "start": "1170/01/01 00:00:00"}],
-                              "免許皆伝": [{"knower_id": hanako, "location_id": None, "start": "1170/01/01 00:00:00"}]}
+    assert by_description == {"道場に入る": [{"knower_id": taro, "start": "1170/01/01 00:00:00"}],
+                              "免許皆伝": [{"knower_id": hanako, "start": "1170/01/01 00:00:00"}]}
 
 
 def test_commit_character_skill_needs_the_character(shown):
@@ -64,8 +61,8 @@ def test_update_character_skill_keeps_knowers_of_kept_rows(shown, world):
     assert updated["name"] == "テスト弓術改"
     # knowers を渡さない行は、今ある行なら知る相手をそのままにし、新しい行なら本人だけにする
     assert {history["description"]: history["knowers"] for history in updated["histories"]} == {
-        "弓を習う": [{"knower_id": hanako, "location_id": None, "start": "1170/01/01 00:00:00"}],
-        "遠矢を覚える": [{"knower_id": taro, "location_id": None, "start": "1170/01/01 00:00:00"}]}
+        "弓を習う": [{"knower_id": hanako, "start": "1170/01/01 00:00:00"}],
+        "遠矢を覚える": [{"knower_id": taro, "start": "1170/01/01 00:00:00"}]}
 
 
 def test_read_knowledge_skills_only_known_rows_until_the_time(shown, world):
@@ -161,19 +158,6 @@ def test_delete_character_removes_its_skills_and_knowers(shown, world):
         knowers = s.scalars(select(CharacterSkillHistoryKnower).join(CharacterSkillHistory)
                             .where(CharacterSkillHistory.character_skill_id == other["id"])).all()
         assert [knower.knower_id for knower in knowers] == [taro]
-
-
-def test_delete_location_removes_skill_history_knowers(shown, world):
-    taro, _ = world.character_ids
-    place = shown(CommitLocation(LocationCreateForm(name="消える里", kind="村", parent_id=world.planet_id)))
-    skill = shown(CommitCharacterSkill(CharacterSkillCreateForm(character_id=taro, name="テスト里の技", histories=[
-        CharacterSkillHistoryRow(start=1190, description="里に伝わる", knowers=[KnowerRow(location_id=place["id"])])])))
-
-    shown(DeleteLocation(place["id"]))
-
-    with get_env_session() as s:
-        [history] = s.scalars(select(CharacterSkillHistory).where(CharacterSkillHistory.character_skill_id == skill["id"])).all()
-        assert history.knowers == []
 
 
 def test_update_character_skill_matches_rows_by_year_not_by_order(shown, world):

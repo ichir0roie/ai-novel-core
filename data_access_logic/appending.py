@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import CommitEntrypoint
 from data_access_logic.knowers import KnowerRow
-from db.schema import Base, Character, Location
+from db.schema import Base, Character
 
 
 class AppendedRow(BaseModel):
@@ -26,4 +26,3 @@ def appended(s: Session, row: Base) -> AppendedRow:
 def check_knowers(s: Session, knowers: list[KnowerRow] | None) -> None:
     for knower in knowers or []:
         CommitEntrypoint.check_exists(s, Character, knower.knower_id, "knowers.knower_id")
-        CommitEntrypoint.check_exists(s, Location, knower.location_id, "knowers.location_id")

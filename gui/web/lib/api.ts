@@ -243,31 +243,20 @@ export type Expansion = {
   id: number; mode: string; prompt: string; story_id: number | null; actor_id: number | null; time: string | null;
   location_id: number | null; status: string; summary: string; created_at: string;
 };
-export type ExpansionListItem = Expansion & {
-  counts: { added: number; updated: number; deleted: number; open_conflicts: number };
-};
-export type ExpansionChange = {
-  id: number; table_name: string; row_id: number; op: string; before: Rec | null; reason: string; created_at: string;
-};
-export type ExpansionConflict = {
-  id: number; expansion_id: number; table_name: string; row_id: number; detail: string; proposal: string; status: string;
-};
-export type ExpansionDetail = Expansion & { changes: ExpansionChange[]; conflicts: ExpansionConflict[] };
+/** 展開が足した出来事。 */
+export type ExpansionEvent = { id: number; name: string; time: string | null };
+export type ExpansionDetail = Expansion & { events: ExpansionEvent[] };
 
 export const listExpansions = async (args: { limit?: number; mode?: string; status?: string }) =>
-  (await readEntrance("expansion.list_expansions.ListExpansions", args)).result as ExpansionListItem[];
+  (await readEntrance("expansion.list_expansions.ListExpansions", args)).result as Expansion[];
 
 export const readExpansion = async (expansionId: number) =>
   (await readEntrance("expansion.read_expansion.ReadExpansion", { expansion_id: expansionId })).result as ExpansionDetail;
 
-/** 展開を取り消す。足した行を消し、直した・消した行を戻す(あとで直された行があれば何も戻さずに失敗する)。 */
-export const revertExpansion = async (expansionId: number) =>
-  (await runEntrance("expansion.revert_expansion.RevertExpansion", { expansion_id: expansionId })).result as
-    { id: number; reverted: number };
-
-/** 食い違いを受けた・捨てたと書く(作者の行を直すのは別に行う)。 */
-export const resolveConflict = (conflictId: number, status: "accepted" | "dismissed") =>
-  runEntrance("expansion.resolve_conflict.ResolveConflict", { conflict: { id: conflictId, status } });
+/** 人物モードの一日を消す。展開に結ばれた出来事・行動・一日の記録と展開の行が消え、同じ日を動かし直せる。後の日があれば失敗する。 */
+export const deleteDay = async (expansionId: number) =>
+  (await runEntrance("expansion.delete_day.DeleteDay", { expansion_id: expansionId })).result as
+    { expansion_id: number; actor_id: number | null; event_ids: number[]; actions: number; days: number };
 
 export type KnowledgeChange = { id: number; known: boolean; start: string | null };
 

@@ -97,14 +97,14 @@ def test_new_character_knows_its_history(shown):
     result = shown(CommitCharacter(CharacterCreateForm(
         name="知る人テスト", text="説明", histories=[CharacterHistoryRow(start=1195, description="市で店を開く")])))
 
-    assert result["histories"][0]["knowers"] == [{"knower_id": result["id"], "location_id": None, "start": None}]
+    assert result["histories"][0]["knowers"] == [{"knower_id": result["id"], "start": None}]
 
 
-def test_knower_is_a_character_or_a_location(world):
-    with pytest.raises(ValidationError, match="どちらか一方"):
-        KnowerRow()
-    with pytest.raises(ValidationError, match="どちらか一方"):
-        KnowerRow(knower_id=world.character_ids[0], location_id=world.location_id)
+def test_knower_is_a_character(world):
+    with pytest.raises(ValidationError):
+        KnowerRow.model_validate({})
+    with pytest.raises(ValidationError):
+        KnowerRow.model_validate({"knower_id": world.character_ids[0], "location_id": world.location_id})
     with pytest.raises(ValueError, match="knowers.knower_id"):
         UpdateCharacter(CharacterUpdateForm(id=world.character_ids[0], histories=[
             CharacterHistoryRow(start=1190, description="知る相手のいない行", knowers=[KnowerRow(knower_id=10**9)])])).run()
@@ -119,7 +119,7 @@ def test_delete_character_removes_its_knower_rows(shown, world):
 
     [row] = shown(ReadKnowableRows(character_id=taro))["character_histories"]
     # 知った時刻を渡さなければ、知る人物の生まれから知る
-    assert row["knowers"] == [{"knower_id": taro, "location_id": None, "start": "1170/01/01 00:00:00"}]
+    assert row["knowers"] == [{"knower_id": taro, "start": "1170/01/01 00:00:00"}]
 
 
 def test_read_knowledge(shown, world):
@@ -133,7 +133,7 @@ def test_read_knowledge(shown, world):
         id=hanako, appearance="髪が赤い", text="花子の芯", meme="- 裏: 花子のミーム", plot="花子の先",
         histories=[
             CharacterHistoryRow(start=1190, description="都の噂",
-                                knowers=[KnowerRow(location_id=world.location_id)]),
+                                knowers=[KnowerRow(knower_id=hanako), KnowerRow(knower_id=taro)]),
             CharacterHistoryRow(start=1191, description="花子だけの秘密", knowers=[KnowerRow(knower_id=hanako)]),
             CharacterHistoryRow(start=1192, description="太郎も知る秘密",
                                 knowers=[KnowerRow(knower_id=hanako), KnowerRow(knower_id=taro, start="1199/01/01")]),
@@ -141,17 +141,17 @@ def test_read_knowledge(shown, world):
                                 knowers=[KnowerRow(knower_id=taro, start="1201/01/01")]),
             # 関係のある人物でも、知る相手に入っていなければ知らない
             CharacterHistoryRow(start=1194, description="花子が店を開く", knowers=[KnowerRow(knower_id=hanako)]),
-            CharacterHistoryRow(start=1250, description="先のこと", knowers=[KnowerRow(location_id=world.location_id)])])))
+            CharacterHistoryRow(start=1250, description="先のこと", knowers=[KnowerRow(knower_id=taro)])])))
     shown(UpdateIdea(IdeaUpdateForm(id=world.idea_id, histories=[
         IdeaHistoryRow(location_id=world.location_id, start="1150/01/01", name="テスト術", detail="都での呼び名",
-                       knowers=[KnowerRow(location_id=world.location_id, start="1150/01/01")]),
+                       knowers=[KnowerRow(knower_id=taro, start="1150/01/01")]),
         IdeaHistoryRow(location_id=world.neighbor_id, start="1150/01/01", name="村の隠し名",
                        knowers=[KnowerRow(knower_id=taro)]),
         # 始まりの空いた行と、話の時刻より後に始まる行は、知る相手に入っていても知らない
         IdeaHistoryRow(location_id=world.neighbor_id, name="いつからか分からない名", knowers=[KnowerRow(knower_id=taro)]),
         IdeaHistoryRow(location_id=world.neighbor_id, start="1250/01/01", name="先の名", knowers=[KnowerRow(knower_id=taro)]),
-        # 効く場所に住んでいても、知る相手に入っていなければ知らない
-        IdeaHistoryRow(location_id=world.location_id, name="都の知られない名"),
+        # 効く場所の行でも、知る相手に入っていなければ知らない
+        IdeaHistoryRow(location_id=world.location_id, start="1150/01/01", name="都の知られない名"),
         IdeaHistoryRow(location_id=world.neighbor_id, name="誰も知らない名")])))
     _set_plot(world, "市でテスト術を見せる")
 
@@ -275,17 +275,6 @@ def test_read_knowledge_leaves_out_undated_relations(shown, world):
     assert shown(ReadStage(episode_id=world.episode_id))["知り合い"] == []
 
 
-def test_location_knower_knows_from_the_start_of_the_row(shown, world, mock_ai):
-    idea = shown(CommitIdea(IdeaCreateForm(name="都の祭", kind="風習", text="都の祭り", histories=[
-        IdeaHistoryRow(location_id=world.location_id, start="1180/06/01", name="灯祭",
-                       knowers=[KnowerRow(location_id=world.location_id)])])))
-
-    [row] = shown(ReadKnowableRows(idea_id=idea["id"]))["idea_histories"]
-
-    # 知った時刻を渡さない場所の知る相手は、知られる行の始まりから知る
-    assert row["knowers"] == [{"knower_id": None, "location_id": world.location_id, "start": "1180/06/01 00:00:00"}]
-
-
 def test_read_knowledge_without_knowing(shown, world, mock_ai):
     taro, hanako = world.character_ids
     shown(CommitIdea(IdeaCreateForm(name="村の秘薬", kind="技術", text="村だけの薬", histories=[
@@ -346,7 +335,7 @@ def test_update_knowledge(shown, world, mock_ai):
     assert told in histories and forgotten not in histories
     assert result == shown(ReadKnownRows(knower_id=taro))
     assert shown(ReadKnowableRows(idea_id=idea["id"]))["idea_histories"][0]["knowers"] == [
-        {"knower_id": taro, "location_id": None, "start": "1190/01/01 00:00:00"}]
+        {"knower_id": taro, "start": "1190/01/01 00:00:00"}]
     knowledge = shown(ReadKnowledge(episode_id=world.episode_id, character_id=taro))
     assert _histories(_known_person(knowledge, "テスト花子")) == ["花子の打ち明け話"]
 
@@ -360,10 +349,10 @@ def test_read_knowledge_only_ideas_in_the_plot(shown, world, mock_ai):
     taro, _ = world.character_ids
     shown(UpdateIdea(IdeaUpdateForm(id=world.idea_id, histories=[
         IdeaHistoryRow(location_id=world.location_id, start="1150/01/01", name="テスト術", detail="都での呼び名",
-                       knowers=[KnowerRow(location_id=world.location_id)])])))
+                       knowers=[KnowerRow(knower_id=taro)])])))
     shown(CommitIdea(IdeaCreateForm(name="テスト塩田", kind="施設", text="塩を作る浜", histories=[
         IdeaHistoryRow(location_id=world.location_id, name="塩の浜", detail="都の南の浜",
-                       knowers=[KnowerRow(location_id=world.location_id)])])))
+                       knowers=[KnowerRow(knower_id=taro)])])))
     _set_plot(world, "市でテスト術を見せる")
 
     result = shown(ReadKnowledge(episode_id=world.episode_id, character_id=taro))
@@ -374,17 +363,17 @@ def test_read_knowledge_only_ideas_in_the_plot(shown, world, mock_ai):
 
 
 def test_read_known_ideas(shown, world, mock_ai):
-    taro, _ = world.character_ids
+    taro, hanako = world.character_ids
     shown(CommitIdea(IdeaCreateForm(name="テスト塩田", kind="施設", text="塩を作る浜", histories=[
         IdeaHistoryRow(location_id=world.location_id, start="1150/01/01", name="塩の浜", detail="都の南の浜",
-                       knowers=[KnowerRow(location_id=world.location_id)])])))
+                       knowers=[KnowerRow(knower_id=taro)])])))
     shown(CommitIdea(IdeaCreateForm(name="テスト泥鰻", kind="モンスター", text="水路の獣", histories=[
-        IdeaHistoryRow(location_id=world.neighbor_id, name="テスト泥鰻", knowers=[KnowerRow(location_id=world.neighbor_id)])])))
+        IdeaHistoryRow(location_id=world.neighbor_id, name="テスト泥鰻", knowers=[KnowerRow(knower_id=hanako)])])))
 
     result = shown(ReadKnownIdeas(episode_id=world.episode_id, character_id=taro,
                                   words=["塩の浜の小屋", "テスト塩", "テスト泥鰻", "塩の浜の小屋"]))
 
-    # 語が名前の一部か、名前が語の一部なら当たる。知らない語(知る相手の場所に住んでいない)は空。同じ語は一度だけ
+    # 語が名前の一部か、名前が語の一部なら当たる。知らない語(知る相手に入っていない)は空。同じ語は一度だけ
     assert [word["語"] for word in result] == ["塩の浜の小屋", "テスト塩", "テスト泥鰻"]
     assert result[0]["知っているアイデア"] == [
         {"種別": "施設", "知っている呼び名": [{"呼び名": "塩の浜", "受け止め方": "都の南の浜"}]}]
@@ -515,9 +504,8 @@ HANAKO_HISTORIES = [
     {"種別": None, "時期": "1190/01/01", "来歴": "花子が店を開く", "秘密": "作中の誰も知らない"},
     {"種別": None, "時期": "1195/01/01", "来歴": "花子の秘密", "秘密": "テスト花子だけが知る"}]
 IDEA_HISTORIES = [
-    {"呼び名": "術の真名", "受け止め方": None, "効く場所": None, "始まり": None, "終わり": None, "秘密": "テスト太郎だけが知る"},
-    {"呼び名": "テスト術", "受け止め方": "都での呼び名", "効く場所": "テスト都", "始まり": "1150/01/01 00:00:00", "終わり": None,
-     "秘密": "作中の誰も知らない"}]
+    {"呼び名": "術の真名", "受け止め方": None, "効く場所": None, "始まり": None, "終わり": None},
+    {"呼び名": "テスト術", "受け止め方": "都での呼び名", "効く場所": "テスト都", "始まり": "1150/01/01 00:00:00", "終わり": None}]
 
 
 def test_read_stage(shown, world):

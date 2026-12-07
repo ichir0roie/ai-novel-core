@@ -29,6 +29,6 @@ class UpdateLocation(CommitEntrypoint):
             check_under_parent(s, after["parent_id"], after["area"], after["start"], after["end"], location_id=record.id)
         form.write_changes_to(record)
         if form.histories is not None:
-            record.histories = replaced_histories(record.histories, form.histories, LocationHistory, owner=record)
+            record.histories = replaced_histories(record.histories, form.histories, LocationHistory)
         self.finalize(s, record)
         return LocationRecord.model_validate(record)

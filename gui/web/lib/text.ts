@@ -86,28 +86,18 @@ export const T = {
 
   expansions: {
     title: "Expansions",
-    intro: "Each expansion is one run of the author mode (expand) or one move of a character (auto-act). AI rows can be reverted per expansion.",
+    intro: "Each expansion is one run of the author mode (expand) or one day of a character (auto-act).",
     loadFailed: (message: string) => `Could not load expansions: ${message}`,
     empty: "No expansions yet",
     mode: { author: "Author", character: "Character" } as Record<string, string>,
     status: { running: "Running", done: "Done", failed: "Failed", reverted: "Reverted" } as Record<string, string>,
-    counts: (added: number, updated: number, deleted: number) => `+${added} ~${updated} −${deleted}`,
-    openConflicts: (count: number) => `${count} to decide`,
     prompt: "Prompt",
     summary: "Summary",
-    changes: "Changes",
-    conflicts: "Decisions",
-    noChanges: "No changes recorded",
-    noConflicts: "Nothing to decide",
-    op: { add: "Added", update: "Changed", delete: "Deleted" } as Record<string, string>,
-    before: "Before",
-    proposal: "Proposal",
-    accept: "Accept",
-    acceptHint: "Mark as accepted. Edit the row yourself (or ask expand to apply the proposal).",
-    dismiss: "Dismiss",
-    revert: "Revert this expansion",
-    confirmRevert: (id: number) => `Revert expansion ${id}? Rows it added are deleted and rows it changed go back.`,
-    reverted: (count: number) => `Reverted ${count} changes`,
+    events: "Events",
+    noEvents: "No events added",
+    deleteDay: "Delete this day",
+    deleteDayHint: "Deletes the events, hourly actions and day record of this day so the day can be run again. Delete later days first.",
+    confirmDeleteDay: (id: number) => `Delete the day of expansion ${id}? Its events, hourly actions and day record are deleted. Histories and ideas it added stay.`,
     actionFailed: (message: string) => `Failed: ${message}`,
     actor: "Actor",
     time: "Time",
@@ -338,7 +328,6 @@ export const T = {
     add: "+ Add character",
     pickTitle: "Add a character who knows this row",
     remove: "Remove this knower",
-    location: "location: ",
     since: (start: string) => `(from ${start})`,
   },
 
@@ -363,8 +352,6 @@ export const T = {
     characters: "Characters",
     ideas: "Ideas",
     places: "Places",
-    placeHint: "Rows whose knower is a place are known by whoever lives there (or below it). Check a row to let this character know it without living there, e.g. while passing through or as a secret.",
-    livesHere: (place: string) => `known by living in ${place}`,
     home: "(lives here)",
     self: "(self)",
     knownCount: (n: number) => `${n} known`,
@@ -711,7 +698,7 @@ export const T = {
             "来歴(histories)・居場所(locations)・月(months)などの一覧は、この行に属する行。行ごとに start(と end)を持ち、+ Add row で足す。",
             "start が空の行は、たいていの一覧では「初めから」。人物・関係・スキルの来歴では「時期未定」(まだ時期を決めていない構想)で、最後に並び、話・出来事には渡さない。",
             "後の行が空にした欄は、前の行から引き継いだ値を薄く出す。",
-            "knowers は、その行を知る相手。人物か場所で、場所ならそこと配下に住む人物がみな知る。人物が知るのは、knowers に自分(か住む場所)が入っている行だけ。",
+            "knowers は、その行を知る人物。人物が知るのは、knowers に自分が入っている行だけ。アイデアの呼び名と場所の来歴は、話の前に AI が登場人物ごとに足す。",
           ],
         },
         {
@@ -827,7 +814,7 @@ export const T = {
       location: {
         heading: "この表: location",
         points: [
-          "場所は木(parent_id)にする。場所に効く断面・knowers・アイデアは、その配下の場所にも効く。",
+          "場所は木(parent_id)にする。場所に効く断面・アイデアは、その配下の場所にも効く。",
           "位置: 世界線 W・惑星 P・経度 / 緯度 / 高度、または輪郭(GeoJSON の polygon。地図に面で描く)。",
           "area: 単位は決めないが、子は親より狭く、兄弟を足しても親を超えない。",
           "sample_region / sample_culture / sample_era: 地理・暮らし・技術の水準の手がかりにする実在の地域・文化・時代。名前をそのまま使うものではない。",
@@ -889,15 +876,13 @@ export const T = {
     },
 
     expansions: {
-      intro: "世界の展開の記録。展開一つは、作者モード(Claude Code の ex)の一回か、人物モード(auto)で人物が動いた一手。その間に AI が足した・直した・消した行をすべて記録するので、一回ぶんを丸ごと取り消せる。",
+      intro: "世界の展開の記録。展開一つは、作者モード(Claude Code の ex)の一回か、人物モード(auto)で人物が動いた一日。",
       sections: [
         {
           heading: "一覧",
           points: [
             "Mode: Author(作者の一言を AI が広げた)か Character(サブキャラクターが自分から動いた)。上で Mode を絞れる。",
-            "+足した ~直した −消した: その回に触れた行の数。",
-            "「n to decide」: まだ判断を待っている食い違いの数。",
-            "Status: Running(実行中)・Done(済み)・Failed(失敗)・Reverted(取り消し済み)。",
+            "Status: Running(実行中)・Done(済み)・Failed(失敗)。前に取り消した回は Reverted のまま残る。",
           ],
         },
         {
@@ -905,23 +890,15 @@ export const T = {
           points: [
             "Prompt: 作者の一言(作者モード)か、人物の狙い(人物モード)。作者の一言は本筋の正として、後の展開も読む。",
             "Summary: 何を足し・直したかの要約。Actor と Time: 動いた人物と時刻(人物モード)。",
-            "Changes: その回に触れた行と、直す前の値。",
+            "Events: その回に足した出来事。",
           ],
         },
         {
-          heading: "Decisions(作者の判断)",
+          heading: "Delete this day(人物モードの一日を消す)",
           points: [
-            "AI は作者の行を直さない。展開が作者の行と食い違ったら、直し方の案を付けた食い違いを残す。",
-            "Accept は「受け入れた」にする。そのあと行を自分で直すか、ex に案を当てるよう頼む。",
-            "Dismiss は何も変えずに閉じる。",
-            "未決の食い違いは、後回しの確かめの一覧にも出る。",
-          ],
-        },
-        {
-          heading: "Revert(取り消し)",
-          points: [
-            "Revert this expansion は、その回に足した行を消し、直した・消した行を元の値に戻す。",
-            "その後で自分か別の展開がその行を直していたら、何も戻さずに止まり、その行を示す。後の作業は失われない。",
+            "その一日の出来事・一時間ごとの行動・一日の記録と、展開の行を消す。消すと、同じ日をもう一度動かせる。",
+            "その人物に後の日があれば止まる。後の日から消す。",
+            "一日の記録で足した来歴・関係・アイデア・住まいの移動・思いの増減は残る。",
           ],
         },
       ],
@@ -988,7 +965,7 @@ export const T = {
           heading: "絞り込み",
           points: [
             "Origin: AI が足したプロットだけ、か作者のプロットだけを出す。",
-            "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数 + 移動 + 新しい場所 + 新しい人物 + アイデア。",
+            "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数。",
             "Scale と Squeeze empty stretches は Timeline と同じ。",
           ],
         },

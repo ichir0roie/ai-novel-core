@@ -1,4 +1,4 @@
-"""世界の展開の記録・取り消し・食い違いと、一行ずつ足す入口・表をまたぐ検索。"""
+"""世界の展開と、展開の中で足した出来事の結び、一行ずつ足す入口・表をまたぐ検索。"""
 import pytest
 from sqlalchemy import select
 
@@ -9,22 +9,16 @@ from data_access_logic.character.commit_character import CommitCharacter
 from data_access_logic.character.delete_character import DeleteCharacter
 from data_access_logic.character.form import CharacterCreateForm
 from data_access_logic.character.record import CharacterHistoryRow, CharacterRelationHistoryRow
-from data_access_logic.expansion.add_conflict import AddConflict
 from data_access_logic.expansion.finish_expansion import FinishExpansion
-from data_access_logic.expansion.form import (
-    ConflictCreateForm, ConflictResolveForm, ExpansionCreateForm, ExpansionFinishForm,
-)
+from data_access_logic.expansion.form import ExpansionCreateForm, ExpansionFinishForm
 from data_access_logic.expansion.list_expansions import ListExpansions
 from data_access_logic.expansion.read_expansion import ReadExpansion
-from data_access_logic.expansion.resolve_conflict import ResolveConflict
-from data_access_logic.expansion.revert_expansion import RevertExpansion
 from data_access_logic.expansion.start_expansion import StartExpansion
 from data_access_logic.idea.append_history import AppendIdeaHistory
 from data_access_logic.idea.record import IdeaHistoryRow
 from data_access_logic.knowers import KnowerRow
 from data_access_logic.location.append_history import AppendLocationHistory
 from data_access_logic.location.record import LocationHistoryRow
-from data_access_logic.review.list_pending_reviews import ListPendingReviews
 from data_access_logic.world.search_world import SearchWorld
 from db.guard import ProtectedRowError
 from db.schema import (
@@ -47,41 +41,26 @@ def test_start_and_finish_expansion(shown, world):
         FinishExpansion(ExpansionFinishForm(id=expansion_id)).run()
 
 
-def test_revert_expansion_undoes_adds_updates_and_deletes(shown, world):
+def test_events_added_in_an_expansion_are_linked_to_it(shown, world):
     expansion_id = _start(shown)
+    with writing("ai", expansion_id), get_env_session() as s, s.begin():
+        inside = Event(name="展開で足した出来事", text="", time=Stamp(1200, 2, 1))
+        s.add(inside)
+        s.flush()
+        inside_id = inside.id
     with get_env_session() as s, s.begin():
-        removed = Meme(text="展開で消すAIのミーム")
-        with writing("ai"):
-            s.add(removed)
-            s.flush()
-        removed_id = removed.id
-    with writing("ai", expansion_id):
-        with get_env_session() as s, s.begin():
-            added = Meme(text="展開で足すミーム")
-            s.add(added)
-            s.flush()
-            added_id = added.id
-            s.get_one(Meme, removed_id).text = "直した"
-        with get_env_session() as s, s.begin():
-            s.delete(s.get_one(Meme, removed_id))
-        appended = shown(AppendCharacterHistory(
-            character_id=world.character_ids[0],
-            history=CharacterHistoryRow(start="1200/02/01", description="展開で足した来歴")))
-    detail = shown(ReadExpansion(expansion_id=expansion_id))
-    assert [(change["op"], change["table_name"]) for change in detail["changes"]] == [
-        ("add", "meme"), ("update", "meme"), ("delete", "meme"),
-        ("add", "character_history"), ("add", "character_history_knower")]
-
-    result = shown(RevertExpansion(expansion_id=expansion_id))
-
-    assert result == {"id": expansion_id, "reverted": 5}
+        outside = Event(name="展開の外の出来事", text="", time=Stamp(1200, 2, 2))
+        s.add(outside)
+        s.flush()
+        outside_id = outside.id
     with get_env_session() as s:
-        assert s.get(Meme, added_id) is None
-        restored = s.get_one(Meme, removed_id)
-        assert (restored.text, restored.origin) == ("展開で消すAIのミーム", "ai")
-        assert s.get(CharacterHistory, appended["id"]) is None
-    with pytest.raises(ValueError):
-        RevertExpansion(expansion_id=expansion_id).run()
+        assert s.get_one(Event, inside_id).expansion_id == expansion_id
+        assert s.get_one(Event, outside_id).expansion_id is None
+
+    detail = shown(ReadExpansion(expansion_id=expansion_id))
+
+    assert [event["id"] for event in detail["events"]] == [inside_id]
+    assert any(item["id"] == expansion_id for item in shown(ListExpansions(limit=5)))
 
 
 def test_delete_character_who_acted_in_character_mode(shown, world):
@@ -102,47 +81,6 @@ def test_delete_character_who_acted_in_character_mode(shown, world):
         assert s.scalars(select(EventAction.id).where(EventAction.character_id == actor)).all() == []
         assert s.scalars(select(CharacterDay.id).where(CharacterDay.character_id == actor)).all() == []
         assert s.get_one(Expansion, expansion_id).actor_id is None
-
-
-def test_revert_stops_when_a_row_was_changed_later(shown, world):
-    expansion_id = _start(shown)
-    with writing("ai", expansion_id), get_env_session() as s, s.begin():
-        meme = Meme(text="あとで作者が直すミーム")
-        s.add(meme)
-        s.flush()
-        meme_id = meme.id
-    with get_env_session() as s, s.begin():
-        s.get_one(Meme, meme_id).text = "作者が直した"
-    with pytest.raises(ValueError, match="あとで直された"):
-        RevertExpansion(expansion_id=expansion_id).run()
-    with get_env_session() as s:
-        assert s.get_one(Meme, meme_id).text == "作者が直した"
-
-
-def test_conflicts_are_listed_for_the_author(shown, world):
-    expansion_id = _start(shown)
-    conflict = shown(AddConflict(ConflictCreateForm(
-        expansion_id=expansion_id, table_name="character", row_id=world.character_ids[0],
-        detail="来歴と一言が食い違う", proposal="来歴を直す")))
-    reviews = shown(ListPendingReviews())
-    assert any(review["key"] == f"conflict:{conflict['id']}" for review in reviews)
-    assert shown(ListExpansions(limit=5))[0]["counts"]["open_conflicts"] >= 0
-
-    shown(ResolveConflict(ConflictResolveForm(id=conflict["id"], status="dismissed")))
-
-    assert not any(review["key"] == f"conflict:{conflict['id']}" for review in shown(ListPendingReviews()))
-
-
-def test_conflicts_point_only_at_user_rows(shown, world):
-    expansion_id = _start(shown)
-    with writing("ai"), get_env_session() as s, s.begin():
-        meme = Meme(text="AIのミーム")
-        s.add(meme)
-        s.flush()
-        meme_id = meme.id
-    with pytest.raises(ValueError, match="作者の行でない"):
-        AddConflict(ConflictCreateForm(expansion_id=expansion_id, table_name="meme", row_id=meme_id,
-                                       detail="食い違い")).run()
 
 
 def test_append_entrances_add_one_row_without_touching_others(shown, world):
@@ -170,7 +108,7 @@ def test_append_entrances_add_one_row_without_touching_others(shown, world):
         assert row.origin == "ai"
         assert {knower.knower_id for knower in row.knowers} == set(world.character_ids)
         assert s.get_one(CharacterHistoryKnower, knower["id"]).start == Stamp.parse("1200/04/01")
-        assert [knower.location_id for knower in s.get_one(LocationHistory, place["id"]).knowers] == [world.location_id]
+        assert s.get_one(LocationHistory, place["id"]).knowers == []
     with pytest.raises(ValueError, match="もう入っている"):
         AddKnower(table="character_history", row_id=added["id"], knower=KnowerRow(knower_id=character_id)).run()
 

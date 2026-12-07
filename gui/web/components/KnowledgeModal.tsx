@@ -234,26 +234,16 @@ function PlaceItem({ node, ...props }: PlaceProps & { node: PlaceNode }) {
 /** 行の知る相手を名前で並べる(読むだけ。保存した値)。 */
 function KnowerNames({ knowers }: { knowers: Rec[] }) {
   const characters = useOptions("character");
-  const locations = useOptions("location");
   const characterLabels = useMemo(() => new Map(characters.map((o) => [o.id, o.label])), [characters]);
-  const locationLabels = useMemo(() => new Map(locations.map((o) => [o.id, o.label])), [locations]);
   if (knowers.length === 0) return null;
   return (
     <div className="knowledge-knowers">
       <span className="flow-flag">{T.knowers.label}</span>
       {knowers.map((knower, index) => {
-        const characterId = knower.knower_id as number | null;
-        const locationId = knower.location_id as number;
+        const characterId = knower.knower_id as number;
         return (
           <span key={index} className="hint">
-            {characterId !== null ? (
-              <NameId name={characterLabels.get(characterId)} id={characterId} />
-            ) : (
-              <>
-                {T.knowers.location}
-                <NameId name={locationLabels.get(locationId)} id={locationId} />
-              </>
-            )}
+            <NameId name={characterLabels.get(characterId)} id={characterId} />
             {knower.start != null && ` ${T.knowers.since(String(knower.start).split(" ")[0])}`}
           </span>
         );
@@ -266,8 +256,7 @@ type Props = { characterId: number; characterName: string; onClose: () => void; 
 
 /** 知識整理。この人物が、人物の来歴・スキルの来歴・アイデアの履歴・場所の来歴の行を知るかを、まとめて付け外しする。
  * 左の人物・アイデア・場所の木(この人物が知る行の数つき)から一つ選ぶと、右にその行が並ぶ。行を押すと知る/知らないが
- * 切り替わり、知る行には知った時刻を入れられる。付け外しは人物・アイデアを移っても残り、保存で一度に直す。
- * 場所として知る相手に入っている行(その場所に住むので知る)は、ここでは付け外ししない。 */
+ * 切り替わり、知る行には知った時刻を入れられる。付け外しは人物・アイデアを移っても残り、保存で一度に直す。 */
 export default function KnowledgeModal({ characterId, characterName, onClose, onSaved }: Props) {
   const [tree, setTree] = useState<{
     locations: TreeNode[]; unplaced: TreeCharacter[]; ideas: IdeaNode[]; places: PlaceNode[];
@@ -399,32 +388,24 @@ export default function KnowledgeModal({ characterId, characterName, onClose, on
   const filtering = filter.trim() !== "" || onlyKnown;
   const treeProps = { selected, counts, onSelect: select };
 
-  /** 住んでいるので、場所を知る相手にした行をすでに知っているか。その場所の名前(知らなければ null) */
-  const livesIn = (knowers: Rec[]): string | null => {
-    const place = knowers.find((knower) => typeof knower.location_id === "number" && tree?.home.has(knower.location_id));
-    return place ? T.nameId(locationLabels.get(place.location_id as number), place.location_id as number) : null;
-  };
-
   const row = (kind: RowKind, id: number, knowers: Rec[], label: string, heading: ReactNode, body: string | null) => {
     if (!selected) return null;
     const original = savedState(knowers);
     const change = changes.get(rowKey(kind, id));
     const state: RowState = change ?? original;
     const base = { kind, id, owner: selected, label };
-    const lives = kind === "place" ? livesIn(knowers) : null;
     return (
       <li
         key={rowKey(kind, id)}
-        className={`knowledge-row ${state.known ? "known" : ""} ${!state.known && lives ? "via-place" : ""} ${change ? "changed" : ""}`}
+        className={`knowledge-row ${state.known ? "known" : ""} ${change ? "changed" : ""}`}
         onClick={() => setState(base, original, state.known ? { known: false, start: null } : { known: true, start: original.known ? original.start : since })}
       >
         <div className="knowledge-row-head">
           <span className="knowledge-check" aria-hidden>
-            {state.known || lives ? "✓" : ""}
+            {state.known ? "✓" : ""}
           </span>
           {heading}
           {change && <span className="chip on">{!original.known ? T.knowledge.adding : !state.known ? T.knowledge.removing : T.knowledge.retiming}</span>}
-          {lives && <span className="chip">{T.knowledge.livesHere(lives)}</span>}
         </div>
         {body && <div className="knowledge-row-body">{body}</div>}
         {state.known && (
@@ -531,7 +512,6 @@ export default function KnowledgeModal({ characterId, characterName, onClose, on
               <h3>
                 <NameId name={selected.name} id={selected.id} />
               </h3>
-              {selected.kind === "location" && <p className="hint knowledge-place-hint">{T.knowledge.placeHint}</p>}
               {!rows ? (
                 <div className="status info">{T.loading}</div>
               ) : (

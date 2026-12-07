@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""書き手(`db/writer.py`)ごとの守りと、展開の中で変えた行の記録。
+"""書き手(`db/writer.py`)ごとの守り。展開の中で足した出来事には、その展開を結ぶ。
 
 行の書き込みのたびに SQLAlchemy の mapper の事象(足す・直す・消す)で走るので、入口ごとに守りを書かなくても、
 来歴の配列をまるごと置き換える入口や、親を消して子が連れて消える場合まで同じに守る。
@@ -11,18 +11,15 @@
 """
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Column, Numeric, event, insert, select
+from sqlalchemy import event, select
 from sqlalchemy.orm import ORMExecuteState, Session, object_session
 from sqlalchemy.orm.base import NO_VALUE
 from sqlalchemy import inspect as sa_inspect
 
-from db.schema import (
-    TIMESTAMP_COLUMNS, Base, ChangeOp, ExpansionChange, Origin, OriginMixin, StampType,
-)
-from db.stamp import Stamp, using_calendar
+from db.schema import TIMESTAMP_COLUMNS, Base, Event, Origin, OriginMixin
+from db.stamp import Stamp
 from db.writer import Writer, current
 
 # AI の書き手が足す・直す・消すことのできない表。話・作品は作者だけが作る(筋はプロットで持つ)
@@ -32,8 +29,8 @@ AI_FORBIDDEN_TABLES = frozenset({
 })
 # 人物モードが足す・直すこともできない表。プロットは作者と作者モードの AI が組み、人物は出来事で動く
 AI_APPEND_FORBIDDEN_TABLES = frozenset({"plot", "plot_link", "plot_character"})
-# 守りも記録もしない表(本文から作り直す派生と、展開の記録そのもの)
-UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion", "expansion_change", "expansion_conflict"})
+# 守らない表(本文から作り直す派生と、展開そのもの)
+UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion"})
 # 人物モードが直してよい列。終わりを付ける(空なら時刻を入れ、入っていればそれより前に早める)ことだけを許す
 APPENDABLE_COLUMN = "end"
 # 人物モードが、自分たち(AI)の書いた行だけを直してよい列。毎日の記録を行として積まずに整理するため、続いている出来事を延ばして
@@ -51,44 +48,10 @@ def _label(target: Base) -> str:
     return f"{target.__tablename__} id={target.id}"
 
 
-def _jsonable(value: Any) -> Any:
-    # 控えは行の暦が変わっても同じ時刻を指すよう、暦に依らない西暦の表記で書く
-    if isinstance(value, Stamp):
-        return value.western_text()
-    if isinstance(value, Decimal):
-        return str(value)
-    return value
-
-
-def restored_value(column: Column, value: Any) -> Any:
-    """`before` に控えた値を、列に書ける値に戻す(`_jsonable` の逆)。"""
-    if value is None:
-        return None
-    if isinstance(column.type, StampType):
-        with using_calendar(None):
-            return Stamp.parse(value)
-    if isinstance(column.type, Numeric):
-        return Decimal(value)
-    return value
-
-
-def _old(target: Base, key: str) -> Any:
-    """直す前の値。この flush で変えた列は変える前の値、ほかは今の値。読み込んでいない列は NO_VALUE。"""
-    state = sa_inspect(target)
-    if key in state.committed_state:
-        return state.committed_state[key]
-    return state.dict.get(key, NO_VALUE)
-
-
-def _snapshot(connection, target: Base) -> dict[str, Any]:
-    """直す・消す前の行の列の値。読み込んでいない列は、まだ書き換える前の db の行から読む。"""
-    olds = {column.key: _old(target, column.key) for column in target.__table__.columns
-            if column.key not in TIMESTAMP_COLUMNS}
-    if NO_VALUE in olds.values():
-        table = target.__table__
-        stored = connection.execute(select(table).where(table.c.id == target.id)).mappings().one()
-        olds = {key: stored[key] if value is NO_VALUE else value for key, value in olds.items()}
-    return {key: _jsonable(value) for key, value in olds.items()}
+def _stored_origin(connection, target: Base) -> Any:
+    """書き換える前の db の行の出自。"""
+    table = target.__table__
+    return connection.execute(select(table.c.origin).where(table.c.id == target.id)).scalar_one()
 
 
 def _changes(target: Base) -> dict[str, tuple[Any, Any]]:
@@ -103,16 +66,6 @@ def _changes(target: Base) -> dict[str, tuple[Any, Any]]:
         if old is NO_VALUE or old != new:
             changed[key] = (old, new)
     return changed
-
-
-def _log(connection, target: Base, op: ChangeOp) -> None:
-    """展開の id が立っていれば、変えた行を記録する。直す・消す行は、変える前の値を `before` に控える。"""
-    expansion_id = current().expansion_id
-    if expansion_id is None or target.__tablename__ in UNGUARDED_TABLES:
-        return
-    before = None if op is ChangeOp.ADD else _snapshot(connection, target)
-    connection.execute(insert(ExpansionChange).values(
-        expansion_id=expansion_id, table_name=target.__tablename__, row_id=target.id, op=op.value, before=before))
 
 
 def _check_ai_table(target: Base, action: str) -> None:
@@ -130,8 +83,10 @@ def _before_insert(_mapper, _connection, target: Base) -> None:
     state = current()
     if state.by_ai:
         _check_ai_table(target, "足せない")
-    if isinstance(target, OriginMixin) and not state.restoring:
+    if isinstance(target, OriginMixin) and not state.rewriting:
         target.origin = (Origin.AI if state.by_ai or state.generated else Origin.USER).value
+    if isinstance(target, Event) and state.expansion_id is not None:
+        target.expansion_id = state.expansion_id
 
 
 def _inserted(target: Base) -> set[tuple[str, int]]:
@@ -144,9 +99,8 @@ def _forget_inserted(session: Session, *_args) -> None:
     session.info.pop(_INSERTED_KEY, None)
 
 
-def _after_insert(_mapper, connection, target: Base) -> None:
+def _after_insert(_mapper, _connection, target: Base) -> None:
     _inserted(target).add((target.__tablename__, target.id))
-    _log(connection, target, ChangeOp.ADD)
 
 
 def _check_append(target: Base, changes: dict[str, tuple[Any, Any]]) -> None:
@@ -170,11 +124,11 @@ def _before_update(_mapper, connection, target: Base) -> None:
         return
     changes = _changes(target)
     state = current()
-    if isinstance(target, OriginMixin) and "origin" in changes and not state.restoring:
+    if isinstance(target, OriginMixin) and "origin" in changes and not state.rewriting:
         # 出自は守りだけが決める(入口・画面から渡された値は使わない)
         old = changes.pop("origin")[0]
-        target.origin = _snapshot(connection, target)["origin"] if old is NO_VALUE else old
-    if not changes or state.restoring:
+        target.origin = _stored_origin(connection, target) if old is NO_VALUE else old
+    if not changes or state.rewriting:
         return
     if state.writer is Writer.AI_APPEND:
         _check_ai_table(target, "直せない")
@@ -186,7 +140,6 @@ def _before_update(_mapper, connection, target: Base) -> None:
             raise ProtectedRowError(f"AI の書き手は作者の行 {_label(target)} を直せない")
     elif isinstance(target, OriginMixin) and target.origin == Origin.AI and not state.generated:
         target.origin = Origin.USER.value
-    _log(connection, target, ChangeOp.UPDATE)
 
 
 def _check_ai_delete(target: Base) -> None:
@@ -200,30 +153,28 @@ def _check_ai_delete(target: Base) -> None:
         raise ProtectedRowError(f"AI の書き手は作者の行 {_label(target)} を消せない")
 
 
-def _before_delete(_mapper, connection, target: Base) -> None:
+def _before_delete(_mapper, _connection, target: Base) -> None:
     _check_ai_delete(target)
-    _log(connection, target, ChangeOp.DELETE)
 
 
 def _bulk(execute_state: ORMExecuteState) -> None:
-    """`delete(...)` / `update(...)` の一括の書き込みを、当たる行ごとに守って記録する。"""
+    """AI の書き手の `delete(...)` / `update(...)` の一括の書き込みを、当たる行ごとに守る。"""
     if not (execute_state.is_delete or execute_state.is_update):
         return
     state = current()
     mapper = execute_state.bind_mapper
-    if mapper is None or (not state.by_ai and state.expansion_id is None):
+    if mapper is None or not state.by_ai:
         return
     model = mapper.class_
     if model.__tablename__ in UNGUARDED_TABLES:
         return
-    if state.by_ai and execute_state.is_update:
+    if execute_state.is_update:
         raise ProtectedRowError(f"AI の書き手は {model.__tablename__} の行を一括では直せない")
     statement = execute_state.statement
     session = execute_state.session
     rows = session.scalars(select(model).where(statement.whereclause)).all()  # type: ignore[attr-defined]
     for row in rows:
         _check_ai_delete(row)
-        _log(session.connection(), row, ChangeOp.DELETE if execute_state.is_delete else ChangeOp.UPDATE)
 
 
 def install() -> None:

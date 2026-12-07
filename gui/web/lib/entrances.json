@@ -19,7 +19,7 @@
       "id": "character.add_knower.AddKnower",
       "area": "character",
       "name": "AddKnower",
-      "doc": "既にある来歴・呼び名の行に、知る相手を一人(か一つの場所)足す。今ある知る相手には触れない。",
+      "doc": "既にある来歴・呼び名の行に、知る人物を一人足す。今ある知る相手には触れない。",
       "params": [
         {
           "name": "table",
@@ -1248,16 +1248,16 @@
       "writes": true
     },
     {
-      "id": "expansion.add_conflict.AddConflict",
+      "id": "expansion.delete_day.DeleteDay",
       "area": "expansion",
-      "name": "AddConflict",
-      "doc": "展開が見つけた、作者の行との食い違いを残す。AI は作者の行を直せないので、直す案を添えて作者の判断を待つ",
+      "name": "DeleteDay",
+      "doc": "人物モードの一日(展開一つ)を消して、同じ日を動かし直せるようにする。",
       "params": [
         {
-          "name": "conflict",
+          "name": "expansion_id",
           "required": true,
           "default": null,
-          "annotation": "ConflictCreateForm"
+          "annotation": "int"
         }
       ],
       "writes": true
@@ -1281,7 +1281,7 @@
       "id": "expansion.list_expansions.ListExpansions",
       "area": "expansion",
       "name": "ListExpansions",
-      "doc": "世界の展開を新しい順に並べる。展開ごとに、足した・直した・消した行の数と、残っている食い違いの数を添える。",
+      "doc": "世界の展開を新しい順に並べる。",
       "params": [
         {
           "name": "limit",
@@ -1314,7 +1314,7 @@
       "id": "expansion.read_expansion.ReadExpansion",
       "area": "expansion",
       "name": "ReadExpansion",
-      "doc": "展開を一つ、変えた行と食い違いの一覧つきで読む。",
+      "doc": "展開を一つ、足した出来事の一覧つきで読む。",
       "params": [
         {
           "name": "expansion_id",
@@ -1324,57 +1324,6 @@
         }
       ],
       "writes": false
-    },
-    {
-      "id": "expansion.resolve_conflict.ResolveConflict",
-      "area": "expansion",
-      "name": "ResolveConflict",
-      "doc": "作者が食い違いを受けた(accepted)か、捨てた(dismissed)かを書く。受けたときに作者の行を直すのは、",
-      "params": [
-        {
-          "name": "conflict",
-          "required": true,
-          "default": null,
-          "annotation": "ConflictResolveForm"
-        }
-      ],
-      "writes": true
-    },
-    {
-      "id": "expansion.restore_ai_origin.RestoreAiOrigin",
-      "area": "expansion",
-      "name": "RestoreAiOrigin",
-      "doc": "展開が足した行のうち、出自が作者(user)になった行を AI の行(ai)に戻す。",
-      "params": [
-        {
-          "name": "table_name",
-          "required": true,
-          "default": null,
-          "annotation": "str"
-        },
-        {
-          "name": "row_ids",
-          "required": true,
-          "default": null,
-          "annotation": "list[int]"
-        }
-      ],
-      "writes": true
-    },
-    {
-      "id": "expansion.revert_expansion.RevertExpansion",
-      "area": "expansion",
-      "name": "RevertExpansion",
-      "doc": "世界の展開を一つ取り消す。展開の中で変えた行(`expansion_change`)を逆の順にたどり、足した行を消し、直した・消した行を",
-      "params": [
-        {
-          "name": "expansion_id",
-          "required": true,
-          "default": null,
-          "annotation": "int"
-        }
-      ],
-      "writes": true
     },
     {
       "id": "expansion.start_expansion.StartExpansion",
@@ -1578,7 +1527,7 @@
       "id": "location.append_history.AppendLocationHistory",
       "area": "location",
       "name": "AppendLocationHistory",
-      "doc": "場所の来歴の行を一つ足す。今ある行には触れない。知る相手を渡さなければ、その場所(その時刻に住む人物)が知る。",
+      "doc": "場所の来歴の行を一つ足す。今ある行には触れない。知る相手を渡さなければ行の無いまま(話の前に AI が登場人物ごとに決めて足す)。",
       "params": [
         {
           "name": "location_id",

@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import inspect as sa_inspect
 
 from db.schema import (
-    MANAGED_COLUMNS, Base, Character, CharacterHistory, CharacterSkillHistory, IdeaHistory, Location, LocationHistory,
+    MANAGED_COLUMNS, Base, Character, CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory,
 )
 
 Child = TypeVar("Child")
@@ -72,26 +72,26 @@ def _history_key(child: type, row: object) -> tuple[object, ...]:
 
 
 def _replaced_knowers(current: Sequence[Child], rows: Sequence[BaseModel], child: type[Child]) -> list[Child]:
-    """知る相手の行は、同じ人物・場所の今ある行だけを使い回す(位置で使い回すと、別の相手へ書き換える途中で
+    """知る相手の行は、同じ人物の今ある行だけを使い回す(位置で使い回すと、別の相手へ書き換える途中で
     `(来歴, knower_id)` の一意制約に当たる)。"""
-    kept = {(getattr(knower, "knower_id"), getattr(knower, "location_id")): knower for knower in current}
-    return [_write(kept.pop((getattr(row, "knower_id"), getattr(row, "location_id")), None) or child(), row)
-            for row in rows]
+    kept = {getattr(knower, "knower_id"): knower for knower in current}
+    return [_write(kept.pop(getattr(row, "knower_id"), None) or child(), row) for row in rows]
 
 
-def appended_history(row: BaseModel, child: type[History], owner: Character | Location | None = None) -> History:
+def appended_history(row: BaseModel, child: type[History], owner: Character | None = None) -> History:
     """来歴の行を一つ作る。今ある行には触れない(知る相手の既定は `replaced_histories` の新しい行と同じ)。"""
     return replaced_histories([], [row], child, owner)[0]
 
 
 def replaced_histories(current: Sequence[History], rows: Sequence[BaseModel], child: type[History],
-                       owner: Character | Location | None = None) -> list[History]:
+                       owner: Character | None = None) -> list[History]:
     """来歴の行を置き換え、行の `knowers`(知る相手の行の配列)で知る相手を置き換える。
     id を持つ行は、その id の今ある行に対応させる。id の無い行は、id で指されなかった今ある行と、並びではなく鍵(`_history_key`)で
     対応させる(読み出しの入口は古い順に、relationship は新しい順に並べるので、並びで対応させると別の時刻の行を書き換えてしまう)。
     鍵の同じ行が幾つもあれば、その中では並びの順に対応させる。
     `knowers` を渡さない行は、今ある行に当たれば知る相手をそのままにし、当たらない新しい行なら `owner`(人物の来歴・
-    スキルの来歴の本人、場所の来歴の場所)だけを知る相手にする(`owner` が無ければ行の無いまま)。余った今ある行は、返したリストで置き換えると消える。"""
+    スキルの来歴の本人)だけを知る相手にする(`owner` が無ければ行の無いまま。場所の来歴とアイデアの呼び名は、話の前に AI が
+    登場人物ごとに決めて足す)。余った今ある行は、返したリストで置き換えると消える。"""
     knower = child_model(child, "knowers")
     claimed = _claimed(current, rows, child.__tablename__)
     by_key: dict[tuple[object, ...], list[History]] = {}
@@ -108,11 +108,8 @@ def replaced_histories(current: Sequence[History], rows: Sequence[BaseModel], ch
         knowers = getattr(row, "knowers")
         if knowers is not None:
             setattr(target, "knowers", _replaced_knowers(target.knowers, knowers, knower))
-        elif is_new and isinstance(owner, Character):
-            setattr(target, "knowers", [knower(knower=owner)])
         elif is_new and owner is not None:
-            # 場所の来歴は、その場所に住む人物が知る
-            setattr(target, "knowers", [knower(location_id=owner.id)])
+            setattr(target, "knowers", [knower(knower=owner)])
         replaced.append(target)
     return replaced
 

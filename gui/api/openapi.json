@@ -2131,22 +2131,6 @@
             "type": "integer",
             "title": "People"
           },
-          "moves": {
-            "type": "integer",
-            "title": "Moves"
-          },
-          "locations": {
-            "type": "integer",
-            "title": "Locations"
-          },
-          "new_characters": {
-            "type": "integer",
-            "title": "New Characters"
-          },
-          "ideas": {
-            "type": "integer",
-            "title": "Ideas"
-          },
           "total": {
             "type": "integer",
             "title": "Total"
@@ -2155,14 +2139,10 @@
         "type": "object",
         "required": [
           "people",
-          "moves",
-          "locations",
-          "new_characters",
-          "ideas",
           "total"
         ],
         "title": "OverviewSize",
-        "description": "出来事の大きさ。当事者の数と、人物モードの一手が足した行(居場所の移動・場所・現れた人物・事柄)を同じ重みで足す。"
+        "description": "出来事の大きさ。当事者の数。"
       },
       "Planet": {
         "properties": {

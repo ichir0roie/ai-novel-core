@@ -1,10 +1,10 @@
-"""書き手(`db/writer.py`)ごとの守りと、展開の中で変えた行の記録(`db/guard.py`)。"""
+"""書き手(`db/writer.py`)ごとの守り(`db/guard.py`)。"""
 import pytest
 from sqlalchemy import delete, select
 
 from db.guard import ProtectedRowError
 from db.schema import (
-    Character, CharacterHistory, CharacterLocation, Episode, Expansion, ExpansionChange, Meme, Plot, Story,
+    Character, CharacterHistory, CharacterLocation, Episode, Meme, Plot, Story,
     get_env_session,
 )
 from db.stamp import Stamp
@@ -123,30 +123,6 @@ def test_origin_is_not_taken_from_input(world):
         s.get_one(Meme, world.meme_id).origin = "ai"
     with get_env_session() as s:
         assert s.get_one(Meme, world.meme_id).origin == "user"
-
-
-def test_changes_in_an_expansion_are_recorded(world):
-    with get_env_session() as s, s.begin():
-        expansion = Expansion(mode="author", prompt="記録の確かめ")
-        s.add(expansion)
-        s.flush()
-        expansion_id = expansion.id
-    with writing("ai", expansion_id), get_env_session() as s, s.begin():
-        meme = Meme(text="記録するミーム")
-        s.add(meme)
-        s.flush()
-        meme.text = "直した"
-        s.flush()
-        s.delete(meme)
-        s.flush()
-        meme_id = meme.id
-    with get_env_session() as s:
-        changes = s.scalars(select(ExpansionChange).where(ExpansionChange.expansion_id == expansion_id)
-                            .order_by(ExpansionChange.id)).all()
-        assert [(change.op, change.table_name, change.row_id) for change in changes] == [
-            ("add", "meme", meme_id), ("update", "meme", meme_id), ("delete", "meme", meme_id)]
-        assert changes[1].before is not None and changes[1].before["text"] == "記録するミーム"
-        assert changes[2].before is not None and changes[2].before["text"] == "直した"
 
 
 def test_orphaned_children_are_guarded(world):

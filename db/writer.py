@@ -25,12 +25,12 @@ class Writer(enum.StrEnum):
 @dataclass(frozen=True)
 class Writing:
     writer: Writer = Writer.USER
-    # 立っていれば、変えた行を `expansion_change` に記録する
+    # 立っていれば、足した出来事にこの展開を結ぶ
     expansion_id: int | None = None
     # AI が作者の確かめを経ずに生んだ行を書いている(AI の生成の流れ)。足した行の出自を ai にし、作者の行に書いても出自を変えない
     generated: bool = False
-    # 展開の取り消しで、控えた行の値をそのまま戻している。出自も控えた値のまま書く
-    restoring: bool = False
+    # 画面に出る中身を変えない書き直し。出自を変えず、守りも通さない
+    rewriting: bool = False
 
     @property
     def by_ai(self) -> bool:
@@ -71,21 +71,14 @@ def generated() -> Iterator[Writing]:
 
 
 @contextmanager
-def restoring() -> Iterator[Writing]:
-    """展開の取り消しで、控えた行の値を戻す。作者の手で書く。"""
-    token = _writing.set(Writing(restoring=True))
+def rewriting() -> Iterator[Writing]:
+    """画面に出る中身を変えない書き直し(暦の読み替え、行を作品に置くこと)。出自を変えず、守りも通さない。
+    書き出し(flush)までこの中で行う。"""
+    token = _writing.set(Writing(rewriting=True))
     try:
         yield current()
     finally:
         _writing.reset(token)
-
-
-@contextmanager
-def rewriting() -> Iterator[Writing]:
-    """画面に出る中身を変えない書き直し(暦の読み替え、行を作品に置くこと)。出自を変えず、展開にも記録しない
-    (守りは取り消しで値を戻すのと同じに扱う)。書き出し(flush)までこの中で行う。"""
-    with restoring() as state:
-        yield state
 
 
 @contextmanager

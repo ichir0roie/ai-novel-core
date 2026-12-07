@@ -109,9 +109,10 @@ def _row_model(spec: TableSpec, name: str) -> type[BaseModel]:
 def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     model = spec.model
     sections = set(model.TEXT_COLUMNS)
-    # 字数は本文から自動で数えるので、フォームでは直に書けない。出自は書き込むときに守り(`db/guard.py`)が決める
+    # 字数は本文から自動で数えるので、フォームでは直に書けない。出自と出来事を足した展開は書き込むときに守り(`db/guard.py`)が決める
     # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない
-    readonly_columns = {"origin", *(_EPISODE_READONLY if spec.name == "episode" else ())}
+    readonly_columns = {"origin", *(_EPISODE_READONLY if spec.name == "episode" else ()),
+                        *({"expansion_id"} if spec.name == "event" else ())}
     # AI 生成前のプロットは、AI が書く本文とは並べず、左側の欄の下にスクロール欄で置く
     side_columns = {"plot_text"} if spec.name == "episode" else set()
     # 話の本文は小説の地の文なので、マークダウンとして解釈せずただのテキストとして扱う
