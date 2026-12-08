@@ -15,8 +15,8 @@ import logging
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, joinedload
 
 from data_access_logic.ai_client import AIClient
 from data_access_logic.character.commit_character_relation import CommitCharacterRelation
@@ -32,12 +32,14 @@ from data_access_logic.character.record import (
 from data_access_logic.episode.material import load_episode
 from data_access_logic.episode.mentions import cast_characters
 from data_access_logic.event.progress_models import NUANCE_CHANGES_NOTE, NuanceChangeDraft
+from data_access_logic.idea.models import normalized
 from data_access_logic.material import Material
 from data_access_logic.query import common_query
+from data_access_logic.query.period import dated_alive_at
 from db.child_lists import appended_history
 from db.schema import (
-    Character, CharacterHistory, CharacterMotivation, CharacterSkill, CharacterSkillHistory, CharacterSpeech, Location,
-    StyleScope, summary_source_hash,
+    Character, CharacterHistory, CharacterMotivation, CharacterSkill, CharacterSkillHistory, CharacterSpeech, Episode,
+    Idea, IdeaHistory, IdeaHistoryKnower, Location, StyleScope, summary_source_hash,
 )
 from db.stamp import Stamp
 
@@ -60,6 +62,7 @@ _SYSTEM = f"""\
 - 知り合った相手(met)は、この話で初めて言葉を交わした・名乗り合った相手だけ。すでにある関係の相手は挙げない。
 - 身に着けた・手にした物(worn)と、外した・手放した・壊れた物(removed)は、人から見て分かる物だけ。removed は「今の装い」にある名前から選ぶ。
 - 住まい・拠点を移したときだけ moved_to に移動先の候補の名前を書く。
+- この話で初めて見聞きして知った物事・制度・言葉(learned)は、本文で出てきた呼び名のまま書く。人の名前と地名は入れない。
 - 人物は登場人物の人物idからだけ選ぶ。変わったことの無い人物は挙げない。
 
 {NUANCE_CHANGES_NOTE}"""
@@ -89,6 +92,8 @@ class CharacterOutcome(BaseModel):
     worn: list[WornItem] = Field(default=[], description="この話で身に着けた・手にした、人から見て分かる物")
     removed: list[str] = Field(default=[], description="この話で外した・手放した・壊れた物の名前(今の装いの名前)")
     moved_to: str | None = Field(default=None, description="住まい・拠点を移した先の場所の名前。移していなければ空")
+    learned: list[str] = Field(
+        default=[], description="この話で初めて知った物事・制度・言葉の名前(作中の呼び名)。人の名前と地名は入れない")
     nuance_changes: list[NuanceChangeDraft] = Field(
         default=[], description="この話で新しく見えた・変わった、この人物の癖と思い込み。character_id はこの人物")
 
@@ -122,6 +127,8 @@ class AppliedOutcomes(Material):
     removed: list[str] = []
     # 「人物 → 場所」
     moves: list[str] = []
+    # 「人物: 呼び名」。知る相手に入れたアイデアの呼び名
+    learned: list[str] = []
     speeches: int = 0
     # 「人物: 内容(強さ n)」。足した行
     motivations: list[str] = []
@@ -178,6 +185,29 @@ def _destination(s: Session, location_id: int | None, time: Stamp, name: str) ->
     return found[0] if len(found) == 1 else None
 
 
+def _learn(s: Session, character: Character, name: str, episode: Episode, time: Stamp, applied: AppliedOutcomes) -> None:
+    """話の時刻・場所で効くアイデアの呼び名のうち、呼び名か本質の名前が `name` と同じ行の知る相手に入れる。"""
+    location = episode.plot.location
+    scope_ids = [] if location is None else common_query.idea_scope_ids(s, location.id)
+    story_ids = [] if episode.plot.story_id is None else common_query.story_path_ids(s, episode.plot.story_id)
+    wanted = normalized(name)
+    rows = [row for row in s.scalars(
+        select(IdeaHistory).join(Idea, Idea.id == IdeaHistory.idea_id)
+        .where(dated_alive_at(IdeaHistory, time),
+               or_(IdeaHistory.location_id.is_(None), IdeaHistory.location_id.in_(scope_ids)),
+               or_(Idea.story_id.is_(None), Idea.story_id.in_(story_ids)))
+        .options(joinedload(IdeaHistory.idea))
+        .execution_options(populate_existing=True)).all()
+        if wanted and wanted in (normalized(row.name), normalized(row.idea.name))]
+    if not rows:
+        applied.skipped.append(f"{character.name}が知った「{name}」に当たるアイデアの呼び名が無い")
+        return
+    for row in rows:
+        if all(knower.knower_id != character.id for knower in row.knowers):
+            s.add(IdeaHistoryKnower(idea_history_id=row.id, knower_id=character.id, start=time))
+            applied.learned.append(f"{character.name}: {row.name}")
+
+
 def _relate(s: Session, character: Character, met: MetCharacter, cast: dict[int, Character], time: Stamp,
             applied: AppliedOutcomes) -> None:
     partner = cast.get(met.character_id)
@@ -227,6 +257,8 @@ def apply_outcomes(s: Session, form: OutcomesForm) -> AppliedOutcomes:
             else:
                 update_locations(s, [CharacterMove(character_id=character.id, location_id=location_id)], time)
                 applied.moves.append(f"{character.name} → {outcome.moved_to}")
+        for name in dict.fromkeys(outcome.learned):
+            _learn(s, character, name, episode, time, applied)
     changes = [change.model_copy(update={"character_id": outcome.character_id})
                for outcome in form.outcomes for change in outcome.nuance_changes]
     applied.nuances = [f"{cast[row.character_id].name}: {row.situation or row.kind} → {row.text}"

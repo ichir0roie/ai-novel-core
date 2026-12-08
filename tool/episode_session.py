@@ -7,7 +7,7 @@
 人物役がはじめに読む材料(knowledge・played)は標準出力に出さずファイルに書き、そのパスを出す(Read で最後まで読む)。
 
     人物役: knowledge / style / ideas / played / turn / answer / close(演じ終えた話の自分の差分とモチベーションの増減)
-    語り部: resolve-knowledge(登場人物がアイデアの呼び名・場所の来歴を知っているかを AI が決める)/ knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / wait / add-ideas / moves / read
+    語り部: resolve-knowledge(話・プロットに出てきたアイデアの呼び名・場所の来歴を、知った登場人物の知る相手に足す)/ knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / wait / add-ideas / moves / read
     本文を確定したあと: apply(人物役の差分・モチベーションの増減と手番のセリフを db に入れる)
     演じ直す前・掛け合いを終えたとき: clear(--from で、その行から後だけ)
 
@@ -239,9 +239,11 @@ def main() -> None:
     appearance.add_argument("--episode", type=int, required=True)
 
     resolve_knowledge = commands.add_parser(
-        "resolve-knowledge", help="登場人物ごとに、プロットに出るアイデアの呼び名と話の場所の来歴を知っているかを AI に決めさせ、"
-                                  "知っている行に知る相手を足す")
-    resolve_knowledge.add_argument("--episode", type=int, required=True)
+        "resolve-knowledge", help="話かプロットに出てきたアイデアの呼び名・場所の来歴のうち、登場人物が知ったものを AI に挙げさせ、"
+                                  "知る相手に足す")
+    knowledge_scope = resolve_knowledge.add_mutually_exclusive_group(required=True)
+    knowledge_scope.add_argument("--episode", type=int)
+    knowledge_scope.add_argument("--plot", type=int)
 
     knower_gaps = commands.add_parser(
         "knower-gaps", help="登場人物の来歴のうち、ほかの登場人物の名前が出るのに、その人物が知る相手に入っていない行を挙げる")
@@ -332,7 +334,8 @@ def run(args: argparse.Namespace) -> Any:
             return call("character.read_appearance.ReadAppearance",
                         {"character_id": args.character, "time": args.time, "episode_id": args.episode})
         case "resolve-knowledge":
-            return call_claude("knowledge.resolve_knowledge.ResolveKnowledge", {"episode_id": args.episode})
+            return call_claude("knowledge.resolve_knowledge.ResolveKnowledge",
+                               {"episode_id": args.episode} if args.episode is not None else {"plot_id": args.plot})
         case "knower-gaps":
             return call("episode_session.read_knower_gaps.ReadKnowerGaps", {"episode_id": args.episode})
         case "stage":

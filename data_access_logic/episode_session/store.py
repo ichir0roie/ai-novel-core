@@ -35,7 +35,7 @@ NARRATION = "語り"
 ANSWER_FIELDS = ("thought", "action", "speech", "aim")
 TURN_KEYS = {"character_id", "time", "request", "witness_ids"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns"}
-OUTCOME_KEYS = {"histories", "met", "worn", "removed", "moved_to", "motivations"}
+OUTCOME_KEYS = {"histories", "met", "worn", "removed", "moved_to", "learned", "motivations"}
 MET_KEYS = {"name", "relation", "history"}
 MOTIVATION_KEYS = {"id", "strength", "text"}
 

@@ -1,46 +1,48 @@
-"""人物ごとに、まだ知る相手に入っていない行を知っているかを AI に決めさせる(db に触らない)。"""
+"""話・プロットに出てきた行のうち、登場人物が知ったものを AI に挙げさせる(db に触らない)。"""
 from __future__ import annotations
 
 import logging
 
 from data_access_logic.ai_client import AIClient
-from data_access_logic.knowledge.models import Judged, JudgedSerialized, KnowledgeDraft, NewKnower
-from data_access_logic.material import Timestamp
+from data_access_logic.knowledge.models import KnowledgeTargets, LearnedDraft, NewKnower
 from db.schema import StyleScope
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM = """作者の目で、物語の人物が、いまの時刻に、挙げた行(アイデアの呼び名と場所の来歴)を知っているかを決める。
+_SYSTEM = """作者の目で、話・プロットで起きたことを読み、登場人物が、そこに出てきた行(アイデアの呼び名と場所の来歴)のどれを知ったかを挙げる。
 
 材料:
-- いま: 話の時刻と場所
-- 人物: 名前・年齢・芯(人物像)・住まいの移り変わり(古い順。場所・いつから・いつまで・その間の年齢。いつまでが空なら今も住む)・直近の来歴
-- 行: 番号・種類・名前・中身・効く場所(空ならどこでも)・いつから・いつまで。アイデアの呼び名には、本質の名前と本質も付く
+- いま: 話・プロットの終わりの時刻と場所
+- 起きたこと: プロット(話なら本文も)
+- 人物: 番号・名前・年齢・芯(人物像)・住まいの移り変わり(古い順。いつまでが空なら今も住む)
+- 行: 番号・種類・名前・中身・効く場所(空ならどこでも)・いつから・いつまで・もう知っている人物。アイデアの呼び名には、本質の名前と本質も付く
 
-決め方:
-- 行ごとに、知っているか(known)と、知っているなら知った時刻(learned_at)を一つずつ答える。すべての番号に答える
-- 本質は作者だけが読む。その物事が世の中にどれだけ知られているか、誰なら知りうるかの見立てにだけ使う。人物が知るのは、行の名前と中身まで
-- 行を知っているとは、中身に書かれたことを知っていること。中身に、その人物が知りえないこと(作中の人の知らない真相・世界の仕組み)が混じっていれば、知らないとする
-- 住まい・年齢・芯・来歴から、その人物がその物事に触れてきたかで決める。住んだ土地の長さ・離れてからの年月・その頃の年齢・職や身分・旅の途中かを見る
-- 知った時刻は、行の「いつから」より前にしない。いまの時刻より後にもしない。分からなければ年だけにする"""
+挙げ方:
+- 知ったと読める組(人物と行)だけを挙げる。起きたことの中で、その人物が行の名前・中身を口にした・聞いた・見た・使った組と、前から知っていると読める組。読めない組は挙げない
+- 本質は作者だけが読む。人物が知るのは、行の名前と中身まで
+- 行を知るとは、中身に書かれたことを知ること。中身に、その人物が知りえないこと(作中の人の知らない真相・世界の仕組み)が混じっていれば挙げない
+- もう知っている人物は挙げない
+- 前から知っていたかは、起きたことに加えて、年齢・芯・住まいから読む(その土地で育った人が土地の呼び名・出来事を知っている、など)
+- 知った時刻は、起きたことの中で初めて知ったなら空にする(いまの時刻になる)。前から知っていたと読めるなら、その頃を年/月/日 か年だけで書く"""
 
 
-def knowledge_draft(ai: AIClient, judged: Judged, time: Timestamp, place: str | None) -> list[NewKnower] | None:
-    """知っていると決めた行の知る相手。AI が答えなければ None。"""
-    request = JudgedSerialized(**judged.model_dump(), time=time, place=place)
+def learned_draft(ai: AIClient, targets: KnowledgeTargets) -> list[NewKnower] | None:
+    """知ったと挙げた組の知る相手。AI が答えなければ None。"""
     draft = ai.generate(
-        "\n".join([request.model_dump_json(indent=2),
-                   "この人物が、いまの時刻に、それぞれの行を知っているかを決める。"]),
-        KnowledgeDraft, system=_SYSTEM, style_scope=StyleScope.KNOWLEDGE)
+        "\n".join([targets.model_dump_json(indent=2), "登場人物が、出てきた行のどれを知ったかを挙げる。"]),
+        LearnedDraft, system=_SYSTEM, style_scope=StyleScope.KNOWLEDGE)
     if draft is None:
         return None
+    now = str(targets.time)
     knowers = []
-    for decision in draft.decisions:
-        if not 1 <= decision.number <= len(judged.rows):
-            logger.warning(f"人物 id={judged.character_id} の答えの番号 {decision.number} は行に無い")
+    for learned in draft.learned:
+        if not (1 <= learned.character <= len(targets.cast) and 1 <= learned.row <= len(targets.rows)):
+            logger.warning(f"答えの組(人物 {learned.character}・行 {learned.row})は材料に無い")
             continue
-        if decision.known and decision.learned_at:
-            row = judged.rows[decision.number - 1]
-            knowers.append(NewKnower(table=row.table, row_id=row.id, knower_id=judged.character_id,
-                                     start=decision.learned_at))
+        member = targets.cast[learned.character - 1]
+        row = targets.rows[learned.row - 1]
+        if member.character_id in row.knower_ids:
+            continue
+        knowers.append(NewKnower(table=row.table, row_id=row.id, knower_id=member.character_id,
+                                 start=learned.learned_at or now))
     return knowers

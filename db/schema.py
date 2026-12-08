@@ -397,7 +397,7 @@ class StyleScope(enum.StrEnum):
     NARRATOR = "語り部"
     # これまでの推敲で直したことと、その直し方をまとめた記録。本文の範囲の本文の行の後に足し、本文を書く・直すたびに見直す
     REVISION = "推敲"
-    # 話の前に、登場人物がアイデアの呼び名・場所の来歴を知っているかを AI が決めるときの見立て(`data_access_logic/knowledge/`)。
+    # 話・プロットに出てきたアイデアの呼び名・場所の来歴を、知った登場人物に AI が足すときの見立て(`data_access_logic/knowledge/`)。
     # 世界ごとの、何をどこまで知っているものとするかの好み
     KNOWLEDGE = "知識"
     # 作者が自分で書いた本文を講評して見つけた、作者の書く力の課題の記録(スキル `critique-episode`)。

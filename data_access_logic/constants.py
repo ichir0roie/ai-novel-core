@@ -232,8 +232,8 @@ KNOWLEDGE_EPISODE_LIMIT = 5
 KNOWLEDGE_EVENT_TEXT_COUNT = 3
 
 # data_access_logic/knowledge
-# 話の前に知っているかを決めるとき、人物の材料に添える本人の来歴の件数(新しいほうから)。職・身分・旅の途中かの手がかりにする
-KNOWLEDGE_JUDGE_HISTORY_LIMIT = 8
+# 知った行を挙げさせるとき、AI に渡す起きたこと(プロットと、話なら本文)の字数。長い本文の後ろは切る
+KNOWLEDGE_HAPPENED_LETTERS = 20000
 # 人物役に渡す、本人のモチベーションの件数。効いている行と終わった行を合わせて強い順に数え、終わった行は昔のモチベーションとして渡す
 KNOWLEDGE_MOTIVATION_LIMIT = 10
 
