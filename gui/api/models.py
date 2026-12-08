@@ -142,12 +142,6 @@ class StoryCharactersResponse(BaseModel):
     character_ids: list[int]
 
 
-class TimelineResponse(BaseModel):
-    # 一覧(`RecordList`)の一行と同じ形
-    items: list[dict[str, Any]]
-    labels: Labels = Field(default_factory=dict)
-
-
 class OverviewEpisode(BaseModel):
     # 画面の型で欄が省けない(undefined にならない)よう、見取り図の応答の欄には既定値を付けない
     id: int

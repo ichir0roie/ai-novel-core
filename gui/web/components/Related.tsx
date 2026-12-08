@@ -44,9 +44,14 @@ export default function Related({
           {skills && (
             <button type="button" title={T.related.skills.sub} onClick={() => setSkillsOpen(true)}>{T.related.skills.title}</button>
           )}
+          {owner?.table === "episode" && episodeStoryId != null && (
+            <Link href={`/overview?story_id=${episodeStoryId}`} className="button-link" title={T.related.storyOverview.sub}>
+              {T.related.storyOverview.title}
+            </Link>
+          )}
           {owner?.table === "story" && (
-            <Link href={`/timeline?story_id=${owner.id}&focus=story`} className="button-link" title={T.related.storyTimeline.sub}>
-              {T.related.storyTimeline.title}
+            <Link href={`/overview?story_id=${owner.id}`} className="button-link" title={T.related.storyOverview.sub}>
+              {T.related.storyOverview.title}
             </Link>
           )}
           {episodes && owner?.table === "story" && (

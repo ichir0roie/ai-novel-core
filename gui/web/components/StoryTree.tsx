@@ -68,6 +68,17 @@ function StoryRow({ node, siblings, index, move }: RowProps) {
         <span>{T.storyTree.episodes(node.episodes)}</span>
         {node.children.length > 0 && <span>{T.storyTree.stories(node.children.length)}</span>}
       </span>
+      {!move.editing && (
+        <Link
+          href={`/overview?story_id=${node.id}`}
+          className="tree-jump"
+          title={T.storyTree.overviewTitle}
+          // 行の開閉(summary)に届かないようにする
+          onClick={(e) => e.stopPropagation()}
+        >
+          {T.storyTree.overview}
+        </Link>
+      )}
       {move.editing && (
         <>
           <button

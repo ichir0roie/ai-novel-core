@@ -374,26 +374,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/timeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Timeline
-         * @description 全期間の話。画面(`/timeline`)が時刻の軸に並べる
-         */
-        get: operations["get_timeline_api_timeline_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -922,19 +902,6 @@ export interface components {
             /** Counts */
             counts: {
                 [key: string]: number;
-            };
-        };
-        /** TimelineResponse */
-        TimelineResponse: {
-            /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
-            /** Labels */
-            labels?: {
-                [key: string]: {
-                    [key: string]: string;
-                };
             };
         };
         /** ValidationError */
@@ -1721,37 +1688,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoryCharactersResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_timeline_api_timeline_get: {
-        parameters: {
-            query?: {
-                story_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimelineResponse"];
                 };
             };
             /** @description Validation Error */

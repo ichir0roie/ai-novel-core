@@ -305,14 +305,6 @@ export const getStoryCharacters = (storyId: number) =>
 
 export type EpisodeNeighbors = components["schemas"]["EpisodeNeighbors"];
 
-export type TimelineResponse = components["schemas"]["TimelineResponse"];
-
-export const getTimeline = (params: { story_id?: number | null }) => {
-  const query = new URLSearchParams();
-  if (params.story_id != null) query.set("story_id", String(params.story_id));
-  return api<TimelineResponse>(`/api/timeline?${query}`);
-};
-
 export type OverviewResponse = components["schemas"]["OverviewResponse"];
 export type OverviewEvent = components["schemas"]["OverviewEvent"];
 export type OverviewCharacter = components["schemas"]["OverviewCharacter"];

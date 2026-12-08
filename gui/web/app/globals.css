@@ -108,6 +108,12 @@ main > :first-child:not(.page-fill),
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; }
 .card .count { font-size: 1.6rem; font-weight: 700; }
 .card .sub { color: var(--muted); font-size: 0.85rem; }
+/* トップの画面の札と表の札の見出し */
+.home-section { font-size: 1rem; margin: 1.2rem 0 0.6rem; color: var(--muted); }
+.view-card .view-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.2rem; }
+/* 作品の木の行から見取り図へ飛ぶリンク */
+.tree-jump { font-size: 0.8rem; padding: 0 0.45rem; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }
+.tree-jump:hover { border-color: var(--accent); }
 
 .toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
 /* 見出しと、その右の「?」(PageHelp)。見出しだけの画面は、この行で見出しと「?」を並べる */
