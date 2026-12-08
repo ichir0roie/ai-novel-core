@@ -35,7 +35,6 @@ export const T = {
   nav: {
     menu: "Menu",
     endpoints: "Endpoints",
-    timeline: "Timeline",
     eventTimeline: "Event timeline",
     overview: "Overview",
     maps: "Map",
@@ -50,7 +49,18 @@ export const T = {
   },
 
   home: {
-    title: "Tables",
+    title: "Home",
+    views: "Views",
+    tables: "Tables",
+    overviewOf: (story: string) => `Overview of ${story}`,
+    view: {
+      overview: "Plots, episodes and events of one chapter on one time axis",
+      eventTimeline: "Events on a time axis, nested by which event contains which",
+      maps: "Places on planet maps, and a story's route",
+      relations: "Graph of character relations",
+      expansions: "What AI added to the world, with undo",
+      endpoints: "Call data_access_logic entrances by hand",
+    },
   },
 
   list: {
@@ -204,7 +214,7 @@ export const T = {
     detailMap: { sub: "Locations inside this one (map_detail), which the full map leaves out" },
     storyRoute: { title: "Route map", sub: "Locations of the episodes, in story order" },
     episodeRoute: { title: "Route map", sub: "Locations of this story's episodes, with this one selected" },
-    storyTimeline: { title: "Timeline", sub: "This story's episodes, centered on its period" },
+    storyOverview: { title: "Overview", sub: "Plots, episodes and events around this chapter" },
     episodeList: "Episode list",
     episodeSummary: (episodes: number, letters: number) => `${episodes} episodes / ${letters.toLocaleString()} chars`,
   },
@@ -248,6 +258,8 @@ export const T = {
   storyTree: {
     episodes: (n: number) => `${n} episodes`,
     stories: (n: number) => `${n} stories`,
+    overview: "Overview",
+    overviewTitle: "Open this story's plots, episodes and events in the overview",
     noStories: "No stories yet",
     moveToRoot: "Move here to make it a top-level story (no parent)",
     move: "Move",
@@ -434,8 +446,6 @@ export const T = {
   },
 
   timeline: {
-    title: "Timeline",
-    centeredOn: (at: string) => `Timeline around ${at}`,
     center: "Center",
     scale: "Scale",
     zoom: ({ unit, count }: { unit: string; count: number }) =>
@@ -445,16 +455,11 @@ export const T = {
     squeeze: "Squeeze empty stretches",
     earlier: "▲ Earlier",
     later: "Later ▼",
-    story: "Story",
     edit: "Edit",
-    editHint: "Drag cards up or down to change their time, or sideways to another story column. Nothing is saved until you apply.",
     apply: (n: number) => `Apply (${n})`,
-    applied: (n: number) => `Saved ${n} episode${n === 1 ? "" : "s"}`,
     applyFailed: (error: string) => `Could not apply: ${error}`,
     discard: "Cancel",
     confirmDiscard: (n: number) => `Discard ${n} unsaved changes?`,
-    was: (start: string, story: string) => `before: ${start} / ${story}`,
-    gap: "No episodes (squeezed)",
     // 暦の作品では、一年・一月を暦の日数(yearDays・monthDays)で数える
     skipped: (days: number, yearDays = 365.2, monthDays = 30.4) =>
       days >= Math.floor(yearDays)
@@ -468,7 +473,6 @@ export const T = {
     newEpisodeTitle: "title",
     newEpisodePlot: "plot_text",
     saved: (label: string) => `Saved ${label}`,
-    confirmDiscardEdit: "Discard the unsaved time / plot_text?",
   },
 
   eventTimeline: {
@@ -617,7 +621,7 @@ export const T = {
     },
 
     home: {
-      intro: "始めの画面。札一枚が db の表一つで、行の数を出す。札を押すとその表の一覧を開く。",
+      intro: "始めの画面。上の Views は画面の札で、押すとその画面を開く。Overview の札は、Menu の Story で選んだ作品があればその作品の見取り図を開く。下の Tables は札一枚が db の表一つで、行の数を出す。札を押すとその表の一覧を開く。",
       sections: [
         {
           heading: "表",
@@ -635,11 +639,10 @@ export const T = {
           ],
         },
         {
-          heading: "ほかの画面(Menu から)",
+          heading: "ほかの画面(Views と Menu から)",
           points: [
-            "Timeline: どの作品の話も一本の時間軸に並べる。",
             "Event timeline: 出来事を時間軸に並べ、どの出来事がどれを含むかで配置する。",
-            "Overview: 章を一つ選び、その時期の話と出来事を並べて見渡す。",
+            "Overview: 章を一つ選び、その時期のプロット・話・出来事を並べて見渡す。作品の一覧(story)の各行の Overview と、作品のページからも開ける。",
             "Map: 場所を惑星の地図に置く。作品の道のりも出せる。",
             "Relations: 人物の関係のグラフ。",
             "Expansions: 作者モード(ex)と人物モード(auto)で AI が世界に足したものの記録。丸ごと取り消せる。",
@@ -904,29 +907,6 @@ export const T = {
       ],
     },
 
-    timeline: {
-      intro: "話を一本の時間軸に並べる。時間は上から下へ流れる。列一つが作品(章・外伝は親の作品の下)、札一枚が話で、start から end までの高さを取る。",
-      sections: [
-        {
-          heading: "見る範囲を変える",
-          points: [
-            "Center: 画面の真ん中の時刻。▲ Earlier / Later ▼ で一画面ぶん移る。",
-            "Scale − / +: 一画面に見せる期間を短く・長くする。細かい順に hour(一画面が一日で、時の目盛りを置く)・1day(一日を高さを決めた一行にする)・1 month…と続く。",
-            "Squeeze empty stretches: 話の無い期間を細い隙間に詰め、飛ばした長さを添える。",
-            "Story: 一つの作品と子の作品だけを出す。時刻はその作品の暦で出す。",
-            "列の見出しの開閉の印を押すと、その列を畳む・開く。畳んだ列は話を小さな印で出す。作品の名前を押すと作品を開く。",
-          ],
-        },
-        {
-          heading: "直す",
-          points: [
-            "札にかざすと中身が出る。押すとその場で時刻と plot_text を直せる。ほかの欄は「Open the full form」から。",
-            "Edit: 札を上下に動かすと時刻が、横の作品の列へ動かすと作品が変わる。Apply を押すまで保存しない。Cancel で動かしたものを捨てる。",
-          ],
-        },
-      ],
-    },
-
     eventTimeline: {
       intro: "出来事を時間軸に並べ、どの出来事がどれを含むかで配置する。根の出来事は一番左の層に置き、子の出来事は親の右に置いて線で結ぶ。時期の重なる出来事は、重視度(1〜10、既定 5)の小さい方が右の層へずれ、重視度が同じなら遅い方がずれる。",
       sections: [
@@ -964,6 +944,7 @@ export const T = {
         {
           heading: "絞り込み",
           points: [
+            "Chapter: 見渡す章。章を付けずに開くと(Menu・トップの Views から)、Menu の Story で選んでいる作品を開く。作品の一覧(story)の各行の Overview、作品のページ・話のページの Overview からは、その作品を開いて来る。",
             "Origin: AI が足したプロットだけ、か作者のプロットだけを出す。",
             "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数。",
             "Scale と Squeeze empty stretches は Timeline と同じ。",
@@ -975,6 +956,7 @@ export const T = {
             "プロットの札(話の札も)を掴んで上下に動かすと時刻が変わる。上端・下端を掴むと期間を変える。話の時刻はプロットの時刻なので、話の札を動かすと話の時刻が変わる。",
             "札を動かす・親子を結ぶ・外すのは、すぐには保存しない。変えた札は赤い破線で出し、画面の下の真ん中に出る Save でまとめて保存する(Ctrl+S でも)。Discard で捨てる。保存せずに章を変える・画面を離れるときは確かめる。",
             "プロットの札を別のプロットの札に重ねて離すと、そのプロットを一つ目の親にして下に置く(ほかの親は残す。時刻は動かさない)。プロットどうしの親子の線を押して Remove link を押すと、その親だけを外す。出来事への線は外せない。",
+            "長期の列のプロットの行にも左右の丸点があり、札と同じく線を引ける。札・行の丸点から引いた線は、札にも長期の行にも落とせる。札を行に重ねると、その長いプロットの子にする。行を掴んで札や別の行に重ねると、行のプロットをその子にする(行は時刻を動かさない)。丸点から引いた線を札の列の空いた所で離すと、その時刻にプロットを足す枠を開き、保存すると線を引いた向きに親子を結ぶ(右の点からなら足すプロットを子に、左の点からなら親にする)。長期の列と札の列の間には線を引かないので、行に乗せると、札の列にあるその親・子の札を縁取る。",
             "プロットの札の左右の丸点(マウスでは札に乗せると出る)から線を引き、別のプロットの札で離すと親子を結ぶ(今の親は残して親を足す)。右の点からなら離した札を子に、左の点からなら離した札を親にする。親子が輪になる札とは結べない。",
             "プロットの札(話の青い札も)を押すと、画面の右の 1/3 ほどに、名前・始まり・終わり・本文を直す枠を開く。枠を開いたまま札の列を動かせ、別の札を押すと枠の中身が替わる。枠で直した時刻は Save ですぐ保存し、その札に溜めてあった時刻の変更は外す。話の札の名前は話の題、時刻は話の時刻、本文は話のプロット。Create episode でそのプロットから話を作る(題・時刻はプロットのもの。一つのプロットに話は一つ)。話の付いたプロットなら、Open ep<番号> でその話のページを開く。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。書きかけの名前・時刻・本文は先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
             "札の列の空いた所を押すと、その時刻に話の付かないプロットを足す(選んだ章の作品に足す)。章の時期の外に足したプロットは、読み直すとこの画面には出ない。",

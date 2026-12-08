@@ -920,53 +920,6 @@
         }
       }
     },
-    "/api/timeline": {
-      "get": {
-        "summary": "Get Timeline",
-        "description": "全期間の話。画面(`/timeline`)が時刻の軸に並べる",
-        "operationId": "get_timeline_api_timeline_get",
-        "parameters": [
-          {
-            "name": "story_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Story Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimelineResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/overview": {
       "get": {
         "summary": "Get Overview",
@@ -2712,33 +2665,6 @@
           "counts"
         ],
         "title": "TableCounts"
-      },
-      "TimelineResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "labels": {
-            "additionalProperties": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Labels"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "title": "TimelineResponse"
       },
       "ValidationError": {
         "properties": {

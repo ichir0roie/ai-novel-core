@@ -33,7 +33,7 @@ from gui.api import interface
 from gui.api.models import (
     BatchItem, BatchRequest, BatchResponse, CharacterLocationsResponse, DetailMapResponse, Health,
     LocationCharactersResponse, MapsResponse, OptionList, OverviewResponse, RecordList, RecordResponse, RelationsResponse,
-    RunRequest, RunResult, ScopeResponse, StoryCharactersResponse, TableCounts, TimelineResponse,
+    RunRequest, RunResult, ScopeResponse, StoryCharactersResponse, TableCounts,
 )
 
 logger = logging.getLogger(__name__)
@@ -414,14 +414,6 @@ def story_characters(story_id: int, s: Session = Depends(session_dep)) -> StoryC
     from data_access_logic.story.story_characters import story_character_ids
 
     return StoryCharactersResponse(character_ids=story_character_ids(s, story_id))
-
-
-@app.get("/api/timeline", response_model=TimelineResponse)
-def get_timeline(story_id: int | None = None, s: Session = Depends(session_dep)) -> TimelineResponse:
-    """全期間の話。画面(`/timeline`)が時刻の軸に並べる"""
-    from gui.api import timeline
-
-    return timeline.timeline(s, story_id=story_id)
 
 
 @app.get("/api/overview", response_model=OverviewResponse)

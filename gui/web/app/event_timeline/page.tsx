@@ -31,6 +31,7 @@ import {
 } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
 import { useRefresh } from "@/lib/refresh";
+import { cardUnder, useReplaceQuery, useScrollBox, useWarnBeforeUnload } from "@/lib/timelinePage";
 import { inNewTab, openInNewTab, type OpenModifiers } from "@/lib/openPage";
 import { trackSaving, useSaveShortcut } from "@/lib/saving";
 import { convertForWrite, useSelectedScope } from "@/lib/scope";
@@ -342,7 +343,7 @@ export default function EventTimelinePage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // スクロールする欄のうち、層の名前の行を除いた見える高さ(viewport)と、層の名前の行の高さ(head)
-  const [box, setBox] = useState({ viewport: 0, head: 0 });
+  const { box, scrollRef, scrollBoxRef } = useScrollBox();
   // 期間に必ず含める時刻。入力欄・URL で中心を飛ばした先で、スクロールでは変えない(変えると軸が組み直されて位置が飛ぶ)
   const [anchor, setAnchor] = useState<number | null>(null);
   // 今見ている所が、軸を画面の高さで区切った何番目か(等間隔の軸の目盛りを、この前後にだけ置く)
@@ -361,7 +362,6 @@ export default function EventTimelinePage() {
     start: string | null;
     parent: { id: number; label: string } | null;
   } | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // スクロールの位置を合わせ済みの中心(at)と軸(scale)
   const aligned = useRef<{ at: string | null; scale: Scale | null }>({
@@ -385,17 +385,7 @@ export default function EventTimelinePage() {
     }
   };
 
-  const navigate = useCallback(
-    (next: Record<string, string | number | null>) => {
-      const params = new URLSearchParams(search.toString());
-      for (const [key, value] of Object.entries(next)) {
-        if (value === null || value === "") params.delete(key);
-        else params.set(key, String(value));
-      }
-      router.replace(`/event_timeline?${params}`);
-    },
-    [router, search],
-  );
+  const navigate = useReplaceQuery("/event_timeline");
 
   // 絞り込みを付けずに開いたら(ナビのリンクなど)、前に選んだ場所へ移す
   const [restoring, setRestoring] = useState(true);
@@ -451,12 +441,7 @@ export default function EventTimelinePage() {
     };
   }, [reloads]);
 
-  useEffect(() => {
-    if (changes.size === 0) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [changes.size]);
+  useWarnBeforeUnload(changes.size > 0);
 
   useEffect(() => {
     if (!viewing) return;
@@ -477,19 +462,6 @@ export default function EventTimelinePage() {
       alive = false;
     };
   }, [viewing]);
-
-  const scrollBoxRef = useCallback((element: HTMLDivElement | null) => {
-    scrollRef.current = element;
-    if (!element) return;
-    const measure = () => {
-      const head =
-        element.querySelector<HTMLElement>(".timeline-head")?.offsetHeight ?? 0;
-      setBox({ viewport: Math.max(0, element.clientHeight - head), head });
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(
     () => () => {
@@ -558,7 +530,7 @@ export default function EventTimelinePage() {
     if (!element || !scale || aligned.current.scale === scale) return;
     aligned.current.scale = scale;
     element.scrollTop = scale.toY(center) - box.viewport / 2;
-  }, [at, center, anchor, scale, box.viewport]);
+  }, [at, center, anchor, scale, box.viewport, scrollRef]);
 
   // スクロールが止まったときに読む今の値
   const latest = useRef({ scale, viewport: box.viewport, at, center, navigate, calendar });
@@ -770,10 +742,7 @@ export default function EventTimelinePage() {
 
   /** 指の下の札。掴んだ札とその子孫の上は親にできないので null */
   const eventUnder = (x: number, y: number): number | null => {
-    const card = document
-      .elementsFromPoint(x, y)
-      .map((el) => el.closest<HTMLElement>(".event-timeline-item[data-id]"))
-      .find((el) => el && !draggedIds.has(Number(el.dataset.id)));
+    const card = cardUnder(x, y, ".event-timeline-item[data-id]", draggedIds);
     return card ? Number(card.dataset.id) : null;
   };
 

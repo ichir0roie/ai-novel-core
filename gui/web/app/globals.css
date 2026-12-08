@@ -108,6 +108,12 @@ main > :first-child:not(.page-fill),
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; }
 .card .count { font-size: 1.6rem; font-weight: 700; }
 .card .sub { color: var(--muted); font-size: 0.85rem; }
+/* トップの画面の札と表の札の見出し */
+.home-section { font-size: 1rem; margin: 1.2rem 0 0.6rem; color: var(--muted); }
+.view-card .view-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.2rem; }
+/* 作品の木の行から見取り図へ飛ぶリンク */
+.tree-jump { font-size: 0.8rem; padding: 0 0.45rem; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }
+.tree-jump:hover { border-color: var(--accent); }
 
 .toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
 /* 見出しと、その右の「?」(PageHelp)。見出しだけの画面は、この行で見出しと「?」を並べる */
@@ -777,6 +783,8 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-edge.start { top: -2px; }
 .overview-edge.end { bottom: -2px; }
 .overview .timeline-item.drop-target { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 丸点から引いている線を描く層。札の列と長期の列をまたぐので画面全体に重ねる */
+.overview-wire-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 25; overflow: visible; }
 /* プロットの札の左右の丸点。右の点から引いた線を落とした札を子に、左の点からなら親にする。マウスでは札に乗せたときと線を引いているあいだだけ出す */
 .overview-port {
   position: absolute; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; z-index: 2; cursor: crosshair;
@@ -787,7 +795,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-port:hover { background: var(--accent); }
 @media (hover: hover) {
   .overview-port { opacity: 0; transition: opacity 0.1s; }
-  .overview-tree .timeline-item:hover .overview-port, .overview-tree.wiring .overview-port { opacity: 1; }
+  .overview-tree .timeline-item:hover .overview-port, .overview-long-row:hover .overview-port, .overview.wiring .overview-port { opacity: 1; }
 }
 .overview-wire { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
 .overview-wire.ready { stroke: var(--accent); stroke-dasharray: none; }
@@ -863,6 +871,12 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview-long-row.changed { border-color: var(--danger); }
 .overview-long-row.selected { box-shadow: 0 0 0 2px var(--accent); }
 .overview-long-row:hover { filter: brightness(0.95); }
+/* プロットの行は札と同じく掴んで別のプロットに重ね、親子を結ぶ。スマホでは縦に動かすと列のスクロールになり、横へ引くと掴む */
+.overview-long-row.plot { position: relative; cursor: grab; user-select: none; touch-action: pan-y; }
+/* 行の丸点は、行の上下の真ん中に置く。列の左右の余白(6px)に収まるので、列のスクロールで切れない */
+.overview-long-row .overview-port { top: 50%; margin-top: -5px; touch-action: none; }
+.overview-long-row.dragging { opacity: 0.7; }
+.overview-long-row.drop-target { outline: 2px solid var(--accent); outline-offset: 1px; }
 .overview-long-name { overflow-wrap: anywhere; }
 .overview-long-meta { font-family: var(--mono); font-size: 0.85em; color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 640px) { .timeline.overview { --overview-long: 240px; } }
