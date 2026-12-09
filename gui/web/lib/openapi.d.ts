@@ -581,6 +581,14 @@ export interface components {
         Group: {
             /** Group Id */
             group_id: number;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Link */
+            link: string;
+            /** Parents */
+            parents: string[];
             /** Members */
             members: components["schemas"]["GroupMember"][];
         };
@@ -590,8 +598,8 @@ export interface components {
             character_id: number;
             /** Role */
             role: string | null;
-            /** Relation Id */
-            relation_id: number;
+            /** Member Id */
+            member_id: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

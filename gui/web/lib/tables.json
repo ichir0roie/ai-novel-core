@@ -1632,21 +1632,6 @@
           "comment": "`character_1` が `character_2` を知っている呼び名(通り名・あだ名・表向きの名)。埋まっていれば、`character_1` の人物役には `character_2` の本当の名前・外見・芯・来歴を渡さず、この呼び名と関係の説明だけを渡す"
         },
         {
-          "key": "membership",
-          "type": "boolean",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": false,
-          "create_only": false,
-          "comment": "`character_1` が組織(種別が組織などの `character_2`)に属している関係か。関係の名前が組織の中の役割になる。組織を知っているだけの関係は false"
-        },
-        {
           "key": "start",
           "type": "stamp",
           "nullable": true,

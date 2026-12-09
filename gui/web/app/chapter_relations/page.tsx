@@ -12,7 +12,7 @@ import { selectedStoryId } from "@/lib/selectedStory";
 import { T } from "@/lib/text";
 import { useReplaceQuery } from "@/lib/timelinePage";
 
-type Member = { character: ChapterCharacter; role: string | null; relationId: number };
+type Member = { character: ChapterCharacter; role: string | null; memberId: number };
 
 export default function ChapterRelationsPage() {
   const openPage = useOpenPage();
@@ -55,22 +55,22 @@ export default function ChapterRelationsPage() {
   const byId = useMemo(() => new Map((data?.characters ?? []).map((c) => [c.id, c])), [data]);
   const inChapter = (c: ChapterCharacter) => c.appears || c.mentioned;
 
-  // 組織ごとの組員。章に出る人を先に、名前の順に並べる
+  // 群れごとの成員。章に出る人を先に、id の順に並べる
   const groups = useMemo(() => {
     if (!data) return [];
     return data.groups.map((g) => ({
-      group: byId.get(g.group_id)!,
+      group: g,
       members: g.members
-        .map((m): Member => ({ character: byId.get(m.character_id)!, role: m.role ?? null, relationId: m.relation_id }))
+        .map((m): Member => ({ character: byId.get(m.character_id)!, role: m.role ?? null, memberId: m.member_id }))
         .filter((m) => m.character && (!castOnly || inChapter(m.character)))
         .sort((a, b) => Number(inChapter(b.character)) - Number(inChapter(a.character)) || a.character.id - b.character.id),
     }));
   }, [data, byId, castOnly]);
 
-  // どの組織にも属さない、章の人物
+  // どの群れにも属さない、章の人物
   const unaffiliated = useMemo(() => {
     if (!data) return [];
-    const grouped = new Set([...data.groups.map((g) => g.group_id), ...data.groups.flatMap((g) => g.members.map((m) => m.character_id))]);
+    const grouped = new Set(data.groups.flatMap((g) => g.members.map((m) => m.character_id)));
     return data.characters.filter((c) => inChapter(c) && !grouped.has(c.id));
   }, [data]);
 
@@ -108,7 +108,7 @@ export default function ChapterRelationsPage() {
     const c = byId.get(selected);
     if (!c) return null;
     const memberships = data.groups.flatMap((g) =>
-      g.members.filter((m) => m.character_id === selected).map((m) => ({ group: g.group_id, role: m.role })),
+      g.members.filter((m) => m.character_id === selected).map((m) => ({ group: g.name, role: m.role })),
     );
     const relations = data.relations.filter((r) => r.character_1_id === selected || r.character_2_id === selected);
     return (
@@ -122,7 +122,7 @@ export default function ChapterRelationsPage() {
         {memberships.length > 0 && (
           <p>
             {T.chapterRelations.memberOf}:{" "}
-            {memberships.map((m) => `${name(m.group)}(${m.role ?? T.chapterRelations.noRole})`).join("、")}
+            {memberships.map((m) => `${m.group}(${m.role ?? T.chapterRelations.noRole})`).join("、")}
           </p>
         )}
         {relations.length === 0 ? (
@@ -152,11 +152,12 @@ export default function ChapterRelationsPage() {
       <div className="viz-body">
         <div className="cr-groups">
           {groups.map(({ group, members }) => (
-            <section key={group.id} className="cr-group">
-              <h2 onDoubleClick={(e) => openPage(group.link, e)} onClick={() => setSelected((s) => (s === group.id ? null : group.id))}>
-                <NameId name={group.name} id={group.id} /> <span className="hint">({group.kind})</span>
+            <section key={group.group_id} className="cr-group">
+              <h2 onDoubleClick={(e) => openPage(group.link, e)}>
+                <NameId name={group.name} id={group.group_id} /> <span className="hint">({group.kind})</span>
+                {group.parents.length > 0 && <span className="hint"> {T.chapterRelations.under(group.parents.join("、"))}</span>}
               </h2>
-              <ul>{members.map((m) => person(m.character, m.role, m.relationId))}</ul>
+              <ul>{members.map((m) => person(m.character, m.role, m.memberId))}</ul>
             </section>
           ))}
           {unaffiliated.length > 0 && (

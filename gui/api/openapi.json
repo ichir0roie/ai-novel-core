@@ -1515,6 +1515,25 @@
             "type": "integer",
             "title": "Group Id"
           },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "parents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parents"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/GroupMember"
@@ -1526,6 +1545,10 @@
         "type": "object",
         "required": [
           "group_id",
+          "name",
+          "kind",
+          "link",
+          "parents",
           "members"
         ],
         "title": "Group"
@@ -1547,16 +1570,16 @@
             ],
             "title": "Role"
           },
-          "relation_id": {
+          "member_id": {
             "type": "integer",
-            "title": "Relation Id"
+            "title": "Member Id"
           }
         },
         "type": "object",
         "required": [
           "character_id",
           "role",
-          "relation_id"
+          "member_id"
         ],
         "title": "GroupMember"
       },

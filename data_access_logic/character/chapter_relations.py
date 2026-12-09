@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""章ごとの人物相関の元データ。GUI の画面(`/chapter_relations`)が、組織ごとに束ねて描く。
+"""章ごとの人物相関の元データ。GUI の画面(`/chapter_relations`)が、群れごとに束ねて描く。
 
-組織は種別が組織・国などの人物の行(`NON_PERSON_KINDS` のうち物でないもの)で持ち、所属は人物(下の組織)から組織への
-所属の印(`membership`)のある関係の行で持つ。関係の名前が組織の中の役割になる。組織を知っているだけの関係は使わない。
-章の期間(章のプロットの時刻の幅)に効いている関係だけを使う。
+群れは `social_group`、所属は人物の所属の行(`social_group_member`)で、役は所属の役の行(`terms`)の名前。
+章の人物がじかに所属している群れを出し、上の群れ(`social_group_parent`)の名前を見出しに添える。
+章の期間(章のプロットの時刻の幅)に効いている所属・役・上下・関係だけを使う。群れは作品の木の一番上の作品にあるので、
+章から上の作品までたどって絞る。
 """
 from __future__ import annotations
 
@@ -12,14 +13,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_access_logic.character.relation_graph import Relation, RelationCharacter, relation_character_of, relation_of
-from data_access_logic.constants import NON_PERSON_KINDS
 from data_access_logic.material import Timestamp
 from data_access_logic.query import common_query
-from db.schema import Character, CharacterRelation, Plot, PlotCharacter, Story
+from db.schema import (
+    CHARACTER_KIND_PERSON, Character, CharacterRelation, Plot, PlotCharacter, SocialGroup, SocialGroupMember,
+    SocialGroupParent, Story,
+)
 from db.stamp import Stamp
-
-# 人を束ねる対象の種別(物は人を束ねない)
-GROUP_KINDS = tuple(kind for kind in NON_PERSON_KINDS if kind != "物")
 
 
 class ChapterName(BaseModel):
@@ -35,14 +35,19 @@ class ChapterCharacter(RelationCharacter):
 
 class GroupMember(BaseModel):
     character_id: int
-    # 組織の中での役割(関係の名前)
+    # 章の期間に就いていた役(役の行の名前。いくつもあれば「・」でつなぐ)
     role: str | None
-    # 役割を読んだ関係の行
-    relation_id: int
+    # 所属の行
+    member_id: int
 
 
 class Group(BaseModel):
     group_id: int
+    name: str
+    kind: str
+    link: str
+    # 章の期間に属していた上の群れの名前
+    parents: list[str]
     members: list[GroupMember]
 
 
@@ -55,13 +60,13 @@ class ChapterRelations(BaseModel):
     end: Timestamp | None
     characters: list[ChapterCharacter]
     groups: list[Group]
-    # 出す人物どうしの関係(組織との関係は groups に入れ、ここには入れない)
+    # 出す人物どうしの関係
     relations: list[Relation]
 
 
-def _active(relation: CharacterRelation, start: Stamp | None, end: Stamp | None) -> bool:
-    return ((start is None or relation.end is None or relation.end > start)
-            and (end is None or relation.start is None or relation.start <= end))
+def _active(row, start: Stamp | None, end: Stamp | None) -> bool:
+    return ((start is None or row.end is None or row.end > start)
+            and (end is None or row.start is None or row.start <= end))
 
 
 def _siblings(s: Session, story: Story) -> list[ChapterName]:
@@ -83,30 +88,36 @@ def chapter_relations(s: Session, story_id: int) -> ChapterRelations:
         # 一度でも登場していれば、名前だけ出る扱いにしない
         cast[row.character_id] = cast.get(row.character_id, True) and row.mentioned
 
-    relations = [relation for relation in s.scalars(select(CharacterRelation).order_by(CharacterRelation.id)).all()
-                 if _active(relation, start, end)]
-    group_ids = set(s.scalars(select(Character.id).where(Character.kind.in_(GROUP_KINDS))).all())
+    groups = {group.id: group for group in s.scalars(select(SocialGroup).where(
+        SocialGroup.story_id.in_(common_query.story_path_ids(s, story.id)))).all() if _active(group, start, end)}
+    members = [member for member in s.scalars(select(SocialGroupMember).where(
+        SocialGroupMember.social_group_id.in_(list(groups))).order_by(SocialGroupMember.id)).all()
+        if _active(member, start, end)]
+    # 章の人物が一人でもじかに属する群れだけを出す
+    shown = {member.social_group_id for member in members if member.character_id in cast}
+    parents: dict[int, list[str]] = {}
+    for edge in s.scalars(select(SocialGroupParent).where(SocialGroupParent.social_group_id.in_(list(shown)))
+                          .order_by(SocialGroupParent.id)).all():
+        parent = groups.get(edge.parent_social_group_id) or s.get(SocialGroup, edge.parent_social_group_id)
+        if parent is not None and _active(edge, start, end):
+            parents.setdefault(edge.social_group_id, []).append(parent.name)
 
-    # 所属の印のある関係を、character_1 が組織の character_2 に属する関係として読む。役割は関係の名前
-    members: dict[int, dict[int, GroupMember]] = {}
-    for relation in relations:
-        if relation.membership and relation.character_2_id in group_ids:
-            members.setdefault(relation.character_2_id, {}).setdefault(relation.character_1_id, GroupMember(
-                character_id=relation.character_1_id, role=relation.relation, relation_id=relation.id))
-
-    # 章の人物が一人でも属する組織だけを出す(組織の中の組織は、上の組織に属する一人として数える)
-    shown = {group_id: group for group_id, group in members.items()
-             if any(member_id in cast for member_id in group) or group_id in cast}
-    character_ids = set(cast) | set(shown) | {member_id for group in shown.values() for member_id in group}
+    character_ids = set(cast) | {member.character_id for member in members if member.social_group_id in shown}
     characters = s.scalars(select(Character).where(Character.id.in_(character_ids)).order_by(Character.id)).all()
-    people = character_ids - group_ids
+    people = {character.id for character in characters if character.kind == CHARACTER_KIND_PERSON}
+    relations = [relation for relation in s.scalars(select(CharacterRelation).where(
+        CharacterRelation.character_1_id.in_(people), CharacterRelation.character_2_id.in_(people))
+        .order_by(CharacterRelation.id)).all() if _active(relation, start, end)]
     return ChapterRelations(
         chapter=ChapterName(id=story.id, name=story.name), chapters=_siblings(s, story), start=start, end=end,
         characters=[ChapterCharacter(**relation_character_of(character).model_dump(), appears=cast.get(character.id) is False,
                                      mentioned=cast.get(character.id) is True)
                     for character in characters],
-        groups=[Group(group_id=group_id, members=list(group.values())) for group_id, group in sorted(shown.items())],
-        relations=[relation_of(relation) for relation in relations
-                   if relation.character_1_id in people and relation.character_2_id in people
-                   and relation.character_1_id not in group_ids and relation.character_2_id not in group_ids])
-
+        groups=[Group(group_id=group_id, name=groups[group_id].name, kind=groups[group_id].kind,
+                      link=f"/tables/social_group/{group_id}", parents=parents.get(group_id, []),
+                      members=[GroupMember(character_id=member.character_id, member_id=member.id,
+                                           role="・".join(dict.fromkeys(term.role for term in member.terms
+                                                                         if _active(term, start, end))) or None)
+                               for member in members if member.social_group_id == group_id])
+                for group_id in sorted(shown)],
+        relations=[relation_of(relation) for relation in relations])

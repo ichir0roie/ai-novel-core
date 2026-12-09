@@ -756,11 +756,6 @@ class CharacterRelation(OriginMixin, TextBase):
         comment="`character_1` が `character_2` を知っている呼び名(通り名・あだ名・表向きの名)。埋まっていれば、"
                 "`character_1` の人物役には `character_2` の本当の名前・外見・芯・来歴を渡さず、この呼び名と関係の説明だけを渡す",
         sort_order=125)
-    membership: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False, server_default="false",
-        comment="`character_1` が組織(種別が組織などの `character_2`)に属している関係か。関係の名前が組織の中の役割になる。"
-                "組織を知っているだけの関係は false",
-        sort_order=127)
 
     start: Mapped[Stamp | None] = mapped_column(
         StampType, comment="この関係が始まる時。空なら初めから", sort_order=130)
@@ -823,9 +818,6 @@ class CharacterRelationKnower(OriginMixin, KnowerMixin, Base):
 
     relation_row: Mapped[CharacterRelation] = relationship(back_populates="knowers", lazy="noload")
     knower: Mapped["Character"] = relationship(lazy="noload")
-
-    def covers(self, time: Stamp) -> bool:
-        return self.start is not None and self.start <= time
 
 
 class CharacterHistory(OriginMixin, Base):

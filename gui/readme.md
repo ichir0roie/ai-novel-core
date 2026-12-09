@@ -11,8 +11,8 @@ db(RDS)をブラウザから見て直すための道具。API(`gui/api`、FastAP
 - 星ごとの地図(`/maps`)と人物相関図(`/relations`)。元データは `/api/maps` `/api/relations`。ナビには出さず、
   場所の詳細から `/maps?location=<id>`(その場所を中心に置いて描く)へ、人物の詳細から `/relations?character=<id>`
   (その人物に関わる関係だけを描く)へ飛ぶ
-- 章ごとの人物相関(`/chapter_relations?story_id=<章>`。元データは `/api/chapter_relations`)。章のプロットの登場人物を、属する組織ごとに役割つきで並べる。
-  組織は種別が組織・国・商会・氏族・集団の人物の行、所属は人物(下の組織)から組織への、所属の印(`membership`)のある関係の行で、関係の名前が役割。章のプロットの時刻の幅に効いている関係だけを使う
+- 章ごとの人物相関(`/chapter_relations?story_id=<章>`。元データは `/api/chapter_relations`)。章のプロットの登場人物を、属する群れ(`social_group`)ごとに役割つきで並べる。
+  所属は所属の行(`social_group_member`)、役は所属の役の行(`terms`)の名前で、見出しに上の群れの名前を添える。章のプロットの時刻の幅に効いている所属・役・上下・関係だけを使う
 - `data_access_logic/` の入口を画面(`/interface`)と API(`/api/interface/{id}`)から呼ぶ。
   `claude` コマンドを叩く入口は出さず、呼んでも 403 にする(AI は Claude のセッションが回す。`.docs/claude-tasks.md`)
 - 参照の選択欄(場所の木の選択を含む)と話の登場人物の並びには、選んだ行のページへのリンク(`RecordLink`)を添える
@@ -84,7 +84,7 @@ Windows は `netstat` で探す)。止められなければ終了コード 1 で
 | GET | `/api/maps` | 星ごとの地図の元データ(星・経緯度を持つ場所・輪郭を持つ場所・色分け)。画面 `/maps` が描く |
 | GET | `/api/maps/{planet_id}.svg` | 星ひとつの地図(svg)。場所の座標・領域から python で描く |
 | GET | `/api/relations` | 人物相関図の元データ(人物・関係)。画面 `/relations` が描く |
-| GET | `/api/chapter_relations?story_id=` | 章ごとの人物相関の元データ(章の登場人物・組織ごとの組員と役割・人物どうしの関係)。画面 `/chapter_relations` が描く |
+| GET | `/api/chapter_relations?story_id=` | 章ごとの人物相関の元データ(章の登場人物・群れごとの成員と役割・人物どうしの関係)。画面 `/chapter_relations` が描く |
 | GET | `/api/character_locations?time=` | 人物ごとの居場所(一番新しく始まった行)。`time` を渡せば、その時刻に効いている行だけから選び、その時刻に居場所の無い人物・没年を過ぎた人物は出さない。人物一覧のツリーが引く |
 | GET | `/api/story_characters?story_id=` | 作品(一番上の作品とその章・外伝をまとめる)の話の登場人物と出来事の当事者。出てくる回数(話と出来事の数)の多い順。話の登場人物を選ぶモーダルが、検索欄が空のときの候補に使う(話の行を読むときは `related.story_character_ids` で一緒に返る) |
 

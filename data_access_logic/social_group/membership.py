@@ -71,9 +71,6 @@ class Binding(BaseModel):
     binding_id: int
     norm_id: int
     group_id: int
-    fidelity: str | None = None
-    enforcement: str | None = None
-    compliance: str
 
 
 def residence_location_ids(s: Session, character_id: int, time: Stamp) -> list[int]:
@@ -161,10 +158,8 @@ def bindings_of(s: Session, character_id: int, time: Stamp) -> list[Binding]:
         alive_at(SocialGroupNorm, time)).order_by(SocialGroupNorm.social_group_id, SocialGroupNorm.id)).all()
     norms = {norm.id: norm for norm in s.scalars(select(SocialGroupNorm).where(
         SocialGroupNorm.id.in_([row.social_group_norm_id for row in rows]))).all()}
-    return [Binding(binding_id=row.id, norm_id=row.social_group_norm_id, group_id=norms[row.social_group_norm_id].social_group_id,
-                    fidelity=row.fidelity, enforcement=norms[row.social_group_norm_id].enforcement,
-                    compliance=compliance(norms[row.social_group_norm_id].enforcement, row.fidelity))
-            for row in rows]
+    return [Binding(binding_id=row.id, norm_id=row.social_group_norm_id,
+                    group_id=norms[row.social_group_norm_id].social_group_id) for row in rows]
 
 
 def knows(knowers: Sequence[KnowerMixin], viewer_id: int, time: Stamp) -> bool:
