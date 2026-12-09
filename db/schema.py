@@ -403,6 +403,8 @@ class StyleScope(enum.StrEnum):
     # 作者が自分で書いた本文を講評して見つけた、作者の書く力の課題の記録(スキル `critique-episode`)。
     # 作者が読み返すためのもので、AI に書かせる文にはどこにも足さない
     CRITIQUE = "講評"
+    # 群れ(`social_group`)の芯・表の顔・ルール・来歴・所属の説明。AI の生成には使わず、このセッションの Claude が書く前に読む
+    GROUP = "群れ"
 
 
 STYLE_SCOPES = tuple(scope.value for scope in StyleScope)
@@ -1151,7 +1153,7 @@ def _place_new_rows_in_story(s: Session, _flush_context, _instances) -> None:
     (`db/story_scope.py`。文脈が無ければ西暦)に置く。"""
     scope = story_scope.current()
     for row in s.new:
-        if isinstance(row, (Character, Idea, Location)) and row.story_id is None and scope is not None:
+        if isinstance(row, (Character, Idea, Location, SocialGroup)) and row.story_id is None and scope is not None:
             row.story_id = scope.story_id
         if isinstance(row, (*CALENDAR_OWNERS, Story)) and getattr(row, "custom_stamp_id") is None:
             setattr(row, "custom_stamp_id", scope.custom_stamp_id if scope is not None and scope.custom_stamp_id is not None
@@ -1469,10 +1471,367 @@ class CharacterSpeech(Base):
 
     episode: Mapped["Episode"] = relationship(lazy="noload")
 
+def _level_column(comment: str, sort_order: int) -> Any:
+    """無・低・並・高・必 の段の列。空なら並と読む。"""
+    return mapped_column(PersonalityLevelType, ForeignKey("personality_level.id"), comment=comment, sort_order=sort_order)
+
+
+def _span_check(table: str) -> CheckConstraint:
+    return CheckConstraint("\"end\" IS NULL OR start IS NULL OR start < \"end\"", name=f"ck_{table}_span")
+
+
+class SocialGroup(OriginMixin, ContentBase):
+    """群れ。国・都市・村・家・親族・冒険者・冒険者チーム・商会・組・教団などを、種別(`kind`)のタグだけで分けて一種類で持つ。
+
+    扱いを変えるのは領分(`territory_location_id`)だけ。領分を持つ群れには、その場所(配下も含む)に住んでいる人物が、
+    住んでいるあいだ住人として入る。群れの上下は `SocialGroupParent` の期間つきの行(多対多)で持ち、下の群れの成員は
+    上の群れの成員とみなす(領分を持つ上の群れへは、その領分に住んでいるあいだだけ)。人の所属は `SocialGroupMember`、
+    ルールは `SocialGroupNorm` に持つ。だれが何を知るかは知る相手の行だけで決まる(`data_access_logic/social_group/`)。
+    """
+
+    __tablename__ = "social_group"
+    __table_args__ = (_span_check("social_group"),)
+
+    TEXT_COLUMNS = ("text", "public_text", "plot")
+
+    story_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("story.id"), index=True, comment="群れのある作品(一番上の作品)", sort_order=110)
+    custom_stamp_id: Mapped[int] = _calendar_column(115)
+    name: Mapped[str] = mapped_column(String, nullable=False, comment="群れの本当の名(成員と作者が使う名)", sort_order=120)
+    kind: Mapped[str] = mapped_column(
+        String, nullable=False,
+        comment="種別のタグ(国・都市・町・村・家・親族・冒険者・冒険者チーム・商会・組・教団など)。一覧の絞りと生成の手がかりにだけ使い、"
+                "扱いは分けない", sort_order=130)
+    public_name: Mapped[str | None] = mapped_column(
+        String, comment="外の者が知る通り名。空なら外にも name で知られる", sort_order=140)
+    territory_location_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("location.id"), index=True,
+        comment="領分(国・街・村の場所)。この場所と配下に住む人物を、住んでいるあいだ住人(成員)とみなす。"
+                "下の群れからのみなし所属も、領分に住んでいるあいだだけ。同じ場所を領分にする群れは、期間を重ねて置けない",
+        sort_order=150)
+    known_location_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("location.id"), index=True,
+        comment="この場所と配下に住む人物は、表の顔(public_name・public_text)を住み始めた時刻から知る", sort_order=160)
+    base_location_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("location.id"), comment="拠点(ギルドの建物・家・組の本部)", sort_order=170)
+    influence: Mapped[str | None] = _level_column("世間での群れの重さ", 180)
+    hierarchy: Mapped[str | None] = _level_column("序列の厳しさ。高いほど上の者の言葉に逆らえない。空なら並", 190)
+    closedness: Mapped[str | None] = _level_column("よそ者への閉じ方。高いほど外の者に口をつぐむ。空なら並", 200)
+    start: Mapped[Stamp | None] = mapped_column(
+        StampType, comment="群れが起こった時刻。空なら物語より前から", sort_order=210)
+    end: Mapped[Stamp | None] = mapped_column(
+        StampType, comment="群れがなくなった時刻(この時刻からはない)。空ならまだある", sort_order=220)
+    text: Mapped[str] = mapped_column(
+        String, nullable=False, default="", comment="群れの芯(何をする群れか、内側の形)。成員の人物役に渡す", sort_order=10000)
+    public_text: Mapped[str | None] = mapped_column(
+        String, comment="外から見た群れの姿(世間の噂・表の看板)。中の事情は書かない", sort_order=10010)
+    plot: Mapped[str | None] = mapped_column(String, comment="群れの筋書き。作者だけが読む", sort_order=10020)
+
+    CHILD_LISTS = ("parents", "histories")
+
+    parents: Mapped[list["SocialGroupParent"]] = relationship(
+        foreign_keys="SocialGroupParent.social_group_id", back_populates="group", lazy="selectin",
+        cascade="all, delete-orphan", order_by="SocialGroupParent.start.desc().nulls_last()",
+        doc="この群れが属する上の群れを、期間ごとに一行で持つ。同じ時刻に親をいくつ持ってもよい。離反は行を end で閉じ、新しい行を足す")
+    histories: Mapped[list["SocialGroupHistory"]] = relationship(
+        back_populates="group", lazy="selectin", cascade="all, delete-orphan",
+        order_by="SocialGroupHistory.start.desc().nulls_last()",
+        doc="代替わり・決定・抗争・離反を、起きた出来事ごとに一行で持つ。行は知る相手だけが知る。時刻が空の行は構想で、作者だけが読む")
+
+
+class SocialGroupParent(OriginMixin, Base):
+    """群れの上下(多対多・期間つき)。下の群れの成員は、この行の期間、上の群れの成員とみなす。輪は作らない(入口で止める)。"""
+
+    __tablename__ = "social_group_parent"
+    __table_args__ = (_span_check("social_group_parent"),)
+
+    social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="属する(下の)群れ", sort_order=100)
+    parent_social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="属される(上の)群れ", sort_order=110)
+    member_role: Mapped[str | None] = mapped_column(
+        String, comment="下の群れの成員が、上の群れで持つ役(冒険者・分家の者・領民・下部の組員)。空なら役なし", sort_order=120)
+    text: Mapped[str | None] = mapped_column(String, comment="つながりの中身", sort_order=130)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="属し始めた時刻", sort_order=140)
+    end: Mapped[Stamp | None] = mapped_column(
+        StampType, comment="離れた時刻(この時刻からは属さない)。空ならまだ属している", sort_order=150)
+
+    group: Mapped[SocialGroup] = relationship(
+        foreign_keys="SocialGroupParent.social_group_id", back_populates="parents", lazy="noload")
+    parent: Mapped[SocialGroup] = relationship(foreign_keys="SocialGroupParent.parent_social_group_id", lazy="noload")
+
+
+class SocialGroupHistory(OriginMixin, Base):
+    """群れの来歴を、起きた出来事ごとの一行で持つ。行は知る相手(`knowers`)に当たる人物だけが知る。"""
+
+    __tablename__ = "social_group_history"
+
+    social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, sort_order=100)
+    start: Mapped[Stamp | None] = mapped_column(
+        StampType, comment="起きた時刻。空なら時期が決まっていない(人物役には渡さない)", sort_order=110)
+    description: Mapped[str] = mapped_column(String, nullable=False, comment="起きたこと・決まったこと", sort_order=120)
+
+    group: Mapped[SocialGroup] = relationship(back_populates="histories", lazy="noload")
+    knowers: Mapped[list["SocialGroupHistoryKnower"]] = relationship(
+        back_populates="history", lazy="selectin", cascade="all, delete-orphan", order_by="SocialGroupHistoryKnower.id")
+
+    def covers(self, time: Stamp) -> bool:
+        return self.start is not None and self.start <= time
+
+
+class SocialGroupHistoryKnower(OriginMixin, KnowerMixin, Base):
+    """群れの来歴の行を知る相手。"""
+
+    __tablename__ = "social_group_history_knower"
+    __table_args__ = _knower_args("social_group_history_id")
+
+    social_group_history_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_history.id"), index=True, nullable=False, sort_order=100)
+
+    history: Mapped[SocialGroupHistory] = relationship(back_populates="knowers", lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
+
+
+class SocialGroupMember(OriginMixin, ContentBase):
+    """人物 × 群れの一続きの所属を一行で持つ。役・序列が変わっても行は変えず、子の `terms` に積む。
+
+    所属を知るのは、本人と、知る相手(`knowers`)の行の人物だけ。同じ群れの成員でも、行が無ければ知らない
+    (隠した所属は、知る相手を足さないことで表す)。抜けても、ルールとの結び(`SocialGroupNormCharacter`)は別に読む。
+    """
+
+    __tablename__ = "social_group_member"
+    __table_args__ = (_span_check("social_group_member"),)
+
+    TEXT_COLUMNS = ("text",)
+
+    social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="属する群れ", sort_order=100)
+    character_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("character.id"), index=True, nullable=False, comment="属する人物", sort_order=110)
+    text: Mapped[str | None] = mapped_column(String, comment="群れの中での立場の説明", sort_order=120)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="加わった時刻。空なら時期が決まっていない", sort_order=130)
+    end: Mapped[Stamp | None] = mapped_column(StampType, comment="抜けた時刻(この時刻からは属さない)。空ならまだ属している",
+                                              sort_order=140)
+
+    group: Mapped[SocialGroup] = relationship(lazy="noload")
+    character: Mapped["Character"] = relationship(lazy="noload")
+
+    CHILD_LISTS = ("terms", "knowers", "histories")
+
+    terms: Mapped[list["SocialGroupMemberTerm"]] = relationship(
+        back_populates="member", lazy="selectin", cascade="all, delete-orphan",
+        order_by="SocialGroupMemberTerm.start.desc().nulls_last()",
+        doc="所属の中の役・序列・内輪かを、期間ごとに一行で持つ。役が変わったら前の行を閉じて新しい行を足す")
+    knowers: Mapped[list["SocialGroupMemberKnower"]] = relationship(
+        back_populates="member", lazy="selectin", cascade="all, delete-orphan", order_by="SocialGroupMemberKnower.id",
+        doc="この所属を知る人物と、知った時刻。本人は行が無くても知る")
+    histories: Mapped[list["SocialGroupMemberHistory"]] = relationship(
+        back_populates="member", lazy="selectin", cascade="all, delete-orphan",
+        order_by="SocialGroupMemberHistory.start.desc().nulls_last()",
+        doc="所属の中の功・背き・処分・貸し・借りを、出来事ごとに一行で持つ。行は知る相手だけが知る")
+
+
+class SocialGroupMemberTerm(OriginMixin, Base):
+    """所属の中の役と序列を、期間ごとに一行で持つ。"""
+
+    __tablename__ = "social_group_member_term"
+    __table_args__ = (_span_check("social_group_member_term"),)
+
+    social_group_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_member.id"), index=True, nullable=False, sort_order=100)
+    role: Mapped[str] = mapped_column(String, nullable=False, comment="役(父・長女・リーダー・斥候・カポ・領主)", sort_order=110)
+    rank: Mapped[int | None] = mapped_column(
+        Integer, comment="序列。1 が頭で、数が大きいほど下。同じ数は同格。空なら序列の外", sort_order=120)
+    inner: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, server_default="false",
+        comment="内輪か(群れの中の立場の印。何を知るかは知る相手の行で決まる)", sort_order=130)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="この役に就いた時刻", sort_order=140)
+    end: Mapped[Stamp | None] = mapped_column(StampType, comment="この役を離れた時刻。空ならまだ就いている", sort_order=150)
+
+    member: Mapped[SocialGroupMember] = relationship(back_populates="terms", lazy="noload")
+
+
+class SocialGroupMemberKnower(OriginMixin, KnowerMixin, Base):
+    """所属を知る相手。本人のほかは、この行に当たる人物だけが所属を知る。"""
+
+    __tablename__ = "social_group_member_knower"
+    __table_args__ = _knower_args("social_group_member_id")
+
+    social_group_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_member.id"), index=True, nullable=False, sort_order=100)
+
+    member: Mapped[SocialGroupMember] = relationship(back_populates="knowers", lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
+
+
+class SocialGroupMemberHistory(OriginMixin, Base):
+    """所属の来歴(功・背き・処分・貸し・借り)を、出来事ごとの一行で持つ。行は知る相手だけが知る。"""
+
+    __tablename__ = "social_group_member_history"
+
+    social_group_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_member.id"), index=True, nullable=False, sort_order=100)
+    kind: Mapped[str] = mapped_column(
+        String, nullable=False, default="出来事", server_default="出来事",
+        comment="種別。功・背き・処分・貸し・借り・出来事", sort_order=110)
+    start: Mapped[Stamp | None] = mapped_column(
+        StampType, comment="起きた時刻。空なら時期が決まっていない(人物役には渡さない)", sort_order=120)
+    description: Mapped[str] = mapped_column(String, nullable=False, comment="起きたこと", sort_order=130)
+
+    member: Mapped[SocialGroupMember] = relationship(back_populates="histories", lazy="noload")
+    knowers: Mapped[list["SocialGroupMemberHistoryKnower"]] = relationship(
+        back_populates="history", lazy="selectin", cascade="all, delete-orphan",
+        order_by="SocialGroupMemberHistoryKnower.id")
+
+    def covers(self, time: Stamp) -> bool:
+        return self.start is not None and self.start <= time
+
+
+class SocialGroupMemberHistoryKnower(OriginMixin, KnowerMixin, Base):
+    """所属の来歴の行を知る相手。"""
+
+    __tablename__ = "social_group_member_history_knower"
+    __table_args__ = _knower_args("social_group_member_history_id")
+
+    social_group_member_history_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_member_history.id"), index=True, nullable=False, sort_order=100)
+
+    history: Mapped[SocialGroupMemberHistory] = relationship(back_populates="knowers", lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
+
+
+class SocialGroupNorm(OriginMixin, ContentBase):
+    """群れのルール(掟・作法・禁忌・しがらみ・方針)。
+
+    ルールが掛かるのは、結びの行(`characters`)のある人物だけ。成員だから掛かる、という読み方はしない。
+    言い回しの直しはこの行を直す(閉じて足さない)。行を閉じるのは、ルールがなくなったときだけ。
+    """
+
+    __tablename__ = "social_group_norm"
+    __table_args__ = (_span_check("social_group_norm"),)
+
+    TEXT_COLUMNS = ("text", "sanction")
+
+    social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="ルールを持つ群れ", sort_order=100)
+    kind: Mapped[str] = mapped_column(
+        String, nullable=False, default="掟", server_default="掟",
+        comment="種別。掟・作法・禁忌・しがらみ・方針(いま群れが成員に求めていること)", sort_order=110)
+    enforcement: Mapped[str | None] = _level_column(
+        "強制度。空なら並。無: だれも咎めない / 低: 陰口・白い目 / 並: 叱責・罰 / 高: 外される・重い罰 / 必: 必ず見つかり逃れられない", 120)
+    situation: Mapped[str | None] = mapped_column(String, comment="効く場面。空ならいつも", sort_order=130)
+    text: Mapped[str] = mapped_column(String, nullable=False, comment="求められる振る舞い・してはならないこと", sort_order=140)
+    sanction: Mapped[str | None] = mapped_column(String, comment="破ったときの扱い", sort_order=150)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="効き始めた時刻", sort_order=160)
+    end: Mapped[Stamp | None] = mapped_column(StampType, comment="なくなった時刻。空ならまだ効く", sort_order=170)
+
+    group: Mapped[SocialGroup] = relationship(lazy="noload")
+
+    CHILD_LISTS = ("characters",)
+
+    characters: Mapped[list["SocialGroupNormCharacter"]] = relationship(
+        back_populates="norm", lazy="selectin", cascade="all, delete-orphan",
+        order_by="SocialGroupNormCharacter.start.desc().nulls_last()",
+        doc="このルールに縛られる人物と、その忠実度を、期間ごとに一行で持つ。行の無い人物には掛からない")
+
+
+class SocialGroupNormCharacter(OriginMixin, Base):
+    """人物とルールの結び(忠実度・しがらみ)。群れを抜けても、行が開いていれば縛られる。"""
+
+    __tablename__ = "social_group_norm_character"
+    __table_args__ = (_span_check("social_group_norm_character"),)
+
+    social_group_norm_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_norm.id"), index=True, nullable=False, comment="ルール", sort_order=100)
+    character_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("character.id"), index=True, nullable=False, comment="縛られる人物", sort_order=110)
+    fidelity: Mapped[str | None] = _level_column(
+        "忠実度。空なら並。無: 守る気が無い / 低: 都合が悪ければ破る / 並: ふつうに守る / 高: 損をしても守る / 必: 命が懸かっても守る", 120)
+    text: Mapped[str | None] = mapped_column(
+        String, comment="なぜそう受け止めているか(恩義・恐れ・誇り・反発)。本人の人物役にだけ渡す", sort_order=130)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="縛られ始めた時刻", sort_order=140)
+    end: Mapped[Stamp | None] = mapped_column(StampType, comment="縛りが解けた・受け止め方が変わった時刻", sort_order=150)
+
+    norm: Mapped[SocialGroupNorm] = relationship(back_populates="characters", lazy="noload")
+    character: Mapped["Character"] = relationship(lazy="noload")
+
+
+class SocialGroupTie(OriginMixin, ContentBase):
+    """群れどうしの線(同盟・敵対・取引)。上下(`SocialGroupParent`)とは別に持つ。知るのは知る相手の行の人物だけ。"""
+
+    __tablename__ = "social_group_tie"
+    __table_args__ = (_span_check("social_group_tie"),)
+
+    TEXT_COLUMNS = ("text",)
+
+    social_group_1_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="線の主体の群れ", sort_order=100)
+    social_group_2_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="線の相手の群れ", sort_order=110)
+    relation: Mapped[str] = mapped_column(
+        String, nullable=False, comment="線の短い名(金を出す寄合・取引先・刃物の線の向こう)", sort_order=120)
+    stance: Mapped[str] = mapped_column(
+        String, nullable=False, default="中立", server_default="中立",
+        comment="social_group_1 から見た向き。味方・中立・敵", sort_order=130)
+    text: Mapped[str | None] = mapped_column(
+        String, comment="線の中身と、成員が相手の群れの者にどう振る舞うか", sort_order=140)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="線の始まり", sort_order=150)
+    end: Mapped[Stamp | None] = mapped_column(StampType, comment="線の終わり。空ならまだ続く", sort_order=160)
+
+    group_1: Mapped[SocialGroup] = relationship(foreign_keys="SocialGroupTie.social_group_1_id", lazy="noload")
+    group_2: Mapped[SocialGroup] = relationship(foreign_keys="SocialGroupTie.social_group_2_id", lazy="noload")
+
+    CHILD_LISTS = ("knowers",)
+
+    knowers: Mapped[list["SocialGroupTieKnower"]] = relationship(
+        back_populates="tie", lazy="selectin", cascade="all, delete-orphan", order_by="SocialGroupTieKnower.id",
+        doc="この線を知る人物と、知った時刻")
+
+
+class SocialGroupTieKnower(OriginMixin, KnowerMixin, Base):
+    """群れどうしの線を知る相手。"""
+
+    __tablename__ = "social_group_tie_knower"
+    __table_args__ = _knower_args("social_group_tie_id")
+
+    social_group_tie_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group_tie.id"), index=True, nullable=False, sort_order=100)
+
+    tie: Mapped[SocialGroupTie] = relationship(back_populates="knowers", lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
+
+
+class SocialGroupView(OriginMixin, ContentBase):
+    """成員でない人物が、群れをどの名で知り、どう見ているか。人ごとに違う見方だけを置く
+    (住人が皆知る表の顔は `SocialGroup.known_location_id` で配る)。本人の人物役にだけ渡す。"""
+
+    __tablename__ = "social_group_view"
+    __table_args__ = (_span_check("social_group_view"),)
+
+    TEXT_COLUMNS = ("text",)
+
+    character_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("character.id"), index=True, nullable=False, comment="群れを外から見る人物", sort_order=100)
+    social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id"), index=True, nullable=False, comment="見られる群れ", sort_order=110)
+    custom_stamp_id: Mapped[int] = _calendar_column(115)
+    called: Mapped[str | None] = mapped_column(
+        String, comment="この人物が知っている呼び名。空なら public_name、それも空なら name", sort_order=120)
+    relation: Mapped[str] = mapped_column(
+        String, nullable=False, comment="群れへの間柄の短い名(噂に聞く・得意先・目の敵)", sort_order=130)
+    text: Mapped[str | None] = mapped_column(String, comment="この人物が知っている群れの姿と態度", sort_order=140)
+    start: Mapped[Stamp | None] = mapped_column(StampType, comment="知り始めた時刻", sort_order=150)
+    end: Mapped[Stamp | None] = mapped_column(StampType, comment="見方が変わって終わる時刻。空ならまだ続く", sort_order=160)
+
+    character: Mapped["Character"] = relationship(lazy="noload")
+    group: Mapped[SocialGroup] = relationship(lazy="noload")
+
 
 # 暦(`custom_stamp_id`)を持つ持ち主の行の表
 # 話の暦は話のプロットの暦
-CALENDAR_OWNERS: tuple[type[Base], ...] = (Plot, Event, Character, Idea, Location, CharacterRelation)
+CALENDAR_OWNERS: tuple[type[Base], ...] = (
+    Plot, Event, Character, Idea, Location, CharacterRelation, SocialGroup, SocialGroupView)
 
 
 @cache

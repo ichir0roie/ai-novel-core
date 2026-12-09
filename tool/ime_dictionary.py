@@ -22,7 +22,9 @@ from pathlib import Path
 from sqlalchemy import select
 
 from data_access_logic.logs import configure_logging
-from db.schema import CHARACTER_KIND_PERSON, Character, CharacterParameter, Idea, IdeaHistory, Location, Story, get_env_session
+from db.schema import (
+    CHARACTER_KIND_PERSON, Character, CharacterParameter, Idea, IdeaHistory, Location, SocialGroup, Story, get_env_session,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +52,9 @@ def collect_terms() -> list[Term]:
             if character.name:
                 part = "人名" if character.kind == CHARACTER_KIND_PERSON else "固有名詞"
                 terms.append(Term(character.name, part, f"人物・対象:{character.kind}"))
+        for group in s.scalars(select(SocialGroup).order_by(SocialGroup.id)):
+            for name in dict.fromkeys(name for name in (group.name, group.public_name) if name):
+                terms.append(Term(name, "固有名詞", f"群れ:{group.kind}"))
         for family_name in s.scalars(
                 select(CharacterParameter.family_name).where(CharacterParameter.family_name.is_not(None))
                 .distinct().order_by(CharacterParameter.family_name)):

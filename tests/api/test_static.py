@@ -24,7 +24,8 @@ def test_tables():
     tables = {table["name"]: table for table in dump_static.tables()["tables"]}
 
     assert set(tables) == {"story", "episode", "plot", "character", "character_relation", "character_skill", "character_motivation", "event", "location", "idea",
-                           "meme", "oracle", "style_preference", "custom_stamp"}
+                           "meme", "oracle", "style_preference", "custom_stamp",
+                           "social_group", "social_group_member", "social_group_norm", "social_group_tie", "social_group_view"}
     assert {child["name"] for child in tables["character"]["child_lists"]} == {
         "parameters", "locations", "routines", "histories"}
 

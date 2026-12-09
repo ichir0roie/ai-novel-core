@@ -36,7 +36,8 @@ def test_table_counts(client, world):
     assert response.status_code == 200
     counts = response.json()["counts"]
     assert set(counts) == {"story", "episode", "plot", "character", "character_relation", "character_skill", "character_motivation", "event", "location", "idea",
-                           "meme", "oracle", "style_preference", "custom_stamp"}
+                           "meme", "oracle", "style_preference", "custom_stamp",
+                           "social_group", "social_group_member", "social_group_norm", "social_group_tie", "social_group_view"}
     assert counts["story"] >= 1
 
 

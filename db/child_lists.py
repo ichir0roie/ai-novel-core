@@ -14,10 +14,12 @@ from sqlalchemy import inspect as sa_inspect
 
 from db.schema import (
     MANAGED_COLUMNS, Base, Character, CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory,
+    SocialGroupHistory, SocialGroupMemberHistory,
 )
 
 Child = TypeVar("Child")
-History = TypeVar("History", CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory)
+History = TypeVar("History", CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory, SocialGroupHistory,
+                  SocialGroupMemberHistory)
 
 
 def child_model(model: type, name: str) -> type:
