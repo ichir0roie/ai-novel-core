@@ -15,7 +15,9 @@
   人物役が `known_ideas_by_words` で引く。
 - 装いは種別「装い」のスキルで持ち、見た人にそのまま知れるので、見た目(`skills.worn_at`)に入れ、スキルの一覧には入れない。
   物ごとに、物の名前(スキルの名前)・今の姿(効いている一番新しい行)・いつから身に着けているか(`skills.worn_since`)を渡す。
-- 人物の範囲は本人と、その時刻に関係(`character_relation`)のある人物。本人には外見・芯・ミーム・行動原理・性格を、関係のある人物には
+- 関係(`character_relation`)は、本人から見た行(`character_1` が本人)と、知る相手に本人が入っている行だけ。相手から本人への
+  行(相手の胸の内)も、知る相手に入っていなければ渡さない。
+- 人物の範囲は本人と、その時刻に本人の知っている関係のある人物。本人には外見・芯・ミーム・行動原理・性格を、関係のある人物には
   外見と芯を渡し、plot はだれにも渡さない。話を渡したときは、関係のある人物の外見・芯・来歴をその話の登場人物・名前だけ出る人物の分だけ
   渡す(場にいない人物は関係の行の名前と間柄で足りる)。初対面の相手は、語り部が見た目(`appearance_of`)を差分で伝える。
 - 本人が前の話で言ったセリフ(`character_speech`)は渡さない。前の言い回しを渡すと、人物役が口調の欄と書き方よりも前のセリフに
@@ -399,10 +401,12 @@ class KnownIdeasSerialized(Material):
 
 
 def _related_ids(s: Session, character: Character, time: Stamp) -> list[int]:
-    """呼び名(`called`)でしか知らない相手は入れない(外見・芯・来歴を渡さず、関係の行の呼び名と説明だけで知る)。"""
+    """本人が知っている関係の行(`common_query.relation_known_by`)の相手。
+    呼び名(`called`)でしか知らない相手は入れない(外見・芯・来歴を渡さず、関係の行の呼び名と説明だけで知る)。"""
     relations = s.scalars(select(CharacterRelation).where(
         or_(CharacterRelation.character_1_id == character.id, CharacterRelation.character_2_id == character.id),
-        dated_alive_at(CharacterRelation, time)).order_by(CharacterRelation.id)).all()
+        dated_alive_at(CharacterRelation, time), common_query.relation_known_by(character.id, time))
+        .order_by(CharacterRelation.id)).all()
     aliased = aliases_of(relations, character.id)
     ids = [relation.character_2_id if relation.character_1_id == character.id else relation.character_1_id
            for relation in relations]
@@ -538,7 +542,7 @@ def knowledge_of(
                      histories=known_histories(character.histories, viewer), skills=_skills(s, character, viewer),
                      nuances=nuances_at(s, character_id, time)),
         parameters=parameters_at(character, time),
-        relations=relations_at(s, [character], time, dated_alive_at),
+        relations=relations_at(s, [character], time, dated_alive_at, character.id),
         characters=_known_characters(s, viewer, other_ids, time),
         ideas=_ideas(s, viewer, _in_text(plot_text)),
         places=_places(s, viewer),

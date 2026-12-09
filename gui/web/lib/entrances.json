@@ -19,7 +19,7 @@
       "id": "character.add_knower.AddKnower",
       "area": "character",
       "name": "AddKnower",
-      "doc": "既にある来歴・呼び名の行に、知る人物を一人足す。今ある知る相手には触れない。",
+      "doc": "既にある来歴・呼び名・関係の行に、知る人物を一人足す。今ある知る相手には触れない。",
       "params": [
         {
           "name": "table",

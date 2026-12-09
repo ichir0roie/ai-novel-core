@@ -1761,6 +1761,45 @@
           "comment": "関係の中で起きたこと・変わったことを、出来事ごとに一行で持つ。話・人物役には、その時刻までに始まった行だけを渡す。時刻が空の行は構想で、作者だけが読む",
           "display": "flow",
           "knowers": false
+        },
+        {
+          "name": "knowers",
+          "table": "character_relation_knower",
+          "columns": [
+            {
+              "key": "knower_id",
+              "type": "integer",
+              "nullable": false,
+              "required": true,
+              "section": false,
+              "markdown": true,
+              "side": false,
+              "choices": null,
+              "default": null,
+              "references": "character",
+              "readonly": false,
+              "create_only": false,
+              "comment": "知る人物"
+            },
+            {
+              "key": "start",
+              "type": "stamp",
+              "nullable": true,
+              "required": false,
+              "section": false,
+              "markdown": true,
+              "side": false,
+              "choices": null,
+              "default": null,
+              "references": null,
+              "readonly": false,
+              "create_only": false,
+              "comment": "知った時刻。空ならいつ知ったか決まっておらず、人物役には渡さない"
+            }
+          ],
+          "comment": "この関係(芯と来歴)を知る人物と、知った時刻。character_1 本人は行が無くても知る。character_2 も、ここに入っていなければ character_1 からの見方を知らない",
+          "display": "table",
+          "knowers": false
         }
       ],
       "sort": "id",

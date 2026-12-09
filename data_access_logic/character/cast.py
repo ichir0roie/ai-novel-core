@@ -31,15 +31,15 @@ def age_at(character: Character, time: Stamp) -> int | None:
 
 def relations_at(
     s: Session, characters: list[Character], time: Stamp,
-    period: Callable[[Period, Stamp], ColumnElement[bool]] = alive_at,
+    period: Callable[[Period, Stamp], ColumnElement[bool]] = alive_at, viewer_id: int | None = None,
 ) -> list[CharacterRelationLine]:
     """`characters` のどれかが片側にいて、`time` に続いている(`period` に当たる)関係を、`time` までに起きた来歴だけを
-    付けて返す。
+    付けて返す。`viewer_id` を渡せば、その人物が知っている行だけにする(人物の目から読むとき。語り部・作者の材料は渡さない)。
 
     関係の芯(`text`)は時期を限らないので、先のことは来歴の行に書けば、それより前の話・人物役には渡らない。
     """
     rows = s.scalars(common_query.character_relations_at_select(
-        [character.id for character in characters], time, period)).all()
+        [character.id for character in characters], time, period, viewer_id)).all()
     return [
         CharacterRelationLine(
             character_1=row.character_1, character_2=row.character_2, relation=row.relation, called=row.called, text=row.text,

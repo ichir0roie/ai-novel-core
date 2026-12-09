@@ -9,7 +9,7 @@ import pytest
 from tool.test import ensure_test_db  # schema より先に読む(db をテスト用の db に固定)
 from tool.test.mock_ai_client import MockAIClient
 from db.schema import (
-    Character, CharacterHistory, CharacterParameter, CharacterLocation, CharacterRelation, Episode,
+    Character, CharacterHistory, CharacterParameter, CharacterLocation, CharacterRelation, CharacterRelationKnower, Episode,
     Event, EventCharacter, EventSeed, Idea, IdeaHistory, Location, Meme, MemeCategory, Oracle, Plot, PlotCharacter,
     Story, engine, get_env_session,
 )
@@ -106,8 +106,10 @@ def world() -> Iterator[World]:
         character_locations = [CharacterLocation(character_id=character.id, location_id=location.id, start="1170/01/01")
                                for character in characters]
         s.add_all(character_locations)
+        # 花子も太郎からの見方を知っている(関係の行は、知る相手に入っていなければ character_2 も知らない)
         relation = CharacterRelation(character_1_id=characters[0].id, character_2_id=characters[1].id,
-                                     relation="幼なじみ", text="同じ通りで育った", start="1175/01/01")
+                                     relation="幼なじみ", text="同じ通りで育った", start="1175/01/01",
+                                     knowers=[CharacterRelationKnower(knower_id=characters[1].id, start="1175/01/01")])
         s.add(relation)
         event = Event(name="テスト市", text="市が立った", hidden=False,
                       time="1200/04/01 12:00:00", location_id=location.id, end="1200/04/02",

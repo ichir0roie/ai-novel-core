@@ -735,6 +735,8 @@ class CharacterRelation(OriginMixin, TextBase):
 
     `text` は時期を限らない関係の芯(どういう間柄か)。関係の中で起きたこと・変わったことは、人物の来歴と同じく
     起きた出来事ごとの行(CharacterRelationHistory)に積み、入口では `histories` の配列で出し入れする。
+    行(芯・来歴)は `character_1` 本人と、知る相手(`knowers`)に当たる人物だけが知る。`character_2` も、知る相手に
+    入っていなければ、`character_1` からどう見られているかを知らない。
     """
 
     __tablename__ = "character_relation"
@@ -769,13 +771,18 @@ class CharacterRelation(OriginMixin, TextBase):
     character_2: Mapped["Character"] = relationship(
         foreign_keys="CharacterRelation.character_2_id", lazy="noload")
 
-    CHILD_LISTS = ("histories",)
+    CHILD_LISTS = ("histories", "knowers")
 
     histories: Mapped[list["CharacterRelationHistory"]] = relationship(
         back_populates="relation_row", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterRelationHistory.start.desc().nulls_last()",
         doc="関係の中で起きたこと・変わったことを、出来事ごとに一行で持つ。話・人物役には、その時刻までに始まった行だけを渡す。"
         "時刻が空の行は構想で、作者だけが読む")
+    knowers: Mapped[list["CharacterRelationKnower"]] = relationship(
+        back_populates="relation_row", lazy="selectin", cascade="all, delete-orphan",
+        order_by="CharacterRelationKnower.id",
+        doc="この関係(芯と来歴)を知る人物と、知った時刻。character_1 本人は行が無くても知る。"
+        "character_2 も、ここに入っていなければ character_1 からの見方を知らない")
 
 
 class CharacterRelationHistory(OriginMixin, Base):
@@ -797,6 +804,23 @@ class CharacterRelationHistory(OriginMixin, Base):
 
     # `relation` は関係の名前の列と重なるので、親の行は `relation_row` と呼ぶ
     relation_row: Mapped[CharacterRelation] = relationship(back_populates="histories", lazy="noload")
+
+    def covers(self, time: Stamp) -> bool:
+        return self.start is not None and self.start <= time
+
+
+class CharacterRelationKnower(OriginMixin, KnowerMixin, Base):
+    """関係の行(芯と来歴)を知る相手。`character_1` 本人のほかは、この行に当たる人物だけが関係を知る
+    (`data_access_logic/character/cast.py` の `relations_at`)。"""
+
+    __tablename__ = "character_relation_knower"
+    __table_args__ = _knower_args("character_relation_id")
+
+    character_relation_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("character_relation.id"), index=True, nullable=False, sort_order=100)
+
+    relation_row: Mapped[CharacterRelation] = relationship(back_populates="knowers", lazy="noload")
+    knower: Mapped["Character"] = relationship(lazy="noload")
 
     def covers(self, time: Stamp) -> bool:
         return self.start is not None and self.start <= time

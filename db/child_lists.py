@@ -71,7 +71,7 @@ def _history_key(child: type, row: object) -> tuple[object, ...]:
     return (getattr(row, "start"),)
 
 
-def _replaced_knowers(current: Sequence[Child], rows: Sequence[BaseModel], child: type[Child]) -> list[Child]:
+def replaced_knowers(current: Sequence[Child], rows: Sequence[BaseModel], child: type[Child]) -> list[Child]:
     """知る相手の行は、同じ人物の今ある行だけを使い回す(位置で使い回すと、別の相手へ書き換える途中で
     `(来歴, knower_id)` の一意制約に当たる)。"""
     kept = {getattr(knower, "knower_id"): knower for knower in current}
@@ -107,7 +107,7 @@ def replaced_histories(current: Sequence[History], rows: Sequence[BaseModel], ch
         # 知る相手の行の型は来歴の型ごとに違い、型を一つに決めて代入できないので、ほかの列と同じく setattr で書く
         knowers = getattr(row, "knowers")
         if knowers is not None:
-            setattr(target, "knowers", _replaced_knowers(target.knowers, knowers, knower))
+            setattr(target, "knowers", replaced_knowers(target.knowers, knowers, knower))
         elif is_new and owner is not None:
             setattr(target, "knowers", [knower(knower=owner)])
         replaced.append(target)
@@ -123,4 +123,4 @@ def changed_history(target: Base, change: BaseModel) -> None:
             setattr(target, name, getattr(change, name))
     knowers = getattr(change, "knowers", None)
     if knowers is not None:
-        setattr(target, "knowers", _replaced_knowers(getattr(target, "knowers"), knowers, child_model(type(target), "knowers")))
+        setattr(target, "knowers", replaced_knowers(getattr(target, "knowers"), knowers, child_model(type(target), "knowers")))
