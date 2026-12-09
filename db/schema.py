@@ -747,6 +747,11 @@ class CharacterRelation(OriginMixin, TextBase):
         comment="関係の相手となる人物", sort_order=110)
     relation: Mapped[str] = mapped_column(
         String, nullable=False, comment="関係の短い名前(母・師・宿敵 など)", sort_order=120)
+    called: Mapped[str | None] = mapped_column(
+        String,
+        comment="`character_1` が `character_2` を知っている呼び名(通り名・あだ名・表向きの名)。埋まっていれば、"
+                "`character_1` の人物役には `character_2` の本当の名前・外見・芯・来歴を渡さず、この呼び名と関係の説明だけを渡す",
+        sort_order=125)
 
     start: Mapped[Stamp | None] = mapped_column(
         StampType, comment="この関係が始まる時。空なら初めから", sort_order=130)

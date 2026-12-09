@@ -103,6 +103,8 @@ class CharacterRelationLine(Material):
     character_1: RelationParty
     character_2: RelationParty
     relation: str
+    # character_1 が character_2 を知っている呼び名。空なら本当の名前で知っている
+    called: str | None = None
     # 関係の芯(時期を限らない)
     text: str
     # その時刻までに起きた来歴(古い順。`cast.relations_at`)。先の時刻の行と、時期の決まっていない行は入らない
@@ -246,6 +248,7 @@ def _sheet(character: CharacterWholeBase, at: CharacterAt) -> dict[str, Any]:
 def relations_for_prompt(relations: list[CharacterRelationLine]) -> list[dict[str, Any]]:
     return [
         {"誰から": relation.character_1.name, "誰へ": relation.character_2.name, "関係": relation.relation,
+         **({"誰からの呼び名": relation.called} if relation.called else {}),
          "説明": relation.text,
          "来歴(古い順)": [{"時期": start_for_prompt(history.start), "来歴": history.description}
                          for history in relation.histories]}
