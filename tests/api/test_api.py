@@ -264,30 +264,33 @@ def test_chapter_relations(client):
                    plot_characters=[PlotCharacter(character_id=head.id), PlotCharacter(character_id=arm.id),
                                     PlotCharacter(character_id=outsider.id),
                                     PlotCharacter(character_id=rookie.id, mentioned=True)]))
+        def member(character: Character, group: Character, role: str, **columns) -> CharacterRelation:
+            return CharacterRelation(character_1_id=character.id, character_2_id=group.id, relation=role, text="",
+                                     membership=True, **columns)
+
         relations = [
-            # 組織から見た関係が役割。人物から見た関係より先に使う
-            CharacterRelation(character_1_id=org.id, character_2_id=head.id, relation="頭", text=""),
-            CharacterRelation(character_1_id=head.id, character_2_id=org.id, relation="率いる組", text=""),
-            # 人物から見た関係しか無ければ、その名前を使う
-            CharacterRelation(character_1_id=arm.id, character_2_id=org.id, relation="腕の頭", text="", start="1190/01/01"),
-            CharacterRelation(character_1_id=org.id, character_2_id=rookie.id, relation="下っ端", text=""),
-            CharacterRelation(character_1_id=org.id, character_2_id=absent.id, relation="帳の頭", text=""),
+            # 所属の印のある、人物から組織への関係の名前が役割
+            member(head, org, "頭"),
+            member(arm, org, "腕の頭", start="1190/01/01"),
+            member(rookie, org, "下っ端"),
+            member(absent, org, "帳の頭"),
+            # 組織を知っているだけの関係・組織から人物への関係は所属にしない
+            CharacterRelation(character_1_id=outsider.id, character_2_id=org.id, relation="噂に聞く", text=""),
+            CharacterRelation(character_1_id=org.id, character_2_id=outsider.id, relation="目を付けた男", text="",
+                              membership=True),
             # 章の前に終わった所属は使わない
-            CharacterRelation(character_1_id=org.id, character_2_id=outsider.id, relation="元組員", text="",
-                              end="1199/01/01"),
+            member(outsider, rival, "元組員", end="1199/01/01"),
             # 章の人物がいない組織は出さない
-            CharacterRelation(character_1_id=sub_org.id, character_2_id=absent.id, relation="番", text=""),
+            member(absent, sub_org, "番"),
             CharacterRelation(character_1_id=head.id, character_2_id=outsider.id, relation="古い知り合い", text=""),
-            # 組織どうしの片方からの関係は、下の組織から上の組織への所属。両方からの関係は所属でない
-            CharacterRelation(character_1_id=branch.id, character_2_id=org.id, relation="裏の組の筋", text=""),
-            CharacterRelation(character_1_id=arm.id, character_2_id=branch.id, relation="頭", text=""),
-            CharacterRelation(character_1_id=org.id, character_2_id=rival.id, relation="商売敵", text=""),
-            CharacterRelation(character_1_id=rival.id, character_2_id=org.id, relation="商売敵", text=""),
+            # 組織の中の組織
+            member(branch, org, "裏の組の筋"),
+            member(arm, branch, "頭"),
         ]
         s.add_all(relations)
         s.commit()
         ids = {"chapter": chapter.id, "other": other.id, "org": org.id, "head": head.id, "arm": arm.id,
-               "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id, "acquainted": relations[7].id,
+               "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id, "acquainted": relations[8].id,
                "branch": branch.id}
 
     response = client.get("/api/chapter_relations", params={"story_id": ids["chapter"]})
