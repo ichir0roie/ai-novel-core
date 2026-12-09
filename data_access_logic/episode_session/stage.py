@@ -32,7 +32,8 @@ from data_access_logic.location.reading import location_at
 from data_access_logic.material import Material, Timestamp
 from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at
-from db.schema import Episode, Event, Location
+from data_access_logic.social_group import membership
+from db.schema import Episode, Event, Location, SocialGroup
 from data_access_logic.character.time_sense import TimeSense
 from db.stamp import Stamp, period_end
 
@@ -50,6 +51,8 @@ class StageMember(Material):
     parameters: CharacterParameterValues
     # 話の時刻に効いている装いの行(身に着けている物ごと)
     outfit: list[str] = []
+    # 話の時刻の所属(「群れの名: 役(序列)」)。語り部は全部を見る(人物役には知る相手で絞って渡る)
+    groups: list[str] = []
 
 
 class Stage(Material):
@@ -83,7 +86,7 @@ class StageSerialized(Stage):
                 f"{start_for_prompt(history.start)}: {history.description}" for history in self.location.histories],
             "登場人物": [{"人物id": member.character.id, "名前": member.character.name, "年齢": member.age,
                       "性別": member.parameters.sex, "体格": member.parameters.build,
-                      "装い": member.outfit, "外見": member.character.appearance}
+                      "装い": member.outfit, "外見": member.character.appearance, "所属": member.groups}
                      for member in self.cast],
             # 人物 id の組は、一手を届ける相手が知り合いかを手番のファイルで確かめるのに写す(`episode_session/store.py`)
             "知り合い": [{"人物id": [relation.character_1.id, relation.character_2.id], "誰から": relation.character_1.name,
@@ -131,6 +134,14 @@ def _events_around(s: Session, episode: Episode) -> tuple[list[EventRow], list[E
     return before, during, [EventRow.model_validate(row) for row in later_rows]
 
 
+def _groups_of(s: Session, character_id: int, time: Stamp) -> list[str]:
+    memberships = membership.memberships_of(s, character_id, time)
+    names = {group.id: group.name for group in s.scalars(select(SocialGroup).where(
+        SocialGroup.id.in_([row.group_id for row in memberships]))).all()}
+    return [f"{names[row.group_id]}: {'・'.join(role.role for role in row.roles) or '成員'}"
+            + (f"(序列 {row.rank})" if row.rank is not None else "") for row in memberships]
+
+
 def stage_of(s: Session, episode_id: int) -> StageSerialized:
     episode = load_episode(s, episode_id)
     time = episode.start
@@ -145,7 +156,7 @@ def stage_of(s: Session, episode_id: int) -> StageSerialized:
         locations=common_query.location_path(s, location_id) if location_id is not None else [],
         location=location_at(common_query.get_row(s, Location, location_id), time) if location_id is not None else None,
         cast=[StageMember(character=character, age=age_at(character, time), parameters=parameters_at(character, time),
-                          outfit=outfit_at(s, character, time))
+                          outfit=outfit_at(s, character, time), groups=_groups_of(s, character.id, time))
               for character in characters],
         relations=[line for line in relations_at(s, characters, time, dated_alive_at)
                    if line.character_1.id in cast_ids and line.character_2.id in cast_ids],
