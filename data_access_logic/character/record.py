@@ -142,6 +142,7 @@ class CharacterRelationRecord(Material):
     character_1_id: int
     character_2_id: int
     relation: str
+    called: str | None = None
     # この行と子の行の時刻を数える暦
     custom_stamp_id: int | None = None
     start: Timestamp | None = None

@@ -131,6 +131,8 @@ class CharacterRelationCreateForm(Form):
     character_1_id: int
     character_2_id: int
     relation: str = Field(min_length=1)
+    # character_1 が character_2 を知っている呼び名。埋めると character_1 の人物役には本当の名前と芯を渡さない
+    called: str | None = None
     custom_stamp_id: Annotated[int | None, References("custom_stamp")] = Field(
         default=None, description="この行の時刻を数える暦。足すとき省けば作品の暦")
     text: str = ""
@@ -151,6 +153,7 @@ class CharacterRelationUpdateForm(Form):
     character_1_id: int | None = None
     character_2_id: int | None = None
     relation: str | None = None
+    called: str | None = None
     custom_stamp_id: Annotated[int | None, References("custom_stamp")] = Field(
         default=None, description="この行の時刻を数える暦。足すとき省けば作品の暦")
     text: str | None = None
