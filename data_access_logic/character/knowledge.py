@@ -140,13 +140,30 @@ def _skills_for_prompt(known: list[KnownSkill], sense: TimeSense, now: Stamp) ->
     return [{"名前": skill.name, "来歴(古い順)": _histories_for_prompt(skill.histories, sense, now)} for skill in known]
 
 
-def _relations_for_prompt(relations: list[CharacterRelationLine], sense: TimeSense, now: Stamp) -> list[dict[str, Any]]:
+def _relations_for_prompt(
+    relations: list[CharacterRelationLine], sense: TimeSense, now: Stamp, viewer_id: int,
+) -> list[dict[str, Any]]:
+    aliases = aliases_of(relations, viewer_id)
     return [
-        {"誰から": relation.character_1.name, "誰へ": relation.character_2.name, "関係": relation.relation,
-         "説明": relation.text,
+        {"誰から": relation.character_1.name, "誰へ": aliases.get(relation.character_2.id, relation.character_2.name),
+         "関係": relation.relation, "説明": relation.text,
          "来歴(古い順)": [_history_line(sense, now, history.start, history.description) for history in relation.histories]}
         for relation in relations
+        # 呼び名でしか知らない相手から見た関係の行は、相手の本当の名前と内側を明かすので渡さない
+        if relation.character_1.id not in aliases
     ]
+
+
+def aliases_of(relations: Sequence[CharacterRelationLine | CharacterRelation], viewer_id: int) -> dict[int, str]:
+    """`viewer_id` の人物が呼び名(`called`)でしか知らない相手の id と、その呼び名。"""
+    return {_party_id(relation, 2): relation.called for relation in relations
+            if _party_id(relation, 1) == viewer_id and relation.called}
+
+
+def _party_id(relation: CharacterRelationLine | CharacterRelation, side: int) -> int:
+    if isinstance(relation, CharacterRelation):
+        return relation.character_1_id if side == 1 else relation.character_2_id
+    return relation.character_1.id if side == 1 else relation.character_2.id
 
 
 class WornItem(Material):
@@ -193,6 +210,7 @@ def appearance_of(s: Session, character: Character, time: Stamp) -> AppearanceSe
 
 
 class KnownSelf(Material):
+    id: int
     name: str | None = None
     looks: AppearanceSerialized
     text: str | None = None
@@ -332,7 +350,7 @@ class KnowledgeSerialized(Material):
                 **events,
                 **motivations,
             },
-            "関係": _relations_for_prompt(self.relations, sense, now),
+            "関係": _relations_for_prompt(self.relations, sense, now, me.id),
             "知っている人物": [_character_for_prompt(character, sense, now) for character in self.characters],
             "知っているアイデア": [_idea_for_prompt(idea) for idea in self.ideas],
             "知っている場所": [{"名前": place.name, "来歴(古い順)": _histories_for_prompt(place.histories, sense, now)}
@@ -381,12 +399,14 @@ class KnownIdeasSerialized(Material):
 
 
 def _related_ids(s: Session, character: Character, time: Stamp) -> list[int]:
+    """呼び名(`called`)でしか知らない相手は入れない(外見・芯・来歴を渡さず、関係の行の呼び名と説明だけで知る)。"""
     relations = s.scalars(select(CharacterRelation).where(
         or_(CharacterRelation.character_1_id == character.id, CharacterRelation.character_2_id == character.id),
         dated_alive_at(CharacterRelation, time)).order_by(CharacterRelation.id)).all()
+    aliased = aliases_of(relations, character.id)
     ids = [relation.character_2_id if relation.character_1_id == character.id else relation.character_1_id
            for relation in relations]
-    return [id_ for id_ in dict.fromkeys(ids) if id_ != character.id]
+    return [id_ for id_ in dict.fromkeys(ids) if id_ != character.id and id_ not in aliased]
 
 
 def _skills(s: Session, character: Character, viewer: Viewer) -> list[KnownSkill]:
@@ -513,7 +533,7 @@ def knowledge_of(
     other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
     return KnowledgeSerialized(
         time=time,
-        me=KnownSelf(name=character.name, looks=appearance_of(s, character, time),
+        me=KnownSelf(id=character.id, name=character.name, looks=appearance_of(s, character, time),
                      text=character.text, meme=character.meme, principle=character.principle,
                      histories=known_histories(character.histories, viewer), skills=_skills(s, character, viewer),
                      nuances=nuances_at(s, character_id, time)),

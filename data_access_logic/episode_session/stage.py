@@ -87,7 +87,8 @@ class StageSerialized(Stage):
                      for member in self.cast],
             # 人物 id の組は、一手を届ける相手が知り合いかを手番のファイルで確かめるのに写す(`episode_session/store.py`)
             "知り合い": [{"人物id": [relation.character_1.id, relation.character_2.id], "誰から": relation.character_1.name,
-                      "誰へ": relation.character_2.name, "関係": relation.relation}
+                      "誰へ": relation.character_2.name, "関係": relation.relation,
+                      **({"誰からの呼び名": relation.called} if relation.called else {})}
                      for relation in self.relations],
             "話の前の出来事(古い順)": _events_for_narrator(self.events_before),
             "話のあいだの出来事(古い順)": _events_for_narrator(self.events_during),
