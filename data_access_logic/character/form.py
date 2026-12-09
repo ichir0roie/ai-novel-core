@@ -142,6 +142,8 @@ class CharacterRelationCreateForm(Form):
     end: Timestamp | None = None
     # 関係の来歴(起きた年ごとの行)
     histories: list[CharacterRelationHistoryRow] = []
+    # この関係を知る人物(character_1 本人は入れなくても知る)。character_2 も、入れなければ知らない
+    knowers: list[KnowerRow] = []
 
     @model_validator(mode="after")
     def _two_characters(self) -> "CharacterRelationCreateForm":
@@ -164,6 +166,8 @@ class CharacterRelationUpdateForm(Form):
     end: Timestamp | None = None
     # 渡せば来歴の行をまるごと置き換える
     histories: list[CharacterRelationHistoryRow] | None = None
+    # 渡せば知る相手をまるごと置き換える
+    knowers: list[KnowerRow] | None = None
 
 
 class CharacterSkillCreateForm(Form):

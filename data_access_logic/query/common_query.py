@@ -12,8 +12,8 @@ from data_access_logic.location.models import LocationMaterial
 from data_access_logic.query import dictionary_query
 from data_access_logic.query.period import Period, alive_at
 from db.schema import (
-    Base, Character, CharacterLocation, CharacterRelation, CharacterSkill, Episode, Event, EventCharacter, Idea,
-    Location, Plot, Story,
+    Base, Character, CharacterLocation, CharacterRelation, CharacterRelationKnower, CharacterSkill, Episode, Event,
+    EventCharacter, Idea, Location, Plot, Story,
 )
 from db.stamp import Stamp, StampError, is_stored_text, period_end
 
@@ -297,19 +297,31 @@ def ideas_select(location_ids: Collection[int] | None, time: Stamp | None = None
             .order_by(Idea.id))
 
 
+def relation_known_by(viewer_id: int, time: Stamp) -> ColumnElement[bool]:
+    """`viewer_id` の人物が `time` に知っている関係の行。自分から見た行(`character_1`)と、知る相手に入っていて、
+    知った時刻が `time` までの行。知った時刻が空の行は、いつ知ったか決まっていないので知らないものとする。"""
+    return or_(CharacterRelation.character_1_id == viewer_id,
+               CharacterRelation.knowers.any((CharacterRelationKnower.knower_id == viewer_id)
+                                             & CharacterRelationKnower.start.is_not(None)
+                                             & (CharacterRelationKnower.start <= time)))
+
+
 def character_relations_at_select(
     character_ids: Collection[int], time: Stamp, period: Callable[[Period, Stamp], ColumnElement[bool]] = alive_at,
+    viewer_id: int | None = None,
 ) -> Select[CharacterRelation]:
-    """`character_ids` のどれかが片側にいて、`time` に続いている(`period` に当たる)関係を、両側の人物と来歴ごと読む。"""
-    return (select(CharacterRelation)
-            # 両側の人物は id と名前しか使わない。人物ごと読むと、来歴と知る相手まで引いて遅い
-            .options(selectinload(CharacterRelation.character_1).load_only(Character.id, Character.name).lazyload("*"),
-                     selectinload(CharacterRelation.character_2).load_only(Character.id, Character.name).lazyload("*"))
-            .where(or_(CharacterRelation.character_1_id.in_(character_ids),
-                       CharacterRelation.character_2_id.in_(character_ids)),
-                   period(CharacterRelation, time))
-            .order_by(CharacterRelation.id)
-            .execution_options(populate_existing=True))
+    """`character_ids` のどれかが片側にいて、`time` に続いている(`period` に当たる)関係を、両側の人物と来歴ごと読む。
+    `viewer_id` を渡せば、その人物が知っている行(`relation_known_by`)だけにする(人物役の材料)。"""
+    query = (select(CharacterRelation)
+             # 両側の人物は id と名前しか使わない。人物ごと読むと、来歴と知る相手まで引いて遅い
+             .options(selectinload(CharacterRelation.character_1).load_only(Character.id, Character.name).lazyload("*"),
+                      selectinload(CharacterRelation.character_2).load_only(Character.id, Character.name).lazyload("*"))
+             .where(or_(CharacterRelation.character_1_id.in_(character_ids),
+                        CharacterRelation.character_2_id.in_(character_ids)),
+                    period(CharacterRelation, time)))
+    if viewer_id is not None:
+        query = query.where(relation_known_by(viewer_id, time))
+    return query.order_by(CharacterRelation.id).execution_options(populate_existing=True)
 
 
 def character_skills_select(character_id: int) -> Select[CharacterSkill]:

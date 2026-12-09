@@ -153,6 +153,8 @@ class CharacterRelationRecord(Material):
     text: str
     # すべての来歴の行。話・人物役に渡すときは、その時刻までに起きた行だけに絞る(`cast.relations_at`)
     histories: list[CharacterRelationHistoryRow]
+    # この関係を知る人物(character_1 本人のほか)
+    knowers: list[KnowerRow] = []
 
 
 class CharacterSkillRecord(Material):

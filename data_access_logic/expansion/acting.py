@@ -578,11 +578,11 @@ def continuing_events(s: Session, actor_id: int, date: Stamp) -> list[Continuing
 
 
 def _relation_names(s: Session, actor_id: int, other_id: int, time: Stamp) -> list[str]:
-    """動いた人物から見た相手との関係の名前(その時刻に続いている行。動いた人物を一人目に持つ行を先に)。"""
+    """動いた人物から見た相手との関係の名前(その時刻に続いていて、動いた人物が知っている行。動いた人物を一人目に持つ行を先に)。"""
     rows = s.scalars(select(CharacterRelation).where(
         or_((CharacterRelation.character_1_id == actor_id) & (CharacterRelation.character_2_id == other_id),
             (CharacterRelation.character_1_id == other_id) & (CharacterRelation.character_2_id == actor_id)),
-        dated_alive_at(CharacterRelation, time))
+        dated_alive_at(CharacterRelation, time), common_query.relation_known_by(actor_id, time))
         .order_by((CharacterRelation.character_1_id != actor_id), CharacterRelation.id)).all()
     return list(dict.fromkeys(row.relation for row in rows if row.relation))
 

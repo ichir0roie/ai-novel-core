@@ -10,7 +10,7 @@ from data_access_logic.material import Material
 from data_access_logic.query import common_query
 from db.schema import (
     Character, CharacterDay, CharacterHistoryKnower, CharacterMotivation, CharacterNuance, CharacterRelation,
-    CharacterSkillHistoryKnower, CharacterSpeech, Episode, EventAction, EventCharacter, Expansion,
+    CharacterRelationKnower, CharacterSkillHistoryKnower, CharacterSpeech, Episode, EventAction, EventCharacter, Expansion,
     IdeaHistoryKnower, LocationHistoryKnower, PlotCharacter,
 )
 
@@ -49,7 +49,8 @@ class DeleteCharacter(CommitEntrypoint):
         # 話から外した人物のセリフの行も、話の登場人物の結びとは別に残っている
         s.execute(delete(CharacterSpeech).where(CharacterSpeech.character_id == record.id))
         # 自分の来歴の知る人の行は cascade で消える。ほかの人物の来歴・スキルの来歴・アイデアの履歴の知る人に入った行は先に消す
-        for knower_model in (CharacterHistoryKnower, CharacterSkillHistoryKnower, IdeaHistoryKnower, LocationHistoryKnower):
+        for knower_model in (CharacterHistoryKnower, CharacterSkillHistoryKnower, IdeaHistoryKnower, LocationHistoryKnower,
+                             CharacterRelationKnower):
             s.execute(delete(knower_model).where(knower_model.knower_id == record.id))
         # スキルは人物から辿らない(`Character` にリレーションが無い)ので、来歴・知る相手の行ごと cascade で消えるよう一行ずつ消す
         for skill in skills_of(s, record.id):
@@ -57,8 +58,10 @@ class DeleteCharacter(CommitEntrypoint):
         s.execute(delete(CharacterMotivation).where(CharacterMotivation.character_id == record.id))
         s.execute(delete(CharacterNuance).where(or_(
             CharacterNuance.character_id == record.id, CharacterNuance.target_character_id == record.id)))
-        s.execute(delete(CharacterRelation).where(or_(
-            CharacterRelation.character_1_id == record.id, CharacterRelation.character_2_id == record.id)))
+        # 関係の来歴・知る相手の行ごと cascade で消えるよう一行ずつ消す
+        for relation in s.scalars(select(CharacterRelation).where(or_(
+                CharacterRelation.character_1_id == record.id, CharacterRelation.character_2_id == record.id))).all():
+            s.delete(relation)
         s.execute(delete(EventAction).where(EventAction.character_id == record.id))
         s.execute(delete(CharacterDay).where(CharacterDay.character_id == record.id))
         # 展開は世界に足した行の記録なので消さない。取り消しは記録をたどるだけで、主役は使わない

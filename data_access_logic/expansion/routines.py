@@ -134,7 +134,7 @@ def _material(s: Session, character: Character, time: Stamp) -> RoutineCharacter
     histories = sorted((row for row in character.histories if row.start is None or row.start <= time),
                        key=lambda row: (row.start is not None, row.start or time, row.id))
     relations = [f"{line.character_2.name if line.character_1.id == character.id else line.character_1.name}: {line.relation}"
-                 for line in relations_at(s, [character], time, dated_alive_at)]
+                 for line in relations_at(s, [character], time, dated_alive_at, character.id)]
     calendar = active_calendar()
     return RoutineCharacter(
         character_id=character.id, name=character.name, age=age_at(character, time), text=character.text,
