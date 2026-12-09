@@ -9,11 +9,13 @@ from data_access_logic.idea.commit_idea import CommitIdea
 from data_access_logic.idea.form import IdeaCreateForm
 from data_access_logic.idea.record import IdeaHistoryRow
 from data_access_logic.knowers import KnowerRow
-from data_access_logic.knowledge.models import Learned, LearnedDraft
+from data_access_logic.knowledge import steps as knowledge_steps
+from data_access_logic.knowledge.models import CastMember, KnowableRow, KnowledgeTargets, Learned, LearnedDraft, Residence
 from data_access_logic.knowledge.resolve_knowledge import ResolveKnowledge
 from data_access_logic.location.form import LocationUpdateForm
 from data_access_logic.location.record import LocationHistoryRow
 from data_access_logic.location.update_location import UpdateLocation
+from data_access_logic.step import output_adapter
 from db.schema import Episode, IdeaHistory, LocationHistory, Plot, StyleScope, get_env_session
 from db.stamp import Stamp
 
@@ -126,3 +128,16 @@ def test_apply_outcomes_adds_learned_ideas(shown, world):
         [knower] = s.get_one(IdeaHistory, idea["histories"][0]["id"]).knowers
         # 話の時刻の直後から知る
         assert (knower.knower_id, knower.start) == (taro, Stamp.parse("1200/04/01 12:00:01"))
+
+
+def test_knowledge_targets_round_trip_through_api():
+    # web のセッションは段の出力を JSON で受け取り、出力の型に読み直す。プロンプトの形(日本語の見出し)で運ぶと読めない
+    targets = KnowledgeTargets(
+        time=Stamp.parse("1200/01/01"), place="テスト都", happened="市が立つ",
+        cast=[CastMember(character_id=1, name="テスト太郎", age=20, text="商人",
+                         residences=[Residence(place="テスト都", start=Stamp.parse("1180/01/01"))])],
+        rows=[KnowableRow(table="idea_history", id=2, name="テスト灯具", essence_name="灯具", essence="伏せた作り方",
+                          detail="明るい", knower_ids=[1])])
+    adapter = output_adapter(knowledge_steps.knowledge_targets)
+
+    assert adapter.validate_python(adapter.dump_python(targets, mode="json")) == targets

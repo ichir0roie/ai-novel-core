@@ -1,6 +1,7 @@
 """話・プロットに出てきた行のうち、登場人物が知ったものを AI に挙げさせる(db に触らない)。"""
 from __future__ import annotations
 
+import json
 import logging
 
 from data_access_logic.ai_client import AIClient
@@ -29,7 +30,7 @@ _SYSTEM = """作者の目で、話・プロットで起きたことを読み、�
 def learned_draft(ai: AIClient, targets: KnowledgeTargets) -> list[NewKnower] | None:
     """知ったと挙げた組の知る相手。AI が答えなければ None。"""
     draft = ai.generate(
-        "\n".join([targets.model_dump_json(indent=2), "登場人物が、出てきた行のどれを知ったかを挙げる。"]),
+        "\n".join([json.dumps(targets.for_prompt(), ensure_ascii=False, indent=2), "登場人物が、出てきた行のどれを知ったかを挙げる。"]),
         LearnedDraft, system=_SYSTEM, style_scope=StyleScope.KNOWLEDGE)
     if draft is None:
         return None

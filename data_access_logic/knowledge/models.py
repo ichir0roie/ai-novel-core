@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, Field
 
 from data_access_logic.history_start import start_for_prompt
 from data_access_logic.material import Material, Timestamp
@@ -57,8 +57,8 @@ class KnowledgeTargets(Material):
     cast: list[CastMember]
     rows: list[KnowableRow]
 
-    @model_serializer
-    def _for_prompt(self) -> dict[str, Any]:
+    def for_prompt(self) -> dict[str, Any]:
+        # 段の出力として API を往復するので、既定の dump は欄名のまま残し、プロンプトの形はここでだけ作る
         names = {member.character_id: member.name for member in self.cast}
         return {
             "いま": {"時刻": start_for_prompt(self.time), "場所": self.place},
