@@ -20,6 +20,7 @@ export default function Home() {
     { href: "/event_timeline", label: T.nav.eventTimeline, sub: T.home.view.eventTimeline },
     { href: "/maps", label: T.nav.maps, sub: T.home.view.maps },
     { href: "/relations", label: T.nav.relations, sub: T.home.view.relations },
+    { href: "/chapter_relations", label: T.nav.chapterRelations, sub: T.home.view.chapterRelations },
     { href: "/expansions", label: T.nav.expansions, sub: T.home.view.expansions },
     { href: "/interface", label: T.nav.endpoints, sub: T.home.view.endpoints },
   ];

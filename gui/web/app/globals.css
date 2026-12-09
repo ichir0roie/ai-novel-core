@@ -973,3 +973,19 @@ summary .knowledge-item { display: inline-block; }
 @media (max-width: 800px) { .expansions { grid-template-columns: 1fr; } .expansions-list, .expansion-detail { max-height: none; } }
 /* 札の頭に出す pl / ep / ev の id。名前より控えめにし、合図(「ep61」「ev121」)にそのまま写せる形にする */
 .overview-id { margin-right: 0.35em; font-family: var(--mono); font-size: 0.85em; font-weight: 400; color: var(--muted); }
+
+/* 章ごとの人物相関(/chapter_relations)。組織ごとの札を並べ、人物を押すと横に関係を出す */
+.cr-groups { min-width: 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; align-content: start; }
+.cr-group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.cr-group.none { border-style: dashed; }
+.cr-group h2 { margin: 0 0 0.4rem; font-size: 1rem; cursor: pointer; }
+.cr-group ul { list-style: none; margin: 0; padding: 0; }
+.cr-member { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.15rem 0.3rem; border-radius: 6px; cursor: pointer; }
+.cr-member:hover { background: var(--chip); }
+.cr-member.absent { opacity: 0.45; }
+.cr-member.selected { outline: 2px solid var(--accent); }
+.cr-member.related { background: var(--chip); }
+.cr-role { flex: 0 0 7.5rem; font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-name { min-width: 0; }
+.cr-relations { width: 100%; border-collapse: collapse; }
+.cr-relations td { padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--line); vertical-align: top; }
