@@ -143,8 +143,6 @@ class CharacterRelationRecord(Material):
     character_2_id: int
     relation: str
     called: str | None = None
-    # character_1 が組織の character_2 に属する関係か
-    membership: bool = False
     # この行と子の行の時刻を数える暦
     custom_stamp_id: int | None = None
     start: Timestamp | None = None
