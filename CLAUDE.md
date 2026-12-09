@@ -21,6 +21,8 @@
 | 「autorev」(直した時刻の古い話から、5 時間ごとの使用量が切れる前まで推敲し続ける。「自動推敲」)                                                      | `auto-revision`       |
 | 「tasks」(GUI で足した・直した行に後回しになっている AI の段をまとめて回す。「作業やって」)                                                          | `run-ai-tasks`        |
 
+- 合図が無くても、表の作業に当たる頼み(プロットを組む・人物を作るなど)は、案・下書きの段階から Skill でそのスキルを呼んで始める。依頼が別の作業に移ったら、そのつど表と下の「条件付きのドキュメント」を見直す
+
 # 書く文の書き方
 
 Claude が自分で書いて db に入れる文は、どのスキルでも、スキルの外で作者に頼まれて直接書く行(展開・プロットのメモ・人物・筋書きの直し)でも、db の書き方の行に従う。
@@ -122,6 +124,7 @@ core は公開リポジトリなので、だれの db に当てても同じ意�
 | AWS の資源に触れる、API(Lambda)の段・流れ(`data_access_logic/flows/`)・web の口(`web_session/`)のコードを書く            | `.claude/docs/aws.md`            |
 | PostgreSQL の構成・AWS へのデプロイ・GitHub Actions を調べる・直す                                                       | `.docs/README.md` から当たる文書 |
 | 話を小説家になろうへ投稿する(手元だけ)                                                                                   | `.claude/docs/narou.md`          |
+| 人物を作る・名づける(案・下書きの段階でも。db に書くのは `GenerateCharacter`)                                         | `data_access_logic/character/naming.py` と、`ReadWritingStyle` の範囲「人物」の行 |
 
 # コーディング規約
 
