@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from gui.api import app as api_app
 from gui.api.app import app
-from db.schema import Episode, get_env_session
+from db.schema import Character, CharacterRelation, Episode, Plot, PlotCharacter, Story, get_env_session
 
 
 @pytest.fixture
@@ -243,3 +243,58 @@ def test_batch_rejects_other_paths(client):
         response = client.post("/api/batch", json={"paths": [path]})
 
         assert response.status_code == 400, path
+
+
+def test_chapter_relations(client):
+    with get_env_session() as s:
+        work = Story(name="相関の作品", text="")
+        s.add(work)
+        s.flush()
+        chapter, other = (Story(name=name, text="", parent_story_id=work.id, display_order=order)
+                          for name, order in (("一章", 1), ("二章", 2)))
+        s.add_all([chapter, other])
+        s.flush()
+        org, sub_org = (Character(name=name, text="", kind="組織") for name in ("裏の組", "夜の隊"))
+        head, arm, rookie, outsider, absent = (Character(name=name, text="", kind="人物")
+                                               for name in ("頭", "腕", "新入り", "外の人", "出ない組員"))
+        s.add_all([org, sub_org, head, arm, rookie, outsider, absent])
+        s.flush()
+        s.add(Plot(story_id=chapter.id, name="一話", text="", start="1200/04/01", end="1200/04/10",
+                   plot_characters=[PlotCharacter(character_id=head.id), PlotCharacter(character_id=arm.id),
+                                    PlotCharacter(character_id=outsider.id),
+                                    PlotCharacter(character_id=rookie.id, mentioned=True)]))
+        relations = [
+            # 組織から見た関係が役割。人物から見た関係より先に使う
+            CharacterRelation(character_1_id=org.id, character_2_id=head.id, relation="頭", text=""),
+            CharacterRelation(character_1_id=head.id, character_2_id=org.id, relation="率いる組", text=""),
+            # 人物から見た関係しか無ければ、その名前を使う
+            CharacterRelation(character_1_id=arm.id, character_2_id=org.id, relation="腕の頭", text="", start="1190/01/01"),
+            CharacterRelation(character_1_id=org.id, character_2_id=rookie.id, relation="下っ端", text=""),
+            CharacterRelation(character_1_id=org.id, character_2_id=absent.id, relation="帳の頭", text=""),
+            # 章の前に終わった所属は使わない
+            CharacterRelation(character_1_id=org.id, character_2_id=outsider.id, relation="元組員", text="",
+                              end="1199/01/01"),
+            # 章の人物がいない組織は出さない
+            CharacterRelation(character_1_id=sub_org.id, character_2_id=absent.id, relation="番", text=""),
+            CharacterRelation(character_1_id=head.id, character_2_id=outsider.id, relation="古い知り合い", text=""),
+        ]
+        s.add_all(relations)
+        s.commit()
+        ids = {"chapter": chapter.id, "other": other.id, "org": org.id, "head": head.id, "arm": arm.id,
+               "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id, "acquainted": relations[-1].id}
+
+    response = client.get("/api/chapter_relations", params={"story_id": ids["chapter"]})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["chapter"]["name"] == "一章"
+    assert [chapter["id"] for chapter in body["chapters"]] == [ids["chapter"], ids["other"]]
+    assert (body["start"], body["end"]) == ("1200/04/01 00:00:00", "1200/04/10 00:00:00")
+    assert [group["group_id"] for group in body["groups"]] == [ids["org"]]
+    roles = {member["character_id"]: member["role"] for member in body["groups"][0]["members"]}
+    assert roles == {ids["head"]: "頭", ids["arm"]: "腕の頭", ids["rookie"]: "下っ端", ids["absent"]: "帳の頭"}
+    characters = {character["id"]: character for character in body["characters"]}
+    assert (characters[ids["head"]]["appears"], characters[ids["head"]]["mentioned"]) == (True, False)
+    assert (characters[ids["rookie"]]["appears"], characters[ids["rookie"]]["mentioned"]) == (False, True)
+    assert (characters[ids["absent"]]["appears"], characters[ids["absent"]]["mentioned"]) == (False, False)
+    assert [relation["id"] for relation in body["relations"]] == [ids["acquainted"]]

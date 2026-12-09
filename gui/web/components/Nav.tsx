@@ -68,6 +68,7 @@ export default function Nav() {
     { href: "/overview", label: T.nav.overview },
     { href: "/maps", label: T.nav.maps },
     { href: "/relations", label: T.nav.relations },
+    { href: "/chapter_relations", label: T.nav.chapterRelations },
     { href: "/expansions", label: T.nav.expansions },
     { href: "/interface", label: T.nav.endpoints },
   ];
@@ -107,6 +108,7 @@ export default function Nav() {
             <Link href="/overview" className={isActive("/overview") ? "active" : ""}>{T.nav.overview}</Link>
             <Link href="/maps" className={isActive("/maps") ? "active" : ""}>{T.nav.maps}</Link>
             <Link href="/relations" className={isActive("/relations") ? "active" : ""}>{T.nav.relations}</Link>
+            <Link href="/chapter_relations" className={isActive("/chapter_relations") ? "active" : ""}>{T.nav.chapterRelations}</Link>
             <Link href="/expansions" className={isActive("/expansions") ? "active" : ""}>{T.nav.expansions}</Link>
             <Link href="/interface" className={isActive("/interface") ? "active" : ""}>{T.nav.endpoints}</Link>
             <span className="hint">{T.nav.searchHint}</span>

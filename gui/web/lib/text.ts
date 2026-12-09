@@ -39,6 +39,7 @@ export const T = {
     overview: "Overview",
     maps: "Map",
     relations: "Relations",
+    chapterRelations: "Chapter cast",
     expansions: "Expansions",
     search: "Jump to a page (type a table or page name)",
     noMatch: "No matching page",
@@ -58,6 +59,7 @@ export const T = {
       eventTimeline: "Events on a time axis, nested by which event contains which",
       maps: "Places on planet maps, and a story's route",
       relations: "Graph of character relations",
+      chapterRelations: "One chapter's characters grouped by organization, with their roles",
       expansions: "What AI added to the world, with undo",
       endpoints: "Call data_access_logic entrances by hand",
     },
@@ -577,6 +579,26 @@ export const T = {
     calendar: (name: string) => `Calendar: ${name} (Western before its start)`,
   },
 
+  chapterRelations: {
+    title: "Chapter cast",
+    chapter: "Chapter",
+    pickStory: "Choose a chapter in Menu > Story, or open this page from a chapter.",
+    period: (span: string) => `period: ${span}`,
+    noPeriod: "period: (no times in this chapter's plots)",
+    castOnly: "Chapter cast only",
+    unaffiliated: "No organization",
+    noRole: "(no role)",
+    mentioned: "named only",
+    notInChapter: "not in this chapter",
+    counts: (groups: number, chars: number, rels: number) => `${groups} organizations, ${chars} characters, ${rels} relations`,
+    noCharacters: "No characters in this chapter's plots.",
+    pickCharacter: "Click a character to show their relations.",
+    relationsOf: (name: string) => `Relations of ${name}`,
+    memberOf: "Member of",
+    noRelations: "No relations with the characters shown.",
+    open: "Open",
+  },
+
   relations: {
     title: "Character relations",
     of: (name: string) => `Relations of ${name}`,
@@ -1000,6 +1022,22 @@ export const T = {
             "点を押すと横に詳細と、ほかの場所までの距離・方角を出す。ダブルクリックでその行を開く。",
             "詳細の子を持つ場所は「Detail map」で、その場所の詳細マップへ一段降りる。Up to で一段上がり、Full map で全体の地図へ戻る。",
             "経緯度も輪郭も持たない詳細の場所は、横の一覧に親子の木で出す。",
+          ],
+        },
+      ],
+    },
+
+    chapterRelations: {
+      intro: "章の登場人物を、属する組織ごとに役割つきで並べる。組織は種別が組織・国・商会・氏族・集団の人物の行、所属と役割は人物と組織の関係の行。",
+      sections: [
+        {
+          heading: "使い方",
+          points: [
+            "Chapter で章を切り替える。章はその章のプロットの登場人物と、プロットの時刻の幅(period)で決まる。",
+            "組織から人物への関係の名前を役割として出す。無ければ人物から組織への関係の名前を出す。period に効いている関係だけを使う。",
+            "章の人物が一人でも属する組織を出す。章に出ない組員は薄く出し、Chapter cast only で隠す。",
+            "人物を押すと、横に出ている人物どうしの関係を出す。ダブルクリックで行を開く。",
+            "人物を組織に入れるには、組織の人物の行から人物への関係(関係の名前が役割)を足す。",
           ],
         },
       ],

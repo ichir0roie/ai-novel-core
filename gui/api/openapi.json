@@ -784,6 +784,46 @@
         }
       }
     },
+    "/api/chapter_relations": {
+      "get": {
+        "summary": "Chapter Relations",
+        "description": "章ごとの人物相関の元データ。章の登場人物を、属する組織(種別が組織などの人物)ごとに役割つきで束ねる。画面(`/chapter_relations`)が描く",
+        "operationId": "chapter_relations_api_chapter_relations_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterRelations"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/character_locations": {
       "get": {
         "summary": "Character Locations",
@@ -1148,6 +1188,180 @@
         "title": "CalendarModel",
         "description": "暦(`db/stamp.py` の `Calendar`)。西暦の `offset` が、この暦の 0 年 1 月 1 日 0 時"
       },
+      "ChapterCharacter": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "appears": {
+            "type": "boolean",
+            "title": "Appears"
+          },
+          "mentioned": {
+            "type": "boolean",
+            "title": "Mentioned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "sex",
+          "start",
+          "end",
+          "link",
+          "appears",
+          "mentioned"
+        ],
+        "title": "ChapterCharacter"
+      },
+      "ChapterName": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ChapterName"
+      },
+      "ChapterRelations": {
+        "properties": {
+          "chapter": {
+            "$ref": "#/components/schemas/ChapterName"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterName"
+            },
+            "type": "array",
+            "title": "Chapters"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterCharacter"
+            },
+            "type": "array",
+            "title": "Characters"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/Relation"
+            },
+            "type": "array",
+            "title": "Relations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chapter",
+          "chapters",
+          "start",
+          "end",
+          "characters",
+          "groups",
+          "relations"
+        ],
+        "title": "ChapterRelations"
+      },
       "CharacterLocationsResponse": {
         "properties": {
           "locations": {
@@ -1294,6 +1508,57 @@
           "title"
         ],
         "title": "EpisodeTitle"
+      },
+      "Group": {
+        "properties": {
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMember"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "members"
+        ],
+        "title": "Group"
+      },
+      "GroupMember": {
+        "properties": {
+          "character_id": {
+            "type": "integer",
+            "title": "Character Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "relation_id": {
+            "type": "integer",
+            "title": "Relation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "character_id",
+          "role",
+          "relation_id"
+        ],
+        "title": "GroupMember"
       },
       "HTTPValidationError": {
         "properties": {

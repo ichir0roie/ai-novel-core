@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import OperationalError, StatementError
 from sqlalchemy.orm import Session
 
+from data_access_logic.character.chapter_relations import ChapterRelations
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.episode.reading import EpisodeNeighbors
 from data_access_logic.logs import configure_logging
@@ -383,6 +384,14 @@ def relations(s: Session = Depends(session_dep)) -> RelationsResponse:
 
     graph = relation_graph(s)
     return RelationsResponse(characters=graph.characters, relations=graph.relations, colors=list(COLORS))
+
+
+@app.get("/api/chapter_relations", response_model=ChapterRelations)
+def chapter_relations(story_id: int, s: Session = Depends(session_dep)) -> ChapterRelations:
+    """章ごとの人物相関の元データ。章の登場人物を、属する組織(種別が組織などの人物)ごとに役割つきで束ねる。画面(`/chapter_relations`)が描く"""
+    from data_access_logic.character.chapter_relations import chapter_relations as build
+
+    return build(s, story_id)
 
 
 @app.get("/api/character_locations", response_model=CharacterLocationsResponse)

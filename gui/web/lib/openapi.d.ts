@@ -312,6 +312,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chapter_relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chapter Relations
+         * @description 章ごとの人物相関の元データ。章の登場人物を、属する組織(種別が組織などの人物)ごとに役割つきで束ねる。画面(`/chapter_relations`)が描く
+         */
+        get: operations["chapter_relations_api_chapter_relations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/character_locations": {
         parameters: {
             query?: never;
@@ -468,6 +488,50 @@ export interface components {
              */
             outside_week_days: number[];
         };
+        /** ChapterCharacter */
+        ChapterCharacter: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Sex */
+            sex: string | null;
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number | null;
+            /** Link */
+            link: string;
+            /** Appears */
+            appears: boolean;
+            /** Mentioned */
+            mentioned: boolean;
+        };
+        /** ChapterName */
+        ChapterName: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ChapterRelations */
+        ChapterRelations: {
+            chapter: components["schemas"]["ChapterName"];
+            /** Chapters */
+            chapters: components["schemas"]["ChapterName"][];
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /** Characters */
+            characters: components["schemas"]["ChapterCharacter"][];
+            /** Groups */
+            groups: components["schemas"]["Group"][];
+            /** Relations */
+            relations: components["schemas"]["Relation"][];
+        };
         /** CharacterLocationsResponse */
         CharacterLocationsResponse: {
             /** Locations */
@@ -512,6 +576,22 @@ export interface components {
             start?: string | null;
             /** Title */
             title: string;
+        };
+        /** Group */
+        Group: {
+            /** Group Id */
+            group_id: number;
+            /** Members */
+            members: components["schemas"]["GroupMember"][];
+        };
+        /** GroupMember */
+        GroupMember: {
+            /** Character Id */
+            character_id: number;
+            /** Role */
+            role: string | null;
+            /** Relation Id */
+            relation_id: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1603,6 +1683,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RelationsResponse"];
+                };
+            };
+        };
+    };
+    chapter_relations_api_chapter_relations_get: {
+        parameters: {
+            query: {
+                story_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterRelations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

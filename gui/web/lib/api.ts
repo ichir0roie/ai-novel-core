@@ -280,6 +280,9 @@ export const getMaps = () => api<MapsResponse>("/api/maps");
 export const getDetailMap = (locationId: number) => api<DetailMapResponse>(`/api/maps/detail?location_id=${locationId}`);
 export const getStoryRoute = (storyId: number) => api<StoryRoute>(`/api/story_route?story_id=${storyId}`);
 export const getRelations = () => api<RelationsResponse>("/api/relations");
+export type ChapterRelations = components["schemas"]["ChapterRelations"];
+export type ChapterCharacter = components["schemas"]["ChapterCharacter"];
+export const getChapterRelations = (storyId: number) => api<ChapterRelations>(`/api/chapter_relations?story_id=${storyId}`);
 
 export type CharacterLocationsResponse = components["schemas"]["CharacterLocationsResponse"];
 
