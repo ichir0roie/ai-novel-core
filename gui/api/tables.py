@@ -30,11 +30,14 @@ from data_access_logic.material import Material
 from data_access_logic.meme.record import MemeRecord
 from data_access_logic.oracle.record import OracleRecord
 from data_access_logic.plot.record import PlotRecord
+from data_access_logic.social_group.record import (
+    SocialGroupMemberRecord, SocialGroupNormRecord, SocialGroupRecord, SocialGroupTieRecord, SocialGroupViewRecord,
+)
 from data_access_logic.story.record import StoryRecord
 from data_access_logic.style_preference.record import StylePreferenceRecord
 from db.schema import (
     Character, CharacterMotivation, CharacterRelation, CharacterSkill, CustomStamp, Episode, Event, Idea, Location, Meme,
-    Oracle, Plot, Story, StylePreference,
+    Oracle, Plot, SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupTie, SocialGroupView, Story, StylePreference,
 )
 
 
@@ -79,6 +82,11 @@ TABLES: tuple[TableSpec, ...] = (
     TableSpec("oracle", Oracle, OracleRecord, ("title", "text")),
     TableSpec("style_preference", StylePreference, StylePreferenceRecord, ("text",), order="asc"),
     TableSpec("custom_stamp", CustomStamp, CustomStampRecord, ("name",), order="asc"),
+    TableSpec("social_group", SocialGroup, SocialGroupRecord, ("name", "public_name", "text", "public_text", "histories.description")),
+    TableSpec("social_group_member", SocialGroupMember, SocialGroupMemberRecord, ("text", "terms.role", "histories.description")),
+    TableSpec("social_group_norm", SocialGroupNorm, SocialGroupNormRecord, ("text", "situation", "sanction")),
+    TableSpec("social_group_tie", SocialGroupTie, SocialGroupTieRecord, ("relation", "text")),
+    TableSpec("social_group_view", SocialGroupView, SocialGroupViewRecord, ("relation", "called", "text")),
 )
 
 TABLE_BY_NAME: dict[str, TableSpec] = {spec.name: spec for spec in TABLES}
@@ -189,10 +197,47 @@ def _custom_stamp() -> TableWriter:
     return TableWriter(CommitCustomStamp, UpdateCustomStamp, CustomStampCreateForm, CustomStampUpdateForm)
 
 
+def _social_group() -> TableWriter:
+    from data_access_logic.social_group.commit_social_group import CommitSocialGroup
+    from data_access_logic.social_group.form import SocialGroupCreateForm, SocialGroupUpdateForm
+    from data_access_logic.social_group.update_social_group import UpdateSocialGroup
+    return TableWriter(CommitSocialGroup, UpdateSocialGroup, SocialGroupCreateForm, SocialGroupUpdateForm)
+
+
+def _social_group_member() -> TableWriter:
+    from data_access_logic.social_group.commit_social_group_member import CommitSocialGroupMember
+    from data_access_logic.social_group.form import SocialGroupMemberCreateForm, SocialGroupMemberUpdateForm
+    from data_access_logic.social_group.update_social_group_member import UpdateSocialGroupMember
+    return TableWriter(CommitSocialGroupMember, UpdateSocialGroupMember, SocialGroupMemberCreateForm, SocialGroupMemberUpdateForm)
+
+
+def _social_group_norm() -> TableWriter:
+    from data_access_logic.social_group.commit_social_group_norm import CommitSocialGroupNorm
+    from data_access_logic.social_group.form import SocialGroupNormCreateForm, SocialGroupNormUpdateForm
+    from data_access_logic.social_group.update_social_group_norm import UpdateSocialGroupNorm
+    return TableWriter(CommitSocialGroupNorm, UpdateSocialGroupNorm, SocialGroupNormCreateForm, SocialGroupNormUpdateForm)
+
+
+def _social_group_tie() -> TableWriter:
+    from data_access_logic.social_group.commit_social_group_tie import CommitSocialGroupTie
+    from data_access_logic.social_group.form import SocialGroupTieCreateForm, SocialGroupTieUpdateForm
+    from data_access_logic.social_group.update_social_group_tie import UpdateSocialGroupTie
+    return TableWriter(CommitSocialGroupTie, UpdateSocialGroupTie, SocialGroupTieCreateForm, SocialGroupTieUpdateForm)
+
+
+def _social_group_view() -> TableWriter:
+    from data_access_logic.social_group.commit_social_group_view import CommitSocialGroupView
+    from data_access_logic.social_group.form import SocialGroupViewCreateForm, SocialGroupViewUpdateForm
+    from data_access_logic.social_group.update_social_group_view import UpdateSocialGroupView
+    return TableWriter(CommitSocialGroupView, UpdateSocialGroupView, SocialGroupViewCreateForm, SocialGroupViewUpdateForm)
+
+
 _WRITERS: dict[str, Callable[[], TableWriter]] = {
     "story": _story, "episode": _episode, "plot": _plot, "character": _character, "character_relation": _character_relation,
     "character_skill": _character_skill, "character_motivation": _character_motivation, "event": _event, "location": _location, "idea": _idea, "meme": _meme,
     "oracle": _oracle, "style_preference": _style_preference, "custom_stamp": _custom_stamp,
+    "social_group": _social_group, "social_group_member": _social_group_member, "social_group_norm": _social_group_norm,
+    "social_group_tie": _social_group_tie, "social_group_view": _social_group_view,
 }
 
 

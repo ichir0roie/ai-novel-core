@@ -25,10 +25,14 @@ _CHILD_LIST_DISPLAY: dict[str, dict[str, str]] = {
     "character_relation": {"histories": "flow"},
     "character_skill": {"histories": "flow"},
     "location": {"histories": "flow"},
+    "social_group": {"parents": "periodic", "histories": "flow"},
+    "social_group_member": {"terms": "periodic", "histories": "flow"},
+    "social_group_norm": {"characters": "periodic"},
 }
 # 行の知る相手を GUI で選べる子リスト
 _CHILD_LIST_KNOWERS: dict[str, set[str]] = {
     "character": {"histories"}, "character_skill": {"histories"}, "idea": {"histories"}, "location": {"histories"},
+    "social_group": {"histories"}, "social_group_member": {"histories"},
 }
 
 

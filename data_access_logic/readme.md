@@ -73,6 +73,11 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | スキル・装い(`character_skill`) | `CommitCharacterSkill` | `UpdateCharacterSkill` | `DeleteCharacterSkill` | `ReadCharacter` |
 | スキル・装いの来歴 | `AppendSkillHistory` | `UpdateSkillHistory` | `DeleteSkillHistory` | `ReadCharacter` |
 | 人物の居場所 | `CommitCharacterLocation` | `UpdateCharacterLocation`・`MoveCharacters` | `UpdateCharacterLocation`(`end` で閉じる) | `ReadCharacter` |
+| 群れ(`social_group`)・上下(`parents`)・群れの来歴(`histories`) | `CommitSocialGroup` | `UpdateSocialGroup`(`end` を付けると開いた行も閉じる) | `DeleteSocialGroup` | `ListSocialGroups` |
+| 所属(`social_group_member`)・役と序列(`terms`)・知る相手・所属の来歴 | `CommitSocialGroupMember` | `UpdateSocialGroupMember` | `DeleteSocialGroupMember` | 表の API |
+| ルール(`social_group_norm`)・人物との結び(`characters`。忠実度) | `CommitSocialGroupNorm` | `UpdateSocialGroupNorm` | `DeleteSocialGroupNorm` | 表の API |
+| 群れどうしの線(`social_group_tie`)・知る相手 | `CommitSocialGroupTie` | `UpdateSocialGroupTie` | `DeleteSocialGroupTie` | 表の API |
+| 外から見た群れ(`social_group_view`) | `CommitSocialGroupView` | `UpdateSocialGroupView` | `DeleteSocialGroupView` | 表の API |
 | モチベーション(`character_motivation`) | `CommitCharacterMotivation` | `UpdateCharacterMotivation` | `DeleteCharacterMotivation` | `ListCharacterMotivations` |
 | 癖と思い込み(`character_nuance`) | `CommitCharacterNuance` | `UpdateCharacterNuance` | `DeleteCharacterNuance` | `ListCharacterNuances` |
 | [deprecated] 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
@@ -425,7 +430,19 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 **呼び名で知る関係**: 本当の名前や中身を知らずに、通り名・あだ名・表向きの名だけで相手を知っている(町の人が裏の組を「波止場裏の互助の組」として知る、など)ときは、関係の行の `called` にその呼び名を入れ、`text` には `character_1` がその呼び名のもとで知っていることだけを書く。
 `called` の埋まった関係では、`character_1` の人物役(`character/knowledge.py`)に、相手を呼び名で出し、相手の外見・芯・来歴と、相手から見た関係の行を渡さない。語り部と作者の材料(`relations_for_prompt`・手番の舞台)には、本当の名前と並べて「誰からの呼び名」として出す。
 呼び名が変わる・本当の名前を知るときは、`end` で区切った新しい関係の行にする。
-組織(種別「組織」の人物)の一員であることは、人物から組織への関係にし、関係の名前を位(役職のアイデアの、組織の中での呼び名)にする。位そのもの(役職)は人物にせず、アイデアに置く。
+組織・国・街・家族・冒険者チームなどの集団は、人物の行でなく群れ(`social_group`)に置き、一員であることは所属(`social_group_member`)にする(下の「群れ」)。位そのもの(役職)は群れにも人物にもせず、アイデアに置く。
+
+**群れ**: 国・都市・町・村・家・親族・冒険者・冒険者チーム・商会・組・教団などの集団は、一種類の群れ(`social_group`)に置く。種別(`kind`)はタグで、扱いは分けない。
+書く前に `ReadWritingStyle` の範囲「群れ」を読む。当面、群れは作者の頼みでこのセッションの Claude が入口で書く(人物モードは群れ・上下・ルール・線・来歴・見方を書けない)。
+
+- 群れの `text` は芯(何をする群れか、内側の形)、`public_name`・`public_text` は外の者が知る名と姿、`plot` は作者だけが読む筋書き
+- 領分(`territory_location_id`。国・街・村の場所)を持つ群れには、その場所と配下に住んでいる人物が住人として入る。表の顔は `known_location_id` の場所と配下の住人が知る
+- 上下(`parents`。`social_group_parent`)は期間つきの多対多。同じ時刻に親をいくつ持ってもよく、離反は行を `end` で閉じて新しい行を足す。下の群れの成員は上の群れの成員とみなす(領分を持つ上の群れへは、その領分に住んでいるあいだだけ)。輪と、同じ親との期間の重なりは入口が止める。群れどうしを全部結ぶ必要はなく、要るときに置く
+- 所属(`social_group_member`)は人物 × 群れの一続きを一行にし、役・序列(1 が頭)・内輪かは `terms` に期間ごとに積む。所属を知るのは本人と知る相手(`knowers`)だけ。隠した所属は知る相手を足さないことで表す
+- ルール(`social_group_norm`)は群れの id を持ち、縛られる人物と忠実度は結び(`characters`。`social_group_norm_character`)に置く。結びの行の無い人物には掛からない。言い回しの直しはルールの行を直し、閉じるのはルールがなくなったときだけ。所属を閉じても結びは別に読む(抜けても縛られるならしがらみとして残し、解けるなら同じ時刻で閉じる。`UpdateSocialGroupMember` が開いた結びを `open_bindings` で返す)
+- 強制度(ルール)と忠実度(結び)は 無・低・並・高・必 の段で、空なら並
+- 群れの来歴・所属の来歴・群れどうしの線(`social_group_tie`)は、知る相手の行の人物だけが知る
+- 群れに `end`(なくなった時刻)を付けると、その群れの開いた上下・所属(と役)・ルール(と結び)・線・見方の行も同じ時刻で閉じる
 
 **場所の芯と来歴**: 場所(`location`)の `text` は、その場所の時期を限らない姿(土地・暮らし・棲むもの)だけを書く。
 場所で起きたこと・変わったことは、関係の来歴と同じく、起きた時刻を `start` にした `histories` の行(`location_history`)に書く。

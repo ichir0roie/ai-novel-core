@@ -24,7 +24,8 @@ from db.schema import (
     Base, Character, CharacterHistory, CharacterLocation, CharacterMotivation, CharacterNuance, CharacterRelation,
     CharacterRelationHistory,
     CharacterSkill, CharacterSkillHistory, CustomStamp, CustomStampMonth, Episode, Event, EventCharacter, Expansion, Idea,
-    IdeaHistory, Location, LocationHistory, Plot, Story, get_env_session,
+    IdeaHistory, Location, LocationHistory, Plot, SocialGroup, SocialGroupHistory, SocialGroupMember,
+    SocialGroupMemberHistory, SocialGroupNorm, SocialGroupTie, SocialGroupView, Story, get_env_session,
 )
 from db.stamp import Calendar
 from db.story_scope import Scope
@@ -33,17 +34,20 @@ from db.story_scope import Scope
 _KEY_MODELS: dict[str, type[Base]] = {
     "actor_id": Character, "knower_id": Character, "character_1_id": Character, "character_2_id": Character,
     "viewpoint_character_id": Character, "around_character_id": Character,
+    "territory_location_id": Location, "known_location_id": Location, "base_location_id": Location,
+    "parent_social_group_id": SocialGroup, "social_group_1_id": SocialGroup, "social_group_2_id": SocialGroup,
 }
 _KEY_PATTERN = re.compile(r"\A(\w+?)_ids?\Z")
 # 同じ深さに行を指す欄がいくつもあるとき、先に見る表(小さいほど作品・暦を確かに決める。無い表は 4)
 _MODEL_RANKS: dict[type[Base], int] = {
-    CustomStamp: -1, Story: 0, Episode: 1, Plot: 1, Expansion: 2, Event: 3, Character: 5, Idea: 6, Location: 7}
+    CustomStamp: -1, Story: 0, Episode: 1, Plot: 1, Expansion: 2, Event: 3, SocialGroup: 4, Character: 5, Idea: 6, Location: 7}
 # 入口の引数で、行をまるごと渡す欄(`{"character": {"id": 3, ...}}`)
 _FORM_MODELS: dict[str, type[Base]] = {
     "story": Story, "episode": Episode, "plot": Plot, "event": Event, "character": Character, "idea": Idea, "location": Location,
     "relation": CharacterRelation, "skill": CharacterSkill, "motivation": CharacterMotivation, "nuance": CharacterNuance,
     "expansion": Expansion,
     "character_location": CharacterLocation,
+    "group": SocialGroup, "member": SocialGroupMember, "norm": SocialGroupNorm, "tie": SocialGroupTie, "view": SocialGroupView,
 }
 # 来歴の行を `history_id` で指す入口の、来歴の表(入口のモジュール名から)
 HISTORY_MODELS: dict[str, type[Base]] = {
@@ -57,7 +61,8 @@ HISTORY_MODELS: dict[str, type[Base]] = {
 # 作品を持たない行がたどる親の行の表。分類の表(`personality_level` など)や作品の表そのものへは、たどらない
 _OWNER_MODELS: frozenset[type[Base]] = frozenset({
     Character, CharacterHistory, CharacterRelation, CharacterSkill, CharacterSkillHistory, Episode, Event, Expansion,
-    Idea, IdeaHistory, Location, LocationHistory, Plot,
+    Idea, IdeaHistory, Location, LocationHistory, Plot, SocialGroup, SocialGroupHistory, SocialGroupMember,
+    SocialGroupMemberHistory, SocialGroupNorm, SocialGroupTie,
 })
 _MAX_DEPTH = 12
 # 暦は滅多に変わらないので、画面の一回の操作で何度も読まないよう少しだけ控える。暦の行を書いたら、その場で捨てる
