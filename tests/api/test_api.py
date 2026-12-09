@@ -254,10 +254,11 @@ def test_chapter_relations(client):
                           for name, order in (("一章", 1), ("二章", 2)))
         s.add_all([chapter, other])
         s.flush()
-        org, sub_org = (Character(name=name, text="", kind="組織") for name in ("裏の組", "夜の隊"))
+        org, sub_org, branch, rival = (Character(name=name, text="", kind="組織")
+                                       for name in ("裏の組", "夜の隊", "腕の組", "表の組"))
         head, arm, rookie, outsider, absent = (Character(name=name, text="", kind="人物")
                                                for name in ("頭", "腕", "新入り", "外の人", "出ない組員"))
-        s.add_all([org, sub_org, head, arm, rookie, outsider, absent])
+        s.add_all([org, sub_org, branch, rival, head, arm, rookie, outsider, absent])
         s.flush()
         s.add(Plot(story_id=chapter.id, name="一話", text="", start="1200/04/01", end="1200/04/10",
                    plot_characters=[PlotCharacter(character_id=head.id), PlotCharacter(character_id=arm.id),
@@ -277,11 +278,17 @@ def test_chapter_relations(client):
             # 章の人物がいない組織は出さない
             CharacterRelation(character_1_id=sub_org.id, character_2_id=absent.id, relation="番", text=""),
             CharacterRelation(character_1_id=head.id, character_2_id=outsider.id, relation="古い知り合い", text=""),
+            # 組織どうしの片方からの関係は、下の組織から上の組織への所属。両方からの関係は所属でない
+            CharacterRelation(character_1_id=branch.id, character_2_id=org.id, relation="裏の組の筋", text=""),
+            CharacterRelation(character_1_id=arm.id, character_2_id=branch.id, relation="頭", text=""),
+            CharacterRelation(character_1_id=org.id, character_2_id=rival.id, relation="商売敵", text=""),
+            CharacterRelation(character_1_id=rival.id, character_2_id=org.id, relation="商売敵", text=""),
         ]
         s.add_all(relations)
         s.commit()
         ids = {"chapter": chapter.id, "other": other.id, "org": org.id, "head": head.id, "arm": arm.id,
-               "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id, "acquainted": relations[-1].id}
+               "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id, "acquainted": relations[7].id,
+               "branch": branch.id}
 
     response = client.get("/api/chapter_relations", params={"story_id": ids["chapter"]})
 
@@ -290,9 +297,12 @@ def test_chapter_relations(client):
     assert body["chapter"]["name"] == "一章"
     assert [chapter["id"] for chapter in body["chapters"]] == [ids["chapter"], ids["other"]]
     assert (body["start"], body["end"]) == ("1200/04/01 00:00:00", "1200/04/10 00:00:00")
-    assert [group["group_id"] for group in body["groups"]] == [ids["org"]]
-    roles = {member["character_id"]: member["role"] for member in body["groups"][0]["members"]}
-    assert roles == {ids["head"]: "頭", ids["arm"]: "腕の頭", ids["rookie"]: "下っ端", ids["absent"]: "帳の頭"}
+    roles = {group["group_id"]: {member["character_id"]: member["role"] for member in group["members"]}
+             for group in body["groups"]}
+    assert roles == {
+        ids["org"]: {ids["head"]: "頭", ids["arm"]: "腕の頭", ids["rookie"]: "下っ端", ids["absent"]: "帳の頭",
+                     ids["branch"]: "裏の組の筋"},
+        ids["branch"]: {ids["arm"]: "頭"}}
     characters = {character["id"]: character for character in body["characters"]}
     assert (characters[ids["head"]]["appears"], characters[ids["head"]]["mentioned"]) == (True, False)
     assert (characters[ids["rookie"]]["appears"], characters[ids["rookie"]]["mentioned"]) == (False, True)

@@ -3,6 +3,7 @@
 
 組織は種別が組織・国などの人物の行(`NON_PERSON_KINDS` のうち物でないもの)で持ち、所属と役割は人物と組織の関係の行で持つ。
 役割は、組織から見た人物の関係の名前(組織 → 人物の行)を先に使い、無ければ人物から見た組織の関係の名前を使う。
+組織どうしは、片方からだけの関係を下の組織 → 上の組織の所属と読み、両方から関係のあるものは所属にしない。
 章の期間(章のプロットの時刻の幅)に効いている関係だけを使う。
 """
 from __future__ import annotations
@@ -87,10 +88,17 @@ def chapter_relations(s: Session, story_id: int) -> ChapterRelations:
                  if _active(relation, start, end)]
     group_ids = set(s.scalars(select(Character.id).where(Character.kind.in_(GROUP_KINDS))).all())
 
+    # 組織どうしは、片方からだけの関係を、character_1 が character_2 に属する(下の組織から上の組織への)関係と読む。
+    # 両方から関係のある組織どうし(張り合う組織など)は、所属でない
+    pairs = {(relation.character_1_id, relation.character_2_id) for relation in relations}
     # 組織 → 人物の関係を先に入れ、人物 → 組織の関係は役割の無い所だけを埋める
     members: dict[int, dict[int, GroupMember]] = {}
     for relation in sorted(relations, key=lambda r: r.character_1_id not in group_ids):
-        if relation.character_1_id in group_ids:
+        if relation.character_1_id in group_ids and relation.character_2_id in group_ids:
+            if (relation.character_2_id, relation.character_1_id) in pairs:
+                continue
+            group_id, member_id = relation.character_2_id, relation.character_1_id
+        elif relation.character_1_id in group_ids:
             group_id, member_id = relation.character_1_id, relation.character_2_id
         elif relation.character_2_id in group_ids:
             group_id, member_id = relation.character_2_id, relation.character_1_id
