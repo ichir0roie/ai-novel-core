@@ -59,9 +59,11 @@ from data_access_logic.idea.models import normalized
 from data_access_logic.material import Material, Timestamp
 from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at
+from data_access_logic.social_group import membership
 from db.schema import (
     Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkillHistory, Episode,
     Event, IdeaHistory, IdeaHistoryKnower, KnowerMixin, LocationHistory, LocationHistoryKnower, NuanceKind, Plot,
+    SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupNormCharacter, SocialGroupTie, SocialGroupView,
 )
 from db.stamp import Calendar, Stamp, active_calendar
 
@@ -230,6 +232,53 @@ class KnownCharacter(Material):
     text: str | None = None
     histories: list[KnownHistory]
     skills: list[KnownSkill]
+    # 相手の所属のうち、見る人物が知っているもの(「群れの名: 役」)
+    groups: list[str] = []
+
+
+class KnownNorm(Material):
+    """本人が縛られているルール一つ。守り具合は強制度と忠実度から引いた言葉(`social_group/membership.py` の `compliance`)。"""
+
+    kind: str
+    text: str
+    situation: str | None = None
+    sanction: str | None = None
+    enforcement: str | None = None
+    fidelity: str | None = None
+    compliance: str
+    # 本人がなぜそう受け止めているか
+    reason: str | None = None
+
+
+class KnownGroup(Material):
+    """本人が属する群れ。"""
+
+    name: str
+    kind: str
+    text: str
+    hierarchy: str | None = None
+    closedness: str | None = None
+    roles: list[str]
+    rank: int | None = None
+    inner: bool = False
+    # じかの所属の行の説明
+    member_text: str | None = None
+    # この群れのルールのうち、本人が縛られているもの
+    norms: list[KnownNorm]
+    # 知っている群れの来歴と、自分の所属の来歴
+    histories: list[KnownHistory]
+    # 知っている群れどうしの線(「相手の群れ: 線の名(向き)。中身」)
+    ties: list[str]
+
+
+class KnownGroupFace(Material):
+    """成員でないが知っている群れの、外から見た姿。"""
+
+    name: str
+    public_text: str | None = None
+    # 本人から見た間柄と、本人が知っている姿(外からの見方の行)
+    relation: str | None = None
+    view_text: str | None = None
 
 
 class KnownIdea(Material):
@@ -317,6 +366,10 @@ class KnowledgeSerialized(Material):
     episodes: list[KnownEpisode] | None = None
     # 本人のモチベーション(強い順。終わった行は `end` を持つ)。人物モードは別に渡すので None にして、見出しごと出さない
     motivations: list[KnownMotivation] | None = None
+    # 本人が属する群れ(じかの所属・住人 → みなしの上の群れ)と、属していない群れの縛られているルール(しがらみ)、知っている群れ
+    groups: list[KnownGroup] = []
+    bound_outside: list[KnownNorm] = []
+    known_groups: list[KnownGroupFace] = []
     # 今の時刻(「いま」)を出すか。人物モードは自分の材料の頭に出すので外す
     with_now: bool = True
     # 隔たりを数える暦(組み立てたときの文脈の暦。dump するときの文脈に左右されない)
@@ -353,6 +406,10 @@ class KnowledgeSerialized(Material):
                 **motivations,
             },
             "関係": _relations_for_prompt(self.relations, sense, now, me.id),
+            "属する群れ": [_group_for_prompt(group, sense, now) for group in self.groups],
+            "属していない群れのルールで、縛られているもの": [_norm_for_prompt(norm) for norm in self.bound_outside],
+            "知っている群れ(外から)": [{"名前": face.name, "姿": face.public_text, "間柄": face.relation,
+                                    "知っていること": face.view_text} for face in self.known_groups],
             "知っている人物": [_character_for_prompt(character, sense, now) for character in self.characters],
             "知っているアイデア": [_idea_for_prompt(idea) for idea in self.ideas],
             "知っている場所": [{"名前": place.name, "来歴(古い順)": _histories_for_prompt(place.histories, sense, now)}
@@ -360,8 +417,22 @@ class KnowledgeSerialized(Material):
         }
 
 
+def _norm_for_prompt(norm: KnownNorm) -> dict[str, Any]:
+    return {"種別": norm.kind, "決まり": norm.text, "場面": norm.situation, "破ったときの扱い": norm.sanction,
+            "強制度": norm.enforcement or "並", "忠実度": norm.fidelity or "並", "守り具合": norm.compliance,
+            "受け止め方": norm.reason}
+
+
+def _group_for_prompt(group: KnownGroup, sense: TimeSense, now: Stamp) -> dict[str, Any]:
+    return {"名前": group.name, "種別": group.kind, "芯": group.text, "序列の厳しさ": group.hierarchy or "並",
+            "よそ者への閉じ方": group.closedness or "並", "自分の役": group.roles, "序列(1 が頭)": group.rank,
+            "内輪": group.inner, "自分の立場": group.member_text,
+            "縛られているルール": [_norm_for_prompt(norm) for norm in group.norms],
+            "来歴(古い順)": _histories_for_prompt(group.histories, sense, now), "ほかの群れとの線": group.ties}
+
+
 def _character_for_prompt(character: KnownCharacter, sense: TimeSense, now: Stamp) -> dict[str, Any]:
-    return {"名前": character.name, **character.looks.model_dump(), "人物像": character.text,
+    return {"名前": character.name, **character.looks.model_dump(), "人物像": character.text, "所属": character.groups,
             "来歴(古い順)": _histories_for_prompt(character.histories, sense, now),
             "スキル": _skills_for_prompt(character.skills, sense, now)}
 
@@ -523,6 +594,63 @@ def _motivations(s: Session, character_id: int, time: Stamp) -> list[KnownMotiva
     return picked
 
 
+def _norm_line(norm: SocialGroupNorm, row: SocialGroupNormCharacter) -> KnownNorm:
+    return KnownNorm(kind=norm.kind, text=norm.text, situation=norm.situation, sanction=norm.sanction,
+                     enforcement=norm.enforcement, fidelity=row.fidelity,
+                     compliance=membership.compliance(norm.enforcement, row.fidelity), reason=row.text)
+
+
+def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGroup], list[KnownNorm], list[KnownGroupFace]]:
+    """本人が属する群れ・属していない群れで縛られているルール・外から知っている群れ(`social_group/membership.py`)。"""
+    memberships = membership.memberships_of(s, character.id, time)
+    bindings = membership.bindings_of(s, character.id, time)
+    member_ids = {row.group_id for row in memberships}
+    face_ids = membership.known_group_ids(s, character.id, time, member_ids)
+    group_ids = member_ids | set(face_ids) | {binding.group_id for binding in bindings}
+    groups = {group.id: group for group in s.scalars(select(SocialGroup).where(SocialGroup.id.in_(group_ids))).all()}
+    norms = {norm.id: norm for norm in s.scalars(select(SocialGroupNorm).where(
+        SocialGroupNorm.id.in_([binding.norm_id for binding in bindings]))).all()}
+    rows = {row.id: row for row in s.scalars(select(SocialGroupNormCharacter).where(
+        SocialGroupNormCharacter.id.in_([binding.binding_id for binding in bindings]))).all()}
+    members = {row.id: row for row in s.scalars(select(SocialGroupMember).where(
+        SocialGroupMember.id.in_([row.member_id for row in memberships if row.member_id is not None]))).all()}
+    viewer = Viewer(character_id=character.id, time=time)
+
+    def tie_line(tie: SocialGroupTie, own_id: int) -> str:
+        other = groups.get(tie.social_group_2_id if tie.social_group_1_id == own_id else tie.social_group_1_id) \
+            or s.get_one(SocialGroup, tie.social_group_2_id if tie.social_group_1_id == own_id else tie.social_group_1_id)
+        name = other.name if other.id in member_ids else (other.public_name or other.name)
+        return f"{name}: {tie.relation}({tie.stance})" + (f"。{tie.text}" if tie.text else "")
+
+    known = []
+    for row in memberships:
+        group = groups[row.group_id]
+        member = members.get(row.member_id) if row.member_id is not None else None
+        histories = [KnownHistory(start=history.start, description=history.description)
+                     for history in group.histories if history.covers(time) and knows(history.knowers, viewer)]
+        if member is not None:
+            histories += [KnownHistory(start=history.start, kind=history.kind, description=history.description)
+                          for history in member.histories if history.covers(time) and knows(history.knowers, viewer)]
+        known.append(KnownGroup(
+            name=group.name, kind=group.kind, text=group.text, hierarchy=group.hierarchy, closedness=group.closedness,
+            roles=list(dict.fromkeys(role.role for role in row.roles)), rank=row.rank, inner=row.inner,
+            member_text=member.text if member is not None else None,
+            norms=[_norm_line(norms[binding.norm_id], rows[binding.binding_id])
+                   for binding in bindings if binding.group_id == group.id],
+            histories=sorted(histories, key=by_start),
+            ties=[tie_line(tie, group.id) for tie in membership.known_ties(s, character.id, [group.id], time)]))
+    outside = [_norm_line(norms[binding.norm_id], rows[binding.binding_id])
+               for binding in bindings if binding.group_id not in member_ids]
+    views = {view.social_group_id: view for view in s.scalars(select(SocialGroupView).where(
+        SocialGroupView.character_id == character.id, dated_alive_at(SocialGroupView, time))).all()}
+    faces = [KnownGroupFace(
+        name=(views[group_id].called if group_id in views and views[group_id].called else None)
+        or groups[group_id].public_name or groups[group_id].name,
+        public_text=groups[group_id].public_text, relation=views[group_id].relation if group_id in views else None,
+        view_text=views[group_id].text if group_id in views else None) for group_id in face_ids]
+    return known, outside, faces
+
+
 def knowledge_of(
     s: Session, character_id: int, time: Stamp, plot_text: str, scene_ids: set[int] | None,
     acting_episode_id: int | None, with_events: bool = False, with_motivations: bool = False, with_now: bool = True,
@@ -535,6 +663,7 @@ def knowledge_of(
     character = common_query.get_row(s, Character, character_id)
     viewer = Viewer(character_id=character.id, time=time)
     other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
+    groups, bound_outside, known_groups = _groups(s, character, time)
     return KnowledgeSerialized(
         time=time,
         me=KnownSelf(id=character.id, name=character.name, looks=appearance_of(s, character, time),
@@ -549,6 +678,7 @@ def knowledge_of(
         events=_events(s, character_id, time) if with_events else None,
         episodes=_episodes(s, character_id, time, acting_episode_id) if with_events else None,
         motivations=_motivations(s, character_id, time) if with_motivations else None,
+        groups=groups, bound_outside=bound_outside, known_groups=known_groups,
         with_now=with_now,
     )
 
@@ -558,8 +688,16 @@ def _known_characters(s: Session, viewer: Viewer, other_ids: list[int], time: St
     by_id = {other.id: other for other in s.scalars(
         select(Character).where(Character.id.in_(other_ids)).options(selectinload(Character.histories))).all()}
     return [KnownCharacter(name=other.name, looks=appearance_of(s, other, time), text=other.text,
-                           histories=known_histories(other.histories, viewer), skills=_skills(s, other, viewer))
+                           histories=known_histories(other.histories, viewer), skills=_skills(s, other, viewer),
+                           groups=_visible_groups(s, viewer, other.id))
             for other in (by_id[id_] for id_ in other_ids if id_ in by_id)]
+
+
+def _visible_groups(s: Session, viewer: Viewer, other_id: int) -> list[str]:
+    roles = membership.visible_roles(s, viewer.character_id, other_id, viewer.time)
+    names = {group.id: group.name for group in s.scalars(select(SocialGroup).where(
+        SocialGroup.id.in_([group_id for group_id, _ in roles]))).all()}
+    return list(dict.fromkeys(f"{names[group_id]}: {role}" for group_id, role in roles if group_id in names))
 
 
 def known_characters_of(s: Session, character_id: int, other_ids: list[int], time: Stamp) -> KnownCharactersSerialized:

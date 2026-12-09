@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""ある時刻に、人物がどの群れに属し、どのルールに縛られ、どの群れを知っているか。人物役・人物モード・画面はここを通して読む。
+
+- 所属は道でたどる。道の入口は、所属の行(`social_group_member`。始まりの決まった行)と、住まい(領分を持つ群れに、その場所か配下に
+  住んでいれば住人)。入口から上へ `social_group_parent` の行(その時刻に効いているもの)をたどり、下の群れの成員を上の群れの成員とみなす。
+  領分を持つ群れへは、その領分に住んでいるときだけ進む(住んでいなければ、道はそこで止まり、その先にも進まない)。
+  その時刻にない群れ(`start`〜`end` の外)でも、道は止まる。
+- 群れ × 人物で一人にまとめ、役は道ごとに残す。序列・内輪は、じかの所属の行の役(`terms`)から取る。
+- ルールは、結びの行(`social_group_norm_character`)のある人物にだけ掛かる。成員かどうかは見ない。
+- だれが何を知るかは知る相手の行だけで決まる。所属は本人と、入口の所属の行の知る相手が知る。
+"""
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from pydantic import BaseModel
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from data_access_logic.query import common_query
+from data_access_logic.query.period import alive_at, dated_alive_at
+from db.schema import (
+    KnowerMixin, Location, SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupNormCharacter, SocialGroupParent,
+    SocialGroupTie, SocialGroupView,
+)
+from db.stamp import Stamp
+
+# 上へたどる深さの上限(壊れた行があっても止まるように)
+_DEPTH_LIMIT = 16
+# 住人としての役
+RESIDENT_ROLE = "住人"
+_LEVELS = ("無", "低", "並", "高", "必")
+
+# 守り具合(忠実度 × 強制度)。人物役には段と一緒にこの言葉を渡し、最後に守るか破るかは人物役が場面とわけを秤にかけて決める
+ALWAYS = "絶対守る"
+UNLESS_REASON = "理由があれば破る"
+NEVER = "守らない"
+_COMPLIANCE: dict[str, tuple[str, ...]] = {
+    # 強制度    無             低             並             高             必
+    "無": (NEVER, NEVER, UNLESS_REASON, UNLESS_REASON, UNLESS_REASON),
+    "低": (NEVER, UNLESS_REASON, UNLESS_REASON, UNLESS_REASON, UNLESS_REASON),
+    "並": (UNLESS_REASON, UNLESS_REASON, UNLESS_REASON, UNLESS_REASON, ALWAYS),
+    "高": (UNLESS_REASON, UNLESS_REASON, ALWAYS, ALWAYS, ALWAYS),
+    "必": (ALWAYS, ALWAYS, ALWAYS, ALWAYS, ALWAYS),
+}
+
+
+def compliance(enforcement: str | None, fidelity: str | None) -> str:
+    """段が空なら並と読む。"""
+    return _COMPLIANCE[fidelity or "並"][_LEVELS.index(enforcement or "並")]
+
+
+class Role(BaseModel):
+    role: str
+    # 役の入口の所属の行(住人として入った役は None)。だれがこの役を知るかを決める
+    entry_member_id: int | None = None
+
+
+class Membership(BaseModel):
+    group_id: int
+    # じかの所属の行(無ければ、住人か下の群れからのみなしで入った)
+    member_id: int | None = None
+    roles: list[Role]
+    rank: int | None = None
+    inner: bool = False
+    # 入口から何段上か(じかの所属と住人は 0)
+    depth: int
+
+
+class Binding(BaseModel):
+    binding_id: int
+    norm_id: int
+    group_id: int
+    fidelity: str | None = None
+    enforcement: str | None = None
+    compliance: str
+
+
+def residence_location_ids(s: Session, character_id: int, time: Stamp) -> list[int]:
+    """その時刻の住まいと、その祖先の場所。住まいが無ければ空。"""
+    row = s.scalars(common_query.character_location_select(character_id, time)).first()
+    ids: list[int] = []
+    current = row.location_id if row is not None else None
+    while current is not None and current not in ids:
+        ids.append(current)
+        current = s.get_one(Location, current).parent_id
+    return ids
+
+
+def _alive_groups(s: Session, ids: Sequence[int], time: Stamp) -> dict[int, SocialGroup]:
+    if not ids:
+        return {}
+    return {group.id: group for group in s.scalars(select(SocialGroup).where(
+        SocialGroup.id.in_(list(ids)), alive_at(SocialGroup, time))).all()}
+
+
+def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membership]:
+    """人物がその時刻に属する群れ(じかの所属と住人 → みなしの上の群れの順)。"""
+    residence = set(residence_location_ids(s, character_id, time))
+    members = s.scalars(select(SocialGroupMember).where(
+        SocialGroupMember.character_id == character_id, dated_alive_at(SocialGroupMember, time))
+        .order_by(SocialGroupMember.id)).all()
+    # 道: (群れ, 役, 入口の所属の行, 深さ)
+    starts: list[tuple[int, str | None, int | None, int]] = []
+    direct: dict[int, SocialGroupMember] = {}
+    for member in members:
+        direct.setdefault(member.social_group_id, member)
+        term = next((term for term in member.terms if term.start is not None and term.start <= time
+                     and (term.end is None or term.end > time)), None)
+        starts.append((member.social_group_id, term.role if term is not None else None, member.id, 0))
+    if residence:
+        for group in s.scalars(select(SocialGroup).where(
+                SocialGroup.territory_location_id.in_(list(residence)), alive_at(SocialGroup, time))
+                .order_by(SocialGroup.id)).all():
+            starts.append((group.id, RESIDENT_ROLE, None, 0))
+
+    alive = _alive_groups(s, list({group_id for group_id, *_ in starts}), time)
+    edges: dict[int, list[SocialGroupParent]] = {}
+    for edge in s.scalars(select(SocialGroupParent).where(alive_at(SocialGroupParent, time))).all():
+        edges.setdefault(edge.social_group_id, []).append(edge)
+
+    found: dict[int, Membership] = {}
+    seen: set[tuple[int, str | None, int | None]] = set()
+    queue = [path for path in starts if path[0] in alive]
+    while queue:
+        group_id, role, entry, depth = queue.pop(0)
+        if (group_id, role, entry) in seen:
+            continue
+        seen.add((group_id, role, entry))
+        membership = found.setdefault(group_id, Membership(group_id=group_id, roles=[], depth=depth))
+        membership.depth = min(membership.depth, depth)
+        if role is not None and all((known.role, known.entry_member_id) != (role, entry) for known in membership.roles):
+            membership.roles.append(Role(role=role, entry_member_id=entry))
+        if depth >= _DEPTH_LIMIT:
+            continue
+        parents = _alive_groups(s, [edge.parent_social_group_id for edge in edges.get(group_id, [])], time)
+        for edge in edges.get(group_id, []):
+            parent = parents.get(edge.parent_social_group_id)
+            if parent is None:
+                continue
+            if parent.territory_location_id is not None and parent.territory_location_id not in residence:
+                continue
+            queue.append((parent.id, edge.member_role, entry, depth + 1))
+
+    for group_id, membership in found.items():
+        member = direct.get(group_id)
+        if member is None:
+            continue
+        membership.member_id = member.id
+        term = next((term for term in member.terms if term.start is not None and term.start <= time
+                     and (term.end is None or term.end > time)), None)
+        if term is not None:
+            membership.rank, membership.inner = term.rank, term.inner
+    return sorted(found.values(), key=lambda membership: (membership.depth, membership.group_id))
+
+
+def bindings_of(s: Session, character_id: int, time: Stamp) -> list[Binding]:
+    """人物がその時刻に縛られているルール(結びの行も、ルールも、その時刻に効いているもの)。"""
+    rows = s.scalars(select(SocialGroupNormCharacter).join(SocialGroupNorm).where(
+        SocialGroupNormCharacter.character_id == character_id, dated_alive_at(SocialGroupNormCharacter, time),
+        alive_at(SocialGroupNorm, time)).order_by(SocialGroupNorm.social_group_id, SocialGroupNorm.id)).all()
+    norms = {norm.id: norm for norm in s.scalars(select(SocialGroupNorm).where(
+        SocialGroupNorm.id.in_([row.social_group_norm_id for row in rows]))).all()}
+    return [Binding(binding_id=row.id, norm_id=row.social_group_norm_id, group_id=norms[row.social_group_norm_id].social_group_id,
+                    fidelity=row.fidelity, enforcement=norms[row.social_group_norm_id].enforcement,
+                    compliance=compliance(norms[row.social_group_norm_id].enforcement, row.fidelity))
+            for row in rows]
+
+
+def knows(knowers: Sequence[KnowerMixin], viewer_id: int, time: Stamp) -> bool:
+    """知った時刻の決まっていない相手は、まだ知らないものとする(`character/knowledge.py` の `knows` と同じ)。"""
+    return any(knower.knower_id == viewer_id and knower.start is not None and knower.start <= time for knower in knowers)
+
+
+def visible_roles(s: Session, viewer_id: int, other_id: int, time: Stamp) -> list[tuple[int, str]]:
+    """`viewer_id` の人物が知っている、`other_id` の人物の所属(群れ id と役)。入口の所属の行の知る相手に入っていれば知る。
+    住人としての役は、相手を知っていれば知る(住まいは見れば分かる)。"""
+    if viewer_id == other_id:
+        return [(membership.group_id, role.role) for membership in memberships_of(s, other_id, time)
+                for role in membership.roles]
+    member_rows = {member.id: member for member in s.scalars(select(SocialGroupMember).where(
+        SocialGroupMember.character_id == other_id)).all()}
+    visible = []
+    for membership in memberships_of(s, other_id, time):
+        for role in membership.roles:
+            entry = member_rows.get(role.entry_member_id) if role.entry_member_id is not None else None
+            if role.entry_member_id is None or (entry is not None and knows(entry.knowers, viewer_id, time)):
+                visible.append((membership.group_id, role.role))
+    return visible
+
+
+def known_group_ids(s: Session, viewer_id: int, time: Stamp, member_group_ids: set[int]) -> list[int]:
+    """成員でないのに知っている群れ(表の顔を知る場所に住んでいる・外からの見方の行がある)。"""
+    residence = residence_location_ids(s, viewer_id, time)
+    by_place = set(s.scalars(select(SocialGroup.id).where(
+        SocialGroup.known_location_id.in_(residence), alive_at(SocialGroup, time))).all()) if residence else set()
+    by_view = set(s.scalars(select(SocialGroupView.social_group_id).where(
+        SocialGroupView.character_id == viewer_id, dated_alive_at(SocialGroupView, time))).all())
+    return sorted((by_place | by_view) - member_group_ids)
+
+
+def known_ties(s: Session, viewer_id: int, group_ids: Sequence[int], time: Stamp) -> list[SocialGroupTie]:
+    """`group_ids` の群れが片側にいて、その時刻に続き、`viewer_id` が知っている線。"""
+    rows = s.scalars(select(SocialGroupTie).where(
+        or_(SocialGroupTie.social_group_1_id.in_(list(group_ids)), SocialGroupTie.social_group_2_id.in_(list(group_ids))),
+        dated_alive_at(SocialGroupTie, time)).order_by(SocialGroupTie.id)).all()
+    return [row for row in rows if knows(row.knowers, viewer_id, time)]
