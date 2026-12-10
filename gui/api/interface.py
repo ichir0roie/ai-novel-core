@@ -114,6 +114,7 @@ DB_ENTRANCES = frozenset({
     "oracle.update_oracle.UpdateOracle",
     "plot.commit_plot.CommitPlot",
     "plot.delete_plot.DeletePlot",
+    "plot.read_plot_text_history.ReadPlotTextHistory",
     "plot.read_plots.ReadPlots",
     "review.list_pending_reviews.ListPendingReviews",
     "social_group.commit_social_group.CommitSocialGroup",

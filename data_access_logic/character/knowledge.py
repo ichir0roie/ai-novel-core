@@ -58,12 +58,13 @@ from data_access_logic.history_start import by_start
 from data_access_logic.idea.models import normalized
 from data_access_logic.material import Material, Timestamp
 from data_access_logic.query import common_query
-from data_access_logic.query.period import dated_alive_at
+from data_access_logic.query.period import alive_at, dated_alive_at
 from data_access_logic.social_group import membership
 from db.schema import (
     Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkillHistory, Episode,
     Event, IdeaHistory, IdeaHistoryKnower, KnowerMixin, LocationHistory, LocationHistoryKnower, NuanceKind, Plot,
-    SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupNormCharacter, SocialGroupTie, SocialGroupView,
+    SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupNormCharacter, SocialGroupParent, SocialGroupTie,
+    SocialGroupView,
 )
 from db.stamp import Calendar, Stamp, active_calendar
 
@@ -269,6 +270,8 @@ class KnownGroup(Material):
     histories: list[KnownHistory]
     # 知っている群れどうしの線(「相手の群れ: 線の名(向き)。中身」)
     ties: list[str]
+    # じかに属する群れの、すぐ下の群れ(「群れの名: 下の群れの成員の役」)。下の群れから入っただけの人物には出さない
+    children: list[str] = []
 
 
 class KnownGroupFace(Material):
@@ -428,7 +431,8 @@ def _group_for_prompt(group: KnownGroup, sense: TimeSense, now: Stamp) -> dict[s
             "よそ者への閉じ方": group.closedness or "並", "自分の役": group.roles, "序列(1 が頭)": group.rank,
             "内輪": group.inner, "自分の立場": group.member_text,
             "縛られているルール": [_norm_for_prompt(norm) for norm in group.norms],
-            "来歴(古い順)": _histories_for_prompt(group.histories, sense, now), "ほかの群れとの線": group.ties}
+            "来歴(古い順)": _histories_for_prompt(group.histories, sense, now), "ほかの群れとの線": group.ties,
+            "下の群れ": group.children}
 
 
 def _character_for_prompt(character: KnownCharacter, sense: TimeSense, now: Stamp) -> dict[str, Any]:
@@ -622,6 +626,12 @@ def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGr
         name = other.name if other.id in member_ids else (other.public_name or other.name)
         return f"{name}: {tie.relation}({tie.stance})" + (f"。{tie.text}" if tie.text else "")
 
+    def child_lines(group_id: int) -> list[str]:
+        roles = {edge.social_group_id: edge.member_role for edge in s.scalars(select(SocialGroupParent).where(
+            SocialGroupParent.parent_social_group_id == group_id, alive_at(SocialGroupParent, time))).all()}
+        return [s.get_one(SocialGroup, child_id).name + (f": {roles[child_id]}" if roles.get(child_id) else "")
+                for child_id in membership.child_group_ids(s, group_id, time)]
+
     known = []
     for row in memberships:
         group = groups[row.group_id]
@@ -638,7 +648,8 @@ def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGr
             norms=[_norm_line(norms[binding.norm_id], rows[binding.binding_id])
                    for binding in bindings if binding.group_id == group.id],
             histories=sorted(histories, key=by_start),
-            ties=[tie_line(tie, group.id) for tie in membership.known_ties(s, character.id, [group.id], time)]))
+            ties=[tie_line(tie, group.id) for tie in membership.known_ties(s, character.id, [group.id], time)],
+            children=child_lines(group.id) if member is not None else []))
     outside = [_norm_line(norms[binding.norm_id], rows[binding.binding_id])
                for binding in bindings if binding.group_id not in member_ids]
     views = {view.social_group_id: view for view in s.scalars(select(SocialGroupView).where(

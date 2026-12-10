@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from data_access_logic.query import common_query
 from data_access_logic.query.period import alive_at, dated_alive_at
 from db.schema import (
-    KnowerMixin, Location, SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupNormCharacter, SocialGroupParent,
-    SocialGroupTie, SocialGroupView,
+    KnowerMixin, Location, SocialGroup, SocialGroupMember, SocialGroupMemberTerm, SocialGroupNorm, SocialGroupNormCharacter,
+    SocialGroupParent, SocialGroupTie, SocialGroupView,
 )
 from db.stamp import Stamp
 
@@ -91,8 +91,15 @@ def _alive_groups(s: Session, ids: Sequence[int], time: Stamp) -> dict[int, Soci
         SocialGroup.id.in_(list(ids)), alive_at(SocialGroup, time))).all()}
 
 
+def term_at(member: SocialGroupMember, time: Stamp) -> SocialGroupMemberTerm | None:
+    return next((term for term in member.terms if term.start is not None and term.start <= time
+                 and (term.end is None or term.end > time)), None)
+
+
 def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membership]:
-    """人物がその時刻に属する群れ(じかの所属と住人 → みなしの上の群れの順)。"""
+    """人物がその時刻に属する群れ(じかの所属と住人 → みなしの上の群れの順)。
+    じかの所属の行に役のある群れには、下の群れからたどった役(上下の行の `member_role`)を足さない(警備隊の隊長が、
+    昼の隊を通って警備隊の「隊員」にもならないように)。道はそのまま上へたどる。"""
     residence = set(residence_location_ids(s, character_id, time))
     members = s.scalars(select(SocialGroupMember).where(
         SocialGroupMember.character_id == character_id, dated_alive_at(SocialGroupMember, time))
@@ -102,9 +109,9 @@ def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membershi
     direct: dict[int, SocialGroupMember] = {}
     for member in members:
         direct.setdefault(member.social_group_id, member)
-        term = next((term for term in member.terms if term.start is not None and term.start <= time
-                     and (term.end is None or term.end > time)), None)
+        term = term_at(member, time)
         starts.append((member.social_group_id, term.role if term is not None else None, member.id, 0))
+    direct_roled = {member.social_group_id for member in members if (term := term_at(member, time)) is not None and term.role}
     if residence:
         for group in s.scalars(select(SocialGroup).where(
                 SocialGroup.territory_location_id.in_(list(residence)), alive_at(SocialGroup, time))
@@ -126,7 +133,8 @@ def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membershi
         seen.add((group_id, role, entry))
         membership = found.setdefault(group_id, Membership(group_id=group_id, roles=[], depth=depth))
         membership.depth = min(membership.depth, depth)
-        if role is not None and all((known.role, known.entry_member_id) != (role, entry) for known in membership.roles):
+        if role is not None and not (depth > 0 and group_id in direct_roled) \
+                and all((known.role, known.entry_member_id) != (role, entry) for known in membership.roles):
             membership.roles.append(Role(role=role, entry_member_id=entry))
         if depth >= _DEPTH_LIMIT:
             continue
@@ -144,8 +152,7 @@ def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membershi
         if member is None:
             continue
         membership.member_id = member.id
-        term = next((term for term in member.terms if term.start is not None and term.start <= time
-                     and (term.end is None or term.end > time)), None)
+        term = term_at(member, time)
         if term is not None:
             membership.rank, membership.inner = term.rank, term.inner
     return sorted(found.values(), key=lambda membership: (membership.depth, membership.group_id))
@@ -184,6 +191,14 @@ def visible_roles(s: Session, viewer_id: int, other_id: int, time: Stamp) -> lis
     return visible
 
 
+def child_group_ids(s: Session, group_id: int, time: Stamp) -> list[int]:
+    """その時刻に `group_id` のすぐ下にある群れ(上下の行も、下の群れも、その時刻に効いているもの)。"""
+    return list(s.scalars(select(SocialGroupParent.social_group_id).join(
+        SocialGroup, SocialGroup.id == SocialGroupParent.social_group_id).where(
+        SocialGroupParent.parent_social_group_id == group_id, alive_at(SocialGroupParent, time), alive_at(SocialGroup, time))
+        .order_by(SocialGroupParent.social_group_id)).all())
+
+
 def known_group_ids(s: Session, viewer_id: int, time: Stamp, member_group_ids: set[int]) -> list[int]:
     """成員でないのに知っている群れ(表の顔を知る場所に住んでいる・外からの見方の行がある)。"""
     residence = residence_location_ids(s, viewer_id, time)
@@ -195,8 +210,9 @@ def known_group_ids(s: Session, viewer_id: int, time: Stamp, member_group_ids: s
 
 
 def known_ties(s: Session, viewer_id: int, group_ids: Sequence[int], time: Stamp) -> list[SocialGroupTie]:
-    """`group_ids` の群れが片側にいて、その時刻に続き、`viewer_id` が知っている線。"""
+    """`group_ids` の群れが片側にいて、その時刻に続き、`viewer_id` が知っている線。
+    線は群れの上下と同じく群れどうしの形なので、始まりが空なら前からあるものとして読む。いつ知ったかは知る相手の行の始まりで決まる。"""
     rows = s.scalars(select(SocialGroupTie).where(
         or_(SocialGroupTie.social_group_1_id.in_(list(group_ids)), SocialGroupTie.social_group_2_id.in_(list(group_ids))),
-        dated_alive_at(SocialGroupTie, time)).order_by(SocialGroupTie.id)).all()
+        alive_at(SocialGroupTie, time)).order_by(SocialGroupTie.id)).all()
     return [row for row in rows if knows(row.knowers, viewer_id, time)]

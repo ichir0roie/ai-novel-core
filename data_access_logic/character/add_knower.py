@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""既にある来歴・呼び名・関係の行に、知る人物を一人足す。今ある知る相手には触れない。
-人物が話を聞いて知った、などを足すのに使う。`table` は来歴・呼び名・関係の表の名前。
+"""既にある来歴・呼び名・関係・群れの所属・群れどうしの線の行に、知る人物を一人足す。今ある知る相手には触れない。
+人物が話を聞いて知った、などを足すのに使う。`table` は来歴・呼び名・関係・所属・線の表の名前。
 
     AddKnower(table="character_history", row_id=40, knower=KnowerRow(knower_id=7, start="1200/05/01")).show()
 """
@@ -16,12 +16,15 @@ from data_access_logic.entrypoint import CommitEntrypoint
 from data_access_logic.knowers import KnowerRow
 from data_access_logic.query import common_query
 from db.child_lists import child_model
-from db.schema import CharacterHistory, CharacterRelation, CharacterSkillHistory, IdeaHistory, LocationHistory
+from db.schema import (
+    CharacterHistory, CharacterRelation, CharacterSkillHistory, IdeaHistory, LocationHistory, SocialGroupMember, SocialGroupTie,
+)
 
 _HISTORIES = {model.__tablename__: model for model in (
-    CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory, CharacterRelation)}
+    CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory, CharacterRelation, SocialGroupMember, SocialGroupTie)}
 
-KnownTable = Literal["character_history", "character_skill_history", "idea_history", "location_history", "character_relation"]
+KnownTable = Literal["character_history", "character_skill_history", "idea_history", "location_history", "character_relation",
+                     "social_group_member", "social_group_tie"]
 
 
 class AddKnower(CommitEntrypoint):

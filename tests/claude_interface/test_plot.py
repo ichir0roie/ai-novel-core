@@ -11,8 +11,10 @@ from data_access_logic.plot.chain import plot_chain
 from data_access_logic.plot.commit_plot import CommitPlot
 from data_access_logic.plot.delete_plot import DeletePlot
 from data_access_logic.plot.form import PlotForm
+from data_access_logic.plot.read_plot_text_history import ReadPlotTextHistory
 from data_access_logic.plot.read_plots import ReadPlots
-from db.schema import Episode, Plot, get_env_session
+from db.schema import Episode, Plot, PlotTextHistory, get_env_session
+from db.writer import writing
 
 
 def test_world_plot_without_episode(shown, world):
@@ -138,3 +140,50 @@ def test_episode_title_and_times_live_on_its_plot(shown, world):
     assert (placed.start, placed.name, placed.episode_id) == ("1200/04/01 12:00:00", "直した題", episode["id"])
     [shown_episode] = [one for one in result.episodes if one.id == episode["id"]]
     assert (shown_episode.start, shown_episode.title, shown_episode.plot_id) == ("1200/04/01 12:00:00", "直した題", plot["id"])
+
+
+def _plot_text_history(plot_id: int) -> list[str]:
+    with get_env_session() as s:
+        return list(s.scalars(select(PlotTextHistory.text)
+                              .where(PlotTextHistory.plot_id == plot_id).order_by(PlotTextHistory.id)))
+
+
+def test_plot_text_history_keeps_replaced_text(shown, world):
+    plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの整理", text="作者のメモ")))
+    # 入口(GUI の保存もこの入口)・ORM の直接の書き換えのどれでも、直す前の文が残る
+    CommitPlot(PlotForm(id=plot["id"], text="整理した文")).run()
+    with get_env_session() as s:
+        s.get_one(Plot, plot["id"]).text = "画面で直した文"
+        s.commit()
+    # 文を変えない保存と、同じ文の入れ直しは残さない
+    CommitPlot(PlotForm(id=plot["id"], name="題だけ直す")).run()
+    CommitPlot(PlotForm(id=plot["id"], text="画面で直した文")).run()
+    assert _plot_text_history(plot["id"]) == ["作者のメモ", "整理した文"]
+
+    history = shown(ReadPlotTextHistory(plot["id"]))
+    assert [version["text"] for version in history] == ["整理した文", "作者のメモ"]
+    assert len(shown(ReadPlotTextHistory(plot["id"], version_count=1))) == 1
+
+    # 文の無いプロットに初めて書いたときは、残す文が無い
+    empty = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの空の枠")))
+    CommitPlot(PlotForm(id=empty["id"], text="初めて書いた")).run()
+    assert _plot_text_history(empty["id"]) == []
+
+    # プロットを消せば履歴も残さない
+    shown(DeletePlot(plot["id"]))
+    shown(DeletePlot(empty["id"]))
+    assert _plot_text_history(plot["id"]) == []
+
+
+def test_ai_writer_keeps_history_of_its_own_plot(world):
+    # 作者モードの AI が自分のプロットを直しても、履歴の行は守りに止められない
+    with writing("ai"), get_env_session() as s, s.begin():
+        plot = Plot(story_id=world.story_id, name="テストの AI のプロット", text="AI の筋")
+        s.add(plot)
+        s.flush()
+        plot_id = plot.id
+    with writing("ai"), get_env_session() as s, s.begin():
+        s.get_one(Plot, plot_id).text = "AI が直した筋"
+    assert _plot_text_history(plot_id) == ["AI の筋"]
+    with writing("ai"), get_env_session() as s, s.begin():
+        s.delete(s.get_one(Plot, plot_id))

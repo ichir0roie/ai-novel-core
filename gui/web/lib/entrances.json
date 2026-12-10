@@ -19,7 +19,7 @@
       "id": "character.add_knower.AddKnower",
       "area": "character",
       "name": "AddKnower",
-      "doc": "既にある来歴・呼び名・関係の行に、知る人物を一人足す。今ある知る相手には触れない。",
+      "doc": "既にある来歴・呼び名・関係・群れの所属・群れどうしの線の行に、知る人物を一人足す。今ある知る相手には触れない。",
       "params": [
         {
           "name": "table",
@@ -1787,6 +1787,27 @@
       "writes": true
     },
     {
+      "id": "plot.read_plot_text_history.ReadPlotTextHistory",
+      "area": "plot",
+      "name": "ReadPlotTextHistory",
+      "doc": "プロットの文の履歴を、新しい順に `version_count` 件読む。一件は、直す前の文と、それを直した時刻。今の文は含まない。",
+      "params": [
+        {
+          "name": "plot_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "version_count",
+          "required": false,
+          "default": 3,
+          "annotation": "int"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "plot.read_plots.ReadPlots",
       "area": "plot",
       "name": "ReadPlots",
@@ -1975,7 +1996,7 @@
       "id": "social_group.list_social_groups.ListSocialGroups",
       "area": "social_group",
       "name": "ListSocialGroups",
-      "doc": "群れの一覧。`story_id` を渡せばその作品の群れ、`kind` を渡せばその種別のタグの群れだけ。",
+      "doc": "群れの一覧。`story_id` を渡せばその作品から見える群れ(親の作品の群れと、章・外伝の群れも。群れは作品の上の方に",
       "params": [
         {
           "name": "story_id",
