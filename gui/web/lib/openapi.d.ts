@@ -312,7 +312,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chapter_relations": {
+    "/api/chapter_groups": {
         parameters: {
             query?: never;
             header?: never;
@@ -320,10 +320,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Chapter Relations
-         * @description 章ごとの人物相関の元データ。章の登場人物を、属する組織(種別が組織などの人物)ごとに役割つきで束ねる。画面(`/chapter_relations`)が描く
+         * Chapter Groups
+         * @description 章ごとの群れの木の元データ。章の人物が属する群れと、その上の群れを役割つきの成員と一緒に返す。画面(`/groups`)が描く
          */
-        get: operations["chapter_relations_api_chapter_relations_get"];
+        get: operations["chapter_groups_api_chapter_groups_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -509,15 +509,8 @@ export interface components {
             /** Mentioned */
             mentioned: boolean;
         };
-        /** ChapterName */
-        ChapterName: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-        };
-        /** ChapterRelations */
-        ChapterRelations: {
+        /** ChapterGroups */
+        ChapterGroups: {
             chapter: components["schemas"]["ChapterName"];
             /** Chapters */
             chapters: components["schemas"]["ChapterName"][];
@@ -529,8 +522,13 @@ export interface components {
             characters: components["schemas"]["ChapterCharacter"][];
             /** Groups */
             groups: components["schemas"]["Group"][];
-            /** Relations */
-            relations: components["schemas"]["Relation"][];
+        };
+        /** ChapterName */
+        ChapterName: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** CharacterLocationsResponse */
         CharacterLocationsResponse: {
@@ -588,7 +586,7 @@ export interface components {
             /** Link */
             link: string;
             /** Parents */
-            parents: string[];
+            parents: components["schemas"]["GroupParent"][];
             /** Members */
             members: components["schemas"]["GroupMember"][];
         };
@@ -598,8 +596,17 @@ export interface components {
             character_id: number;
             /** Role */
             role: string | null;
+            /** Rank */
+            rank: number | null;
             /** Member Id */
             member_id: number;
+        };
+        /** GroupParent */
+        GroupParent: {
+            /** Parent Group Id */
+            parent_group_id: number;
+            /** Member Role */
+            member_role: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1695,7 +1702,7 @@ export interface operations {
             };
         };
     };
-    chapter_relations_api_chapter_relations_get: {
+    chapter_groups_api_chapter_groups_get: {
         parameters: {
             query: {
                 story_id: number;
@@ -1712,7 +1719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChapterRelations"];
+                    "application/json": components["schemas"]["ChapterGroups"];
                 };
             };
             /** @description Validation Error */

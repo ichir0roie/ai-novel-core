@@ -22,11 +22,11 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import OperationalError, StatementError
 from sqlalchemy.orm import Session
 
-from data_access_logic.character.chapter_relations import ChapterRelations
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.episode.reading import EpisodeNeighbors
 from data_access_logic.logs import configure_logging
 from data_access_logic.map.story_route import StoryRoute
+from data_access_logic.social_group.chapter_groups import ChapterGroups
 from db import story_scope, writer
 from db.guard import ProtectedRowError
 from db.schema import engine, get_env_session
@@ -386,10 +386,10 @@ def relations(s: Session = Depends(session_dep)) -> RelationsResponse:
     return RelationsResponse(characters=graph.characters, relations=graph.relations, colors=list(COLORS))
 
 
-@app.get("/api/chapter_relations", response_model=ChapterRelations)
-def chapter_relations(story_id: int, s: Session = Depends(session_dep)) -> ChapterRelations:
-    """章ごとの人物相関の元データ。章の登場人物を、属する組織(種別が組織などの人物)ごとに役割つきで束ねる。画面(`/chapter_relations`)が描く"""
-    from data_access_logic.character.chapter_relations import chapter_relations as build
+@app.get("/api/chapter_groups", response_model=ChapterGroups)
+def chapter_groups(story_id: int, s: Session = Depends(session_dep)) -> ChapterGroups:
+    """章ごとの群れの木の元データ。章の人物が属する群れと、その上の群れを役割つきの成員と一緒に返す。画面(`/groups`)が描く"""
+    from data_access_logic.social_group.chapter_groups import chapter_groups as build
 
     return build(s, story_id)
 

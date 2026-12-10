@@ -1,4 +1,4 @@
-// 話のタイムライン(/timeline)と出来事のタイムライン(/event_timeline)が共有する、時刻の縦の軸。
+// 見取り図(/overview)などが使う、時刻の縦の軸。
 // 作品が暦を持てば、軸の日・目盛りの年・月・日・時はその暦で数える(`lib/stamp.ts` の `dayNumber`)
 import {
   dayNumber,

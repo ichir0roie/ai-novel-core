@@ -96,6 +96,20 @@ with admin.connect() as c:
 - 撮るのは Playwright。`.venv` に python の playwright は無い。スクラッチパッドで `npm i playwright-core` し、node のスクリプトで `chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })` から開く
 - 撮った画像は `SendUserFile` に `display: "render"` を付けて送る
 
+### 画面を変えたらレビューする
+
+動くかを一枚撮って済ませず、レイアウトを見直して直してから、ユーザに確かめてもらう(`CLAUDE.md` の「実装からプルリクまで」の 2 の前)。
+
+- 手元に design-review エージェントと Playwright MCP があれば、テスト用の db で起こした画面を design-review エージェントに見せる。作った意図は渡さず、URL・操作の手順・下の条件だけを渡す。指摘を直して、もう一度見せる
+- 無ければ、自分で同じ条件で撮って見る
+- 条件:
+  - ライトとダーク(ユーザはダークで見ることが多い)
+  - 幅 1920・1366・1024・390
+  - スクロールバーを出す(ヘッドレスの Chrome は描かない。スクリプトなら `ignoreDefaultArgs: ['--hide-scrollbars']`)。はみ出しは `scrollWidth` と `clientWidth` の差でも確かめる
+  - 開く・閉じる・別のものを開く、と状態を行き来させる(前の状態の大きさが残る崩れは、一回目に出ない)
+  - 成員・本文の多い行、長い名前の行
+- 見る所: 無駄な余白・空白の偏り(片側だけ空いている)、文が読める幅か(細切れになっていないか)、はみ出し・重なり・揃え
+
 ### 止める
 
 - 使い終わったら止め、18765 / 13000 が閉じたことを確かめる(`curl -s -o /dev/null -w '%{http_code}' <URL>` が `000`。手元は `ss -ltn` でもよい)

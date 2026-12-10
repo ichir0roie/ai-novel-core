@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""章ごとの人物相関の元データ。GUI の画面(`/chapter_relations`)が、群れごとに束ねて描く。
+"""章ごとの群れの木の元データ。GUI の画面(`/groups`)が、一番上の群れから下へ札を並べて矢印で結ぶ。
 
 群れは `social_group`、所属は人物の所属の行(`social_group_member`)で、役は所属の役の行(`terms`)の名前。
-章の人物がじかに所属している群れを出し、上の群れ(`social_group_parent`)の名前を見出しに添える。
-章の期間(章のプロットの時刻の幅)に効いている所属・役・上下・関係だけを使う。群れは作品の木の一番上の作品にあるので、
+章の人物がじかに所属している群れと、その上の群れ(`social_group_parent`)を一番上までたどって出す。
+どの群れにも属さない章の人物は出さない。
+章の期間(章のプロットの時刻の幅)に効いている所属・役・上下だけを使う。群れは作品の木の一番上の作品にあるので、
 章から上の作品までたどって絞る。
 """
 from __future__ import annotations
@@ -12,13 +13,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from data_access_logic.character.relation_graph import Relation, RelationCharacter, relation_character_of, relation_of
+from data_access_logic.character.relation_graph import RelationCharacter, relation_character_of
 from data_access_logic.material import Timestamp
 from data_access_logic.query import common_query
-from db.schema import (
-    CHARACTER_KIND_PERSON, Character, CharacterRelation, Plot, PlotCharacter, SocialGroup, SocialGroupMember,
-    SocialGroupParent, Story,
-)
+from db.schema import Character, Plot, PlotCharacter, SocialGroup, SocialGroupMember, SocialGroupParent, Story
 from db.stamp import Stamp
 
 
@@ -37,8 +35,16 @@ class GroupMember(BaseModel):
     character_id: int
     # 章の期間に就いていた役(役の行の名前。いくつもあれば「・」でつなぐ)
     role: str | None
+    # 章の期間の序列(役の行の rank の一番上。1 が頭)。空なら序列の外
+    rank: int | None
     # 所属の行
     member_id: int
+
+
+class GroupParent(BaseModel):
+    parent_group_id: int
+    # 下の群れの成員が、上の群れで持つ役
+    member_role: str | None
 
 
 class Group(BaseModel):
@@ -46,12 +52,12 @@ class Group(BaseModel):
     name: str
     kind: str
     link: str
-    # 章の期間に属していた上の群れの名前
-    parents: list[str]
+    # 章の期間に属していた上の群れ(出す群れの中のものだけ。無ければ木の一番上)
+    parents: list[GroupParent]
     members: list[GroupMember]
 
 
-class ChapterRelations(BaseModel):
+class ChapterGroups(BaseModel):
     chapter: ChapterName
     # 同じ親の章(章の切り替えに使う)。親が無ければこの作品だけ
     chapters: list[ChapterName]
@@ -60,8 +66,6 @@ class ChapterRelations(BaseModel):
     end: Timestamp | None
     characters: list[ChapterCharacter]
     groups: list[Group]
-    # 出す人物どうしの関係
-    relations: list[Relation]
 
 
 def _active(row, start: Stamp | None, end: Stamp | None) -> bool:
@@ -77,7 +81,15 @@ def _siblings(s: Session, story: Story) -> list[ChapterName]:
     return [ChapterName(id=row.id, name=row.name) for row in rows]
 
 
-def chapter_relations(s: Session, story_id: int) -> ChapterRelations:
+def _member_of(member: SocialGroupMember, start: Stamp | None, end: Stamp | None) -> GroupMember:
+    terms = [term for term in member.terms if _active(term, start, end)]
+    ranks = [term.rank for term in terms if term.rank is not None]
+    return GroupMember(character_id=member.character_id, member_id=member.id,
+                       role="・".join(dict.fromkeys(term.role for term in terms)) or None,
+                       rank=min(ranks) if ranks else None)
+
+
+def chapter_groups(s: Session, story_id: int) -> ChapterGroups:
     story = common_query.get_row(s, Story, story_id)
     plots = s.scalars(select(Plot).where(Plot.story_id == story.id)).all()
     times = [time for plot in plots for time in (plot.start, plot.end) if time is not None]
@@ -93,31 +105,33 @@ def chapter_relations(s: Session, story_id: int) -> ChapterRelations:
     members = [member for member in s.scalars(select(SocialGroupMember).where(
         SocialGroupMember.social_group_id.in_(list(groups))).order_by(SocialGroupMember.id)).all()
         if _active(member, start, end)]
-    # 章の人物が一人でもじかに属する群れだけを出す
-    shown = {member.social_group_id for member in members if member.character_id in cast}
-    parents: dict[int, list[str]] = {}
-    for edge in s.scalars(select(SocialGroupParent).where(SocialGroupParent.social_group_id.in_(list(shown)))
-                          .order_by(SocialGroupParent.id)).all():
-        parent = groups.get(edge.parent_social_group_id) or s.get(SocialGroup, edge.parent_social_group_id)
-        if parent is not None and _active(edge, start, end):
-            parents.setdefault(edge.social_group_id, []).append(parent.name)
+    edges = [edge for edge in s.scalars(select(SocialGroupParent).where(
+        SocialGroupParent.social_group_id.in_(list(groups)), SocialGroupParent.parent_social_group_id.in_(list(groups)))
+        .order_by(SocialGroupParent.id)).all() if _active(edge, start, end)]
+    parents: dict[int, list[SocialGroupParent]] = {}
+    for edge in edges:
+        parents.setdefault(edge.social_group_id, []).append(edge)
 
-    character_ids = set(cast) | {member.character_id for member in members if member.social_group_id in shown}
+    # 章の人物が一人でもじかに属する群れと、その上の群れを一番上までたどる
+    shown: set[int] = set()
+    pending = [member.social_group_id for member in members if member.character_id in cast]
+    while pending:
+        group_id = pending.pop()
+        if group_id in shown:
+            continue
+        shown.add(group_id)
+        pending.extend(edge.parent_social_group_id for edge in parents.get(group_id, []))
+
+    character_ids = {member.character_id for member in members if member.social_group_id in shown}
     characters = s.scalars(select(Character).where(Character.id.in_(character_ids)).order_by(Character.id)).all()
-    people = {character.id for character in characters if character.kind == CHARACTER_KIND_PERSON}
-    relations = [relation for relation in s.scalars(select(CharacterRelation).where(
-        CharacterRelation.character_1_id.in_(people), CharacterRelation.character_2_id.in_(people))
-        .order_by(CharacterRelation.id)).all() if _active(relation, start, end)]
-    return ChapterRelations(
+    return ChapterGroups(
         chapter=ChapterName(id=story.id, name=story.name), chapters=_siblings(s, story), start=start, end=end,
         characters=[ChapterCharacter(**relation_character_of(character).model_dump(), appears=cast.get(character.id) is False,
                                      mentioned=cast.get(character.id) is True)
                     for character in characters],
         groups=[Group(group_id=group_id, name=groups[group_id].name, kind=groups[group_id].kind,
-                      link=f"/tables/social_group/{group_id}", parents=parents.get(group_id, []),
-                      members=[GroupMember(character_id=member.character_id, member_id=member.id,
-                                           role="・".join(dict.fromkeys(term.role for term in member.terms
-                                                                         if _active(term, start, end))) or None)
-                               for member in members if member.social_group_id == group_id])
-                for group_id in sorted(shown)],
-        relations=[relation_of(relation) for relation in relations])
+                      link=f"/tables/social_group/{group_id}",
+                      parents=[GroupParent(parent_group_id=edge.parent_social_group_id, member_role=edge.member_role)
+                               for edge in parents.get(group_id, [])],
+                      members=[_member_of(member, start, end) for member in members if member.social_group_id == group_id])
+                for group_id in sorted(shown)])
