@@ -1,19 +1,25 @@
 """人物役に渡る群れ。住人としての所属、上の群れへのみなし所属(領分に住んでいるときだけ)、結びのあるルールと守り具合、
 所属を知る相手、属していない群れで縛られているルール、外から知っている群れ。"""
+from data_access_logic.character.add_knower import AddKnower
 from data_access_logic.character.commit_character import CommitCharacter
 from data_access_logic.character.form import CharacterCreateForm
 from data_access_logic.character.read_knowledge import ReadKnowledge
+from data_access_logic.episode.apply_outcomes import ApplyOutcomes
+from data_access_logic.episode.outcomes import CharacterOutcome
 from data_access_logic.knowers import KnowerRow
 from data_access_logic.social_group.commit_social_group import CommitSocialGroup
 from data_access_logic.social_group.commit_social_group_member import CommitSocialGroupMember
 from data_access_logic.social_group.commit_social_group_norm import CommitSocialGroupNorm
+from data_access_logic.social_group.commit_social_group_tie import CommitSocialGroupTie
+from data_access_logic.social_group.list_social_groups import ListSocialGroups
 from data_access_logic.social_group.form import (
-    SocialGroupCreateForm, SocialGroupMemberCreateForm, SocialGroupNormCreateForm,
+    SocialGroupCreateForm, SocialGroupMemberCreateForm, SocialGroupNormCreateForm, SocialGroupTieCreateForm,
 )
 from data_access_logic.social_group.membership import ALWAYS, NEVER, UNLESS_REASON, compliance
 from data_access_logic.social_group.record import (
     SocialGroupMemberTermRow, SocialGroupNormCharacterRow, SocialGroupParentRow,
 )
+from db.schema import Story, get_env_session
 
 TIME = "1200/04/01"
 
@@ -99,3 +105,95 @@ def test_bound_outside_and_known_faces(shown, world):
     assert faces["テスト互助の組"]["姿"] == "年寄りの寄り合い"
     assert "テスト影の組" not in str(knowledge)
     assert jiro
+
+
+def test_direct_role_hides_lower_roles_and_shows_children(shown, world):
+    taro, hanako = world.character_ids
+    guard = _group(shown, "テスト警備隊", text="町の番")
+    day = _group(shown, "テスト昼の隊", text="昼の番",
+                 parents=[SocialGroupParentRow(parent_social_group_id=guard["id"], member_role="隊員")])
+    _group(shown, "テスト夜警", text="夜の番", parents=[SocialGroupParentRow(parent_social_group_id=guard["id"], member_role="隊員")])
+    for group in (guard, day):
+        shown(CommitSocialGroupMember(SocialGroupMemberCreateForm(
+            social_group_id=group["id"], character_id=taro, start="1170/01/01",
+            terms=[SocialGroupMemberTermRow(role="隊長", rank=1, start="1170/01/01")])))
+    shown(CommitSocialGroupMember(SocialGroupMemberCreateForm(
+        social_group_id=day["id"], character_id=hanako, start="1170/01/01",
+        terms=[SocialGroupMemberTermRow(role="調べ係", start="1170/01/01")])))
+
+    taro_groups = _groups(shown(ReadKnowledge(character_id=taro, time=TIME)))
+    # じかに隊長なので、昼の隊からたどった「隊員」は付かない。じかに属する群れには下の群れが出る
+    assert taro_groups["テスト警備隊"]["自分の役"] == ["隊長"]
+    assert taro_groups["テスト警備隊"]["下の群れ"] == ["テスト昼の隊: 隊員", "テスト夜警: 隊員"]
+    assert taro_groups["テスト昼の隊"]["下の群れ"] == []
+
+    hanako_groups = _groups(shown(ReadKnowledge(character_id=hanako, time=TIME)))
+    # 下の群れから入っただけの人物は、上の群れの役をみなしで持ち、上の群れの下の群れは出ない
+    assert hanako_groups["テスト警備隊"]["自分の役"] == ["隊員"]
+    assert hanako_groups["テスト警備隊"]["下の群れ"] == []
+
+
+def test_tie_without_start_reaches_its_knowers(shown, world):
+    taro, hanako = world.character_ids
+    ours = _group(shown, "テスト甲組", text="港の組")
+    theirs = _group(shown, "テスト乙組", text="坂の組")
+    for character_id in (taro, hanako):
+        shown(CommitSocialGroupMember(SocialGroupMemberCreateForm(
+            social_group_id=ours["id"], character_id=character_id, start="1170/01/01")))
+    # 線の始まりは空(前からある)。いつ知ったかは知る相手の行で決まる
+    shown(CommitSocialGroupTie(SocialGroupTieCreateForm(
+        social_group_1_id=ours["id"], social_group_2_id=theirs["id"], relation="縄張り争い", stance="敵",
+        knowers=[KnowerRow(knower_id=taro, start="1180/01/01")])))
+
+    assert _groups(shown(ReadKnowledge(character_id=taro, time=TIME)))["テスト甲組"]["ほかの群れとの線"] == [
+        "テスト乙組: 縄張り争い(敵)"]
+    assert _groups(shown(ReadKnowledge(character_id=hanako, time=TIME)))["テスト甲組"]["ほかの群れとの線"] == []
+
+
+def test_add_knower_to_a_membership(shown, world):
+    taro, hanako = world.character_ids
+    night = _group(shown, "テスト夜回り", text="夜の番")
+    member = shown(CommitSocialGroupMember(SocialGroupMemberCreateForm(
+        social_group_id=night["id"], character_id=hanako, start="1180/01/01",
+        terms=[SocialGroupMemberTermRow(role="隊員", start="1180/01/01")])))
+
+    def seen() -> list[str]:
+        return next(character for character in shown(ReadKnowledge(character_id=taro, time=TIME))["知っている人物"]
+                    if character["名前"] == "テスト花子")["所属"]
+
+    # 名乗られたなどで知ったときだけ、知る相手を一人足す
+    assert "テスト夜回り: 隊員" not in seen()
+    shown(AddKnower(table="social_group_member", row_id=member["id"], knower=KnowerRow(knower_id=taro, start="1190/01/01")))
+    assert "テスト夜回り: 隊員" in seen()
+
+
+def test_list_groups_from_a_chapter_sees_the_work_groups(shown, world):
+    with get_env_session() as s:
+        chapter = Story(name="テスト章", text="", parent_story_id=world.story_id)
+        s.add(chapter)
+        s.commit()
+        chapter_id = chapter.id
+    work_group = _group(shown, "テスト作品の組", story_id=world.story_id, text="作品全体の組")
+    chapter_group = _group(shown, "テスト章の組", story_id=chapter_id, text="章だけの組")
+
+    # 章から引けば親の作品の群れも、作品から引けば章の群れも当たる
+    assert {work_group["id"], chapter_group["id"]} <= {row["id"] for row in shown(ListSocialGroups(story_id=chapter_id))}
+    assert {work_group["id"], chapter_group["id"]} <= {row["id"] for row in shown(ListSocialGroups(story_id=world.story_id))}
+
+
+def test_apply_outcomes_turns_learned_group_names_into_views(shown, world):
+    taro, hanako = world.character_ids
+    night = _group(shown, "テスト夜回り組", story_id=world.story_id, public_name="テスト夜の番", text="夜の番",
+                   public_text="夜の港を回る番")
+    shown(CommitSocialGroupMember(SocialGroupMemberCreateForm(
+        social_group_id=night["id"], character_id=hanako, start="1180/01/01")))
+
+    result = shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=[
+        CharacterOutcome(character_id=taro, learned=["テスト夜の番"]),
+        CharacterOutcome(character_id=hanako, learned=["テスト夜回り組"])]))
+
+    # 外から知った太郎には見方の行が足され、成員の花子には足されない。どちらも skipped には出ない
+    assert result["learned"] == ["テスト太郎: テスト夜の番(群れ)"]
+    assert not any("テスト夜" in line for line in result["skipped"])
+    faces = {face["名前"]: face for face in shown(ReadKnowledge(character_id=taro, time="1200/04/02"))["知っている群れ(外から)"]}
+    assert faces["テスト夜の番"]["間柄"] == "話で知った"

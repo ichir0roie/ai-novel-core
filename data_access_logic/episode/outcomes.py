@@ -35,11 +35,14 @@ from data_access_logic.event.progress_models import NUANCE_CHANGES_NOTE, NuanceC
 from data_access_logic.idea.models import normalized
 from data_access_logic.material import Material
 from data_access_logic.query import common_query
-from data_access_logic.query.period import dated_alive_at
+from data_access_logic.query.period import alive_at, dated_alive_at
+from data_access_logic.social_group import membership
+from data_access_logic.social_group.commit_social_group_view import CommitSocialGroupView
+from data_access_logic.social_group.form import SocialGroupViewCreateForm
 from db.child_lists import appended_history
 from db.schema import (
     Character, CharacterHistory, CharacterMotivation, CharacterSkill, CharacterSkillHistory, CharacterSpeech, Episode,
-    Idea, IdeaHistory, IdeaHistoryKnower, Location, StyleScope, summary_source_hash,
+    Idea, IdeaHistory, IdeaHistoryKnower, Location, SocialGroup, SocialGroupView, StyleScope, summary_source_hash,
 )
 from db.stamp import Stamp
 
@@ -62,7 +65,7 @@ _SYSTEM = f"""\
 - 知り合った相手(met)は、この話で初めて言葉を交わした・名乗り合った相手だけ。すでにある関係の相手は挙げない。
 - 身に着けた・手にした物(worn)と、外した・手放した・壊れた物(removed)は、人から見て分かる物だけ。removed は「今の装い」にある名前から選ぶ。
 - 住まい・拠点を移したときだけ moved_to に移動先の候補の名前を書く。
-- この話で初めて見聞きして知った物事・制度・言葉(learned)は、本文で出てきた呼び名のまま書く。人の名前と地名は入れない。
+- この話で初めて見聞きして知った物事・制度・言葉・組織(群れ)の名前(learned)は、本文で出てきた呼び名のまま書く。人の名前と地名は入れない。
 - 人物は登場人物の人物idからだけ選ぶ。変わったことの無い人物は挙げない。
 
 {NUANCE_CHANGES_NOTE}"""
@@ -200,12 +203,37 @@ def _learn(s: Session, character: Character, name: str, episode: Episode, time: 
         .execution_options(populate_existing=True)).all()
         if wanted and wanted in (normalized(row.name), normalized(row.idea.name))]
     if not rows:
-        applied.skipped.append(f"{character.name}が知った「{name}」に当たるアイデアの呼び名が無い")
+        if not _learn_group(s, character, name, story_ids, time, applied):
+            applied.skipped.append(f"{character.name}が知った「{name}」に当たるアイデアの呼び名・群れが無い")
         return
     for row in rows:
         if all(knower.knower_id != character.id for knower in row.knowers):
             s.add(IdeaHistoryKnower(idea_history_id=row.id, knower_id=character.id, start=time))
             applied.learned.append(f"{character.name}: {row.name}")
+
+
+def _learn_group(s: Session, character: Character, name: str, story_ids: list[int], time: Stamp,
+                 applied: AppliedOutcomes) -> bool:
+    """アイデアに当たらない語が、作品の道筋にあって話の時刻に続いている群れの名前か表の名に一つだけ当たれば、その人物が
+    外から知った群れとして見方の行(`social_group_view`)を足す。人物役は群れを所属と見方の行でしか知らないので、来歴の
+    文に書いただけでは次の話で知らない群れになる。もう属している・見方の行が続いているなら足さない。"""
+    wanted = normalized(name)
+    groups = [group for group in s.scalars(select(SocialGroup).where(
+        or_(SocialGroup.story_id.is_(None), SocialGroup.story_id.in_(story_ids)), alive_at(SocialGroup, time))).all()
+        if wanted and wanted in (normalized(group.name), normalized(group.public_name or ""))]
+    if len(groups) != 1:
+        return False
+    group = groups[0]
+    known = {row.group_id for row in membership.memberships_of(s, character.id, time)}
+    viewing = s.scalar(select(SocialGroupView.id).where(
+        SocialGroupView.character_id == character.id, SocialGroupView.social_group_id == group.id,
+        alive_at(SocialGroupView, time)))
+    if group.id not in known and viewing is None:
+        CommitSocialGroupView(SocialGroupViewCreateForm(
+            character_id=character.id, social_group_id=group.id, relation="話で知った", start=time,
+            called=None if wanted in (normalized(group.name), normalized(group.public_name or "")) else name)).execute(s)
+        applied.learned.append(f"{character.name}: {name}(群れ)")
+    return True
 
 
 def _relate(s: Session, character: Character, met: MetCharacter, cast: dict[int, Character], time: Stamp,

@@ -1280,6 +1280,19 @@ class PlotCharacter(OriginMixin, Base):
     character: Mapped["Character"] = relationship(lazy="noload")
 
 
+class PlotTextHistory(Base):
+    """プロットの文を直す前の文。文が変わるたびに、どの書き方(GUI・入口・API の段)でも一行足す(`db/text_history.py`)。
+    今の文は `plot.text` にあり、ここには置き換えられた古い文だけが並ぶ。直した時刻は `created_at`。
+    作者の書いたままの文を、Claude が整理して書き戻したあとも読めるように残す。"""
+
+    __tablename__ = "plot_text_history"
+
+    # プロットを消せば履歴も残さない
+    plot_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, comment="プロット", sort_order=100)
+    text: Mapped[str] = mapped_column(String, nullable=False, comment="直す前のプロットの文", sort_order=110)
+
+
 class Episode(OriginMixin, ContentBase):
     """話。視点と本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ。話とプロットは一対一。
     話の口はプロットを書かない。プロットの列はプロットの口(`CommitPlot`)だけで書く。"""

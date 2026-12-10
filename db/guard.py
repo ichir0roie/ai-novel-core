@@ -33,8 +33,9 @@ AI_APPEND_FORBIDDEN_TABLES = frozenset({
     "plot", "plot_link", "plot_character", "social_group", "social_group_parent", "social_group_norm", "social_group_tie",
     "social_group_tie_knower", "social_group_history", "social_group_history_knower", "social_group_view",
 })
-# 守らない表(本文から作り直す派生と、展開そのもの)
-UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion"})
+# 守らない表(本文から作り直す派生と、展開そのもの)。プロットの文の履歴は、作者モードの AI が自分のプロットを直したときにも
+# `db/text_history.py` が足す派生なので、ここに入れる(書けるかはプロットの行の守りで決まる)
+UNGUARDED_TABLES = frozenset({"event_summary", "episode_summary", "expansion", "plot_text_history"})
 # 人物モードが直してよい列。終わりを付ける(空なら時刻を入れ、入っていればそれより前に早める)ことだけを許す
 APPENDABLE_COLUMN = "end"
 # 人物モードが、自分たち(AI)の書いた行だけを直してよい列。毎日の記録を行として積まずに整理するため、続いている出来事を延ばして
