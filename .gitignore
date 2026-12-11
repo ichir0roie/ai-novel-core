@@ -18,3 +18,5 @@ tmp
 # 運用スクリプト(本番のデータの直しなど)。git に残さない(CLAUDE.md の「データの直し」)
 ops/
 .claude/settings.local.json
+# Playwright MCP のログとスクショ
+.playwright-mcp/
