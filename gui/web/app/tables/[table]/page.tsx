@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deleteMemes, getRecord, labelOf, listRecords, type RecordList } from "@/lib/api";
 import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
-import { useOpenPage } from "@/lib/openPage";
+import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
 import StoryTree from "@/components/StoryTree";
 import IdeaTree from "@/components/IdeaTree";
@@ -13,6 +13,7 @@ import CharacterTree from "@/components/CharacterTree";
 import StylePreferenceEditor from "@/components/StylePreferenceEditor";
 import ListTable, { nextSort, Pager } from "@/components/ListTable";
 import NameId from "@/components/NameId";
+import PlotRecordPanel from "@/components/PlotRecordPanel";
 import PageHelp from "@/components/PageHelp";
 import { T, type Help } from "@/lib/text";
 
@@ -21,6 +22,21 @@ const PAGE = 50;
 const RESERVED = new Set(["q", "limit", "offset", "sort", "order"]);
 // 一覧で選んでまとめて消せるテーブル。抜き出しで溜まるミームを、本文を見て間引く
 const BULK_DELETE: Partial<Record<string, (ids: number[]) => Promise<unknown>>> = { meme: deleteMemes };
+// 横の枠(`PlotPanel`)が全面に重なる幅(globals.css の .side-panel)。この幅までは、行を押すとプロットの画面へ移る
+const NARROW = "(max-width: 900px)";
+
+/** 横の枠を開けるだけの幅があるか。読むまでは狭いとみなす(押せばプロットの画面へ移る) */
+function useWide(): boolean {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(NARROW);
+    const update = () => setWide(!query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
 
 export default function TablePage() {
   const { table } = useParams<{ table: string }>();
@@ -38,6 +54,14 @@ export default function TablePage() {
   const [deleting, setDeleting] = useState(false);
   const bulkDelete = BULK_DELETE[table];
   const creatable = !NOT_CREATABLE.has(table);
+  // PC の幅のプロットの一覧は、押した行を見取り図と同じ右の枠で開く
+  const wide = useWide();
+  const [side, setSide] = useState<number | null>(null);
+  const sideDirty = useRef(false);
+  const onSideDirty = useCallback((dirty: boolean) => {
+    sideDirty.current = dirty;
+  }, []);
+  const sidePanel = table === "plot" && wide;
 
   // 並びの既定はテーブルごと(TableMeta.sort / order)。meta が来るまでは決められない
   const params = useMemo(() => {
@@ -178,13 +202,20 @@ export default function TablePage() {
     }
   };
 
+  const openRow = (id: string, e: OpenModifiers) => {
+    if (!sidePanel || inNewTab(e)) return openPage(`/tables/${table}/${id}`, e);
+    if (Number(id) === side || (sideDirty.current && !window.confirm(T.overview.confirmDiscardPlot))) return;
+    sideDirty.current = false;
+    setSide(Number(id));
+  };
+
   const filterLabel = (key: string, value: string) => {
     const column = meta.columns.find((c) => c.key === key)!;
     const shown = value === "null" ? T.list.empty : column.references ? labelOf(data?.labels, key, value) : value;
     return `${column.key}: ${shown}`;
   };
 
-  return (
+  const list = (
     <>
       <PageTitle kind={table} record={recordName} />
       {storyId && (
@@ -245,7 +276,7 @@ export default function TablePage() {
         sort={sort}
         order={order}
         onSort={sortBy}
-        onOpen={(id, e) => openPage(`/tables/${table}/${id}`, e)}
+        onOpen={(id, e) => openRow(id, e)}
         onFilter={(key, value) => setParam(key, value)}
         selection={bulkDelete ? {
           selected,
@@ -258,5 +289,23 @@ export default function TablePage() {
       />
       <Pager offset={offset} size={PAGE} total={total} onOffset={(next) => setParam("offset", String(next))} />
     </>
+  );
+  if (!sidePanel || side === null) return list;
+  return (
+    <div className="list-split">
+      <div className="list-split-main">{list}</div>
+      <PlotRecordPanel
+        key={side}
+        plotId={side}
+        onDirty={onSideDirty}
+        onStep={(id, e) => (inNewTab(e) ? openInNewTab(`/tables/plot/${id}`) : setSide(id))}
+        onChanged={() => void loadList()}
+        onClose={() => {
+          sideDirty.current = false;
+          setSide(null);
+        }}
+        onLeave={(url, e) => openPage(url, e)}
+      />
+    </div>
   );
 }

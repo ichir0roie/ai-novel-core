@@ -835,21 +835,26 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 /* 札の列。押したプロット・出来事の詳細はモーダルで出す */
 .overview-split { flex: 1; min-height: 0; display: flex; }
 .overview-split > .timeline { flex: 1; min-width: 0; border-width: 1px 0 0; border-radius: 0; }
-/* 押したプロットを直す右の枠。画面の 1/3 ほどを取り、札の列は開いたまま動かせる */
-.overview-side { width: max(360px, 33vw); flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.overview-side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-.overview-side-head h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
-.overview-side-step { display: inline-flex; gap: 0.35rem; flex-shrink: 0; }
-.overview-side-body { flex: 1; min-height: 0; overflow: auto; padding: 1rem; display: flex; flex-direction: column; }
-.overview-side-stamps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
-.overview-side-text { flex: 1; display: flex; flex-direction: column; min-height: 16rem; }
-.overview-side-text textarea { flex: 1; min-height: 16rem; resize: vertical; font-size: 1rem; line-height: 1.7; }
-.overview-side-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.7rem 1rem; border-top: 1px solid var(--line); flex-shrink: 0; }
-.overview-side-actions .spacer { flex: 1; }
-/* 狭い画面では、札の列の上に全面で重ねる */
+/* 押したプロットを直す右の枠(components/PlotPanel)。画面の 1/3 ほどを取り、見取り図の札の列・プロットの一覧は開いたまま動かせる */
+.side-panel { width: max(360px, 33vw); flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.side-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.side-panel-head h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.side-panel-step { display: inline-flex; gap: 0.35rem; flex-shrink: 0; }
+.side-panel-body { flex: 1; min-height: 0; overflow: auto; padding: 1rem; display: flex; flex-direction: column; }
+.side-panel-stamps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
+.side-panel-text { flex: 1; display: flex; flex-direction: column; min-height: 16rem; }
+.side-panel-text textarea { flex: 1; min-height: 16rem; resize: vertical; font-size: 1rem; line-height: 1.7; }
+.side-panel-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.7rem 1rem; border-top: 1px solid var(--line); flex-shrink: 0; }
+.side-panel-actions .spacer { flex: 1; }
+/* プロットの一覧(PC の幅)で横の枠を開いたとき。一覧と枠が別々にスクロールする。見出しの行のボタンよけは一覧の中の一行目に付ける */
+main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; margin: -10px; height: calc(100% + 20px); }
+.list-split-main { flex: 1; min-width: 0; overflow: auto; padding: 10px; }
+.list-split-main > :first-child { padding-left: 90px; min-height: 38px; }
+.list-split > .side-panel { border-top: 0; }
+/* 狭い画面では、札の列・一覧の上に全面で重ねる */
 @media (max-width: 900px) {
-  .overview-side { position: fixed; inset: 0; z-index: 50; width: auto; border: 0; }
-  .overview-side-stamps { grid-template-columns: 1fr; }
+  .side-panel { position: fixed; inset: 0; z-index: 50; width: auto; border: 0; }
+  .side-panel-stamps { grid-template-columns: 1fr; }
 }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
 .overview .timeline-item.linked { box-shadow: 0 0 0 2px var(--accent); outline: 2px dashed var(--accent); outline-offset: 2px; z-index: 2; }

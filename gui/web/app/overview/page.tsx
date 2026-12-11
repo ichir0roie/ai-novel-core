@@ -13,7 +13,7 @@ import {
   type PointerEvent,
 } from "react";
 import Modal from "@/components/Modal";
-import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/overview/PlotPanel";
+import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/PlotPanel";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import ReferenceSelect, { invalidateOptions } from "@/components/ReferenceSelect";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
