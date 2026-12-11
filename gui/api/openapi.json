@@ -824,6 +824,46 @@
         }
       }
     },
+    "/api/group_timeline": {
+      "get": {
+        "summary": "Group Timeline",
+        "description": "群れ一つの来歴・ルール・結んだプロットを時刻の順に返す。群れの木(`/groups`)で群れを押したときの横の欄が出す",
+        "operationId": "group_timeline_api_group_timeline_get",
+        "parameters": [
+          {
+            "name": "social_group_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Social Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupTimeline"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/character_locations": {
       "get": {
         "summary": "Character Locations",
@@ -1658,6 +1698,70 @@
         ],
         "title": "GroupTie"
       },
+      "GroupTimeline": {
+        "properties": {
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "plot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plot"
+          },
+          "histories": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineHistory"
+            },
+            "type": "array",
+            "title": "Histories"
+          },
+          "norms": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineNorm"
+            },
+            "type": "array",
+            "title": "Norms"
+          },
+          "plots": {
+            "items": {
+              "$ref": "#/components/schemas/TimelinePlot"
+            },
+            "type": "array",
+            "title": "Plots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "name",
+          "kind",
+          "link",
+          "plot",
+          "histories",
+          "norms",
+          "plots"
+        ],
+        "title": "GroupTimeline"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2344,6 +2448,13 @@
             },
             "type": "array",
             "title": "Character Ids"
+          },
+          "social_group_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Social Group Ids"
           }
         },
         "type": "object",
@@ -2359,7 +2470,8 @@
           "location_name",
           "origin",
           "text",
-          "character_ids"
+          "character_ids",
+          "social_group_ids"
         ],
         "title": "OverviewPlot",
         "description": "プロット。話の題・時刻はプロットの名前・時刻なので、話の付いたプロットも話もプロットの時刻に置く。"
@@ -3028,6 +3140,150 @@
           "counts"
         ],
         "title": "TableCounts"
+      },
+      "TimelineHistory": {
+        "properties": {
+          "history_id": {
+            "type": "integer",
+            "title": "History Id"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "knowers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Knowers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "history_id",
+          "start",
+          "description",
+          "knowers"
+        ],
+        "title": "TimelineHistory"
+      },
+      "TimelineNorm": {
+        "properties": {
+          "norm_id": {
+            "type": "integer",
+            "title": "Norm Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "norm_id",
+          "kind",
+          "text",
+          "start",
+          "end"
+        ],
+        "title": "TimelineNorm"
+      },
+      "TimelinePlot": {
+        "properties": {
+          "plot_id": {
+            "type": "integer",
+            "title": "Plot Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plot_id",
+          "name",
+          "start",
+          "end",
+          "episode_id",
+          "link"
+        ],
+        "title": "TimelinePlot"
       },
       "ValidationError": {
         "properties": {

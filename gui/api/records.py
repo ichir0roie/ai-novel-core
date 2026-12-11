@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import BaseModel, Field, SerializeAsAny, model_serializer
 from sqlalchemy import ColumnElement, func, inspect as sa_inspect, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import InstrumentedAttribute, Session, joinedload
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from data_access_logic.character.location_characters import location_character_ids
 from data_access_logic.entrypoint import UnknownFieldError, loading, record_of
@@ -305,7 +305,7 @@ def related_of(s: Session, record: Material) -> Related:
             if record.location_id is not None and record.start is not None else None,
             story_character_ids=story_character_ids(s, record.story_id),
             plot_chain=[{**_plot_in_own_calendar(s, plot), "depth": depth} for plot, depth in plot_chain_depths(
-                s, record.plot_id, joinedload(Plot.parent_links), joinedload(Plot.plot_characters), joinedload(Plot.episode))])
+                s, record.plot_id, *PlotRecord.LOAD_OPTIONS)])
     if isinstance(record, PlotRecord):
         return PlotRelated(neighbors=neighbor_plots(s, record.id))
     if isinstance(record, LocationRecord):

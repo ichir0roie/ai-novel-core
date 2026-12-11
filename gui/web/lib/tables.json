@@ -533,6 +533,21 @@
           "comment": "登場せず、名前だけ出る人物の id"
         },
         {
+          "key": "social_group_ids",
+          "type": "id_list",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "side": false,
+          "choices": null,
+          "default": null,
+          "references": "social_group",
+          "readonly": false,
+          "create_only": false,
+          "comment": "この筋で動く群れの id"
+        },
+        {
           "key": "text",
           "type": "string",
           "nullable": false,

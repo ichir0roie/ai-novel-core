@@ -27,6 +27,7 @@ from data_access_logic.episode.reading import EpisodeNeighbors
 from data_access_logic.logs import configure_logging
 from data_access_logic.map.story_route import StoryRoute
 from data_access_logic.social_group.chapter_groups import ChapterGroups
+from data_access_logic.social_group.group_timeline import GroupTimeline
 from db import story_scope, writer
 from db.guard import ProtectedRowError
 from db.schema import engine, get_env_session
@@ -392,6 +393,14 @@ def chapter_groups(story_id: int, s: Session = Depends(session_dep)) -> ChapterG
     from data_access_logic.social_group.chapter_groups import chapter_groups as build
 
     return build(s, story_id)
+
+
+@app.get("/api/group_timeline", response_model=GroupTimeline)
+def group_timeline(social_group_id: int, s: Session = Depends(session_dep)) -> GroupTimeline:
+    """群れ一つの来歴・ルール・結んだプロットを時刻の順に返す。群れの木(`/groups`)で群れを押したときの横の欄が出す"""
+    from data_access_logic.social_group.group_timeline import group_timeline as build
+
+    return build(s, social_group_id)
 
 
 @app.get("/api/character_locations", response_model=CharacterLocationsResponse)

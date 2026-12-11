@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import NameId from "@/components/NameId";
 import type { ChapterGroup } from "@/lib/api";
 import { homeParents, inChapter, type GroupNode, type Member } from "@/lib/groupTree";
@@ -21,13 +21,15 @@ type Props = {
   members: Map<number, Member[]>;
   picked: Picked | null;
   onPick: (picked: Picked | null) => void;
-  onOpen: (link: string, e: MouseEvent) => void;
+  // 横の欄に動きを出している群れ
+  pickedGroupId: number | null;
+  onPickGroup: (groupId: number | null) => void;
 };
 
 /** 群れの木。子の群れを親の札の真下にまとめ、親の札の下端から子の札の上端へ組織図の線(下・横・下)を引く。
  * 脇の親(木では別の親の下に置いた群れの、もう一つの親)からの線は点線にする。線の脇の文字は、下の群れの成員が上の群れで持つ役。
  * 群れどうしの線(味方・中立・敵)は、線の行の social_group_1 の札から social_group_2 の札へ、向きの色の曲線で結ぶ */
-export default function GroupTree({ forest, members, picked, onPick, onOpen }: Props) {
+export default function GroupTree({ forest, members, picked, onPick, pickedGroupId, onPickGroup }: Props) {
   const treeRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef(new Map<number, HTMLElement>());
   const [arrows, setArrows] = useState<Arrow[]>([]);
@@ -131,6 +133,12 @@ export default function GroupTree({ forest, members, picked, onPick, onOpen }: P
     treeRef.current?.querySelector(`[data-member-id="${picked.memberId}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [picked]);
 
+  // 群れの欄を開いたら、その札を左の段の見える所に寄せる(欄に隠れないように)
+  useLayoutEffect(() => {
+    if (pickedGroupId === null || window.matchMedia("(max-width: 800px)").matches) return;
+    cardRefs.current.get(pickedGroupId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pickedGroupId]);
+
   const person = (m: Member, i: number, list: Member[]) => {
     const c = m.character;
     // 序列が変わる所で区切り、段を見せる(序列の無い人の段は点線)
@@ -163,17 +171,29 @@ export default function GroupTree({ forest, members, picked, onPick, onOpen }: P
 
   const card = (g: ChapterGroup) => {
     const shown = members.get(g.group_id) ?? [];
+    const on = pickedGroupId === g.group_id;
     return (
       <section
         key={g.group_id}
-        className={`group-card ${g.related ? "related" : ""}`}
+        className={`group-card ${g.related ? "related" : ""} ${on ? "selected" : ""}`}
         ref={(el) => {
           if (el) cardRefs.current.set(g.group_id, el);
           else cardRefs.current.delete(g.group_id);
         }}
       >
-        <h2 onDoubleClick={(e) => onOpen(g.link, e)}>
-          <NameId name={g.name} id={g.group_id} /> <span className="group-kind">@{g.kind}</span>
+        <h2>
+          {/* 行を開くのは群れの欄の Open だけにする(押すと欄が開くので、ダブルクリックは欄を開けて閉じてしまう) */}
+          <button
+            type="button"
+            className="group-head"
+            data-group-id={g.group_id}
+            aria-pressed={on}
+            title={T.groups.pickGroup(g.name)}
+            onClick={() => onPickGroup(on ? null : g.group_id)}
+          >
+            <NameId name={g.name} id={g.group_id} />
+          </button>{" "}
+          <span className="group-kind">@{g.kind}</span>
           {g.related && <span className="group-kind" title={T.groups.relatedHint}> ({T.groups.related})</span>}
         </h2>
         {/* 関連の群れは成員がいなくても (related) で足りるので、空の行を出さない */}

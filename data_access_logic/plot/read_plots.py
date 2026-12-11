@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import SessionEntrypoint
 from data_access_logic.plot.record import PlotRecord
@@ -22,7 +22,7 @@ class ReadPlots(SessionEntrypoint):
     def execute(self, s: Session) -> list[PlotRecord]:
         common_query.get_row(s, Story, self.story_id)
         query = (select(Plot).where(Plot.story_id.in_(common_query.descendant_story_ids(s, self.story_id)))
-                 .options(selectinload(Plot.plot_characters), selectinload(Plot.episode))
+                 .options(*PlotRecord.LOAD_OPTIONS)
                  .order_by(Plot.start.asc().nulls_last(), Plot.id).execution_options(populate_existing=True))
         if self.until is not None:
             query = query.where(Plot.start <= common_query.span(self.until)[1])

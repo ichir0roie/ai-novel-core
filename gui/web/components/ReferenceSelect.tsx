@@ -108,7 +108,8 @@ export default function ReferenceSelect({ table, value, nullable, onChange, disa
 /** 選んだ行のページへ飛ぶリンク。選択欄の横に置く。 */
 export function RecordLink({ table, id, label }: { table: string; id: number; label?: string }) {
   return (
-    <Link href={`/tables/${table}/${id}`} className="record-link" title={T.openRecord}>
+    // 一つのツールバーに幾つも並ぶので、読み上げにはどの表のどの行を開くかを入れる
+    <Link href={`/tables/${table}/${id}`} className="record-link" title={T.openRecord} aria-label={T.openRecordOf(table, id)}>
       {label ?? T.openRecord}
     </Link>
   );

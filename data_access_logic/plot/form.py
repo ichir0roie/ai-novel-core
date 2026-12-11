@@ -25,6 +25,9 @@ class PlotForm(Form):
     # 渡すと名前だけ出る人物をまるごと置き換える
     mentioned_character_ids: Annotated[list[int] | None, References("character")] = Field(
         default=None, description="登場せず、名前だけ出る人物の id")
+    # 渡すと結んだ群れをまるごと置き換える
+    social_group_ids: Annotated[list[int] | None, References("social_group")] = Field(
+        default=None, description="この筋で動く群れの id")
 
 
 class PlotCreateForm(PlotForm):
