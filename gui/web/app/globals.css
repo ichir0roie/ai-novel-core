@@ -523,6 +523,7 @@ a.button-link:hover { border-color: var(--accent); }
 .viz-head { display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.4rem; }
 .viz-head h2 { flex: 1; min-width: 0; }
 .viz-head button { flex-shrink: 0; padding: 0.3rem 0.7rem; }
+.viz-head .side-close { min-width: 2.25rem; min-height: 2.25rem; padding: 0.3rem 0.6rem; }
 .viz-side dl { margin: 0 0 0.75rem; display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; }
 .viz-side dt { color: var(--muted); }
 .viz-side dd { margin: 0; }
@@ -549,8 +550,8 @@ a.button-link:hover { border-color: var(--accent); }
 /* 作品一覧(作品の親子の木)・人物一覧(場所の木に人物をぶら下げる)のツリー */
 .tree { list-style: none; margin: 0; padding: 0; }
 .tree .tree { margin-left: 0.6rem; padding-left: 0.9rem; border-left: 1px solid var(--line); }
-:is(.tree-location, .tree-parent) > details > summary { cursor: pointer; display: flex; gap: 0.6rem; align-items: baseline; padding: 0.25rem 0; }
-:is(.tree-location, .tree-parent) > details > summary::marker { color: var(--muted); }
+.tree-location > details > summary { cursor: pointer; display: flex; gap: 0.6rem; align-items: baseline; padding: 0.25rem 0; }
+.tree-location > details > summary::marker { color: var(--muted); }
 .tree-name { font-weight: 600; }
 .name-id { color: var(--muted); font-weight: normal; font-size: 0.85em; font-variant-numeric: tabular-nums; }
 .tree-kind, .tree-count, .tree-meta { color: var(--muted); font-size: 0.85rem; }
@@ -558,34 +559,25 @@ a.button-link:hover { border-color: var(--accent); }
 .tree-story { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.2rem 0; }
 .tree-story::before { content: "▸"; color: var(--muted); font-size: 0.75rem; }
 .tree-meta { display: inline-flex; gap: 0.5rem; align-items: baseline; }
-.tree-story > div { display: flex; gap: 0.6rem; align-items: baseline; }
 /* 作品ツリー: flex にした summary では既定のマーカーが出ないので、開閉の印を自前で付ける。子の無い作品は点にする */
-.tree-parent > details > summary { list-style: none; }
-.tree-parent > details > summary::-webkit-details-marker { display: none; }
-.tree-parent > details > summary::before { content: "▸"; color: var(--muted); font-size: 0.75rem; }
-.tree-parent > details[open] > summary::before { content: "▾"; }
-.tree-story.tree-leaf::before { content: "•"; }
 
-/* アイデアツリー: 親の見出しとその子の並びを横に伸ばす(親 1 行 + 右へ子が連なる組織図の形)。
+/* 作品・アイデアの木(MoveTree)の行。頭のキャレットで開閉し、名前のリンクで行を開く */
+.tree-row { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.2rem 0; }
+/* キャレットと葉の空きを同じ幅にして、葉の名前を枝の名前と揃える */
+.tree-row > .tree-caret, .tree-row > .tree-caret-spacer { flex: none; width: 1rem; text-align: center; }
+.tree-row > .tree-caret { padding: 0.35rem 0; margin: -0.35rem 0; }
+/* アイデアの木: 親の見出しとその子の並びを横に伸ばす(親 1 行 + 右へ子が連なる組織図の形)。
    本文は出さず見出し行だけなので、深い階層でも横スクロールで追える幅に収める */
-.idea-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.idea-tree-root { overflow-x: auto; padding-bottom: 0.5rem; }
-.idea-tree .idea-tree { margin-left: 1rem; padding-left: 1rem; border-left: 1px solid var(--line); }
-.idea-tree-node > details { display: flex; align-items: flex-start; gap: 1rem; }
-.idea-tree-node > details > summary { flex: none; }
-
-/* アイデアツリーの見出し行はクリックでアイデアの詳細を開くので、開閉は別のキャレットボタンで行う
-   (既定のマーカー三角はクリックしても開閉しないので隠す) */
-.tree-idea-summary { cursor: pointer; display: flex; gap: 0.6rem; align-items: baseline; padding: 0.25rem 0; white-space: nowrap; }
-.tree-idea-summary::marker { content: ""; }
-.tree-idea-summary::-webkit-details-marker { display: none; }
+.tree-horizontal { overflow-x: auto; padding-bottom: 0.5rem; }
+.tree-horizontal .tree-node { display: flex; align-items: flex-start; gap: 1rem; }
+.tree-horizontal .tree-row { flex: none; white-space: nowrap; }
 .tree-caret {
   background: none; border: none; padding: 0.35rem; margin: -0.35rem; cursor: pointer;
   color: var(--muted); font-size: 0.7rem; line-height: 1; border-radius: 4px;
 }
 .tree-caret:hover { color: var(--fg); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-/* アイデア・作品ツリー: Move ボタンで移動モードに入り、別の行をクリックして親を差し替える
+/* アイデア・作品ツリー: Change parent ボタンで移動モードに入り、別の行をクリックして親を差し替える
    (ドラッグ&ドロップはタッチで動かず、量が多いとスクロールで見切れるので持たない) */
 .tree-move-btn {
   font-size: 0.75rem; padding: 0.1rem 0.4rem; margin-left: 0.4rem;
@@ -604,10 +596,10 @@ a.button-link:hover { border-color: var(--accent); }
 .context-menu-item:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .context-menu-item.danger { color: var(--danger); background: none; }
 .context-menu-item.danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
-:is(.tree-idea-summary, .tree-story-row).moving { background: color-mix(in srgb, var(--accent) 15%, transparent); border-radius: 4px; }
-:is(.tree-idea-summary, .tree-story-row).move-target { cursor: pointer; }
-:is(.tree-idea-summary, .tree-story-row).move-target:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 4px; }
-:is(.tree-idea-summary, .tree-story-row).move-blocked { opacity: 0.4; cursor: default; }
+.tree-row.moving { background: color-mix(in srgb, var(--accent) 15%, transparent); border-radius: 4px; }
+.tree-row.move-target { cursor: pointer; }
+.tree-row.move-target:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 4px; }
+.tree-row.move-blocked { opacity: 0.4; cursor: default; }
 .tree-move-hint { color: var(--accent); font-size: 0.85rem; margin-bottom: 0.5rem; }
 .tree-root-drop {
   display: block; width: 100%; border: 1px dashed var(--line); border-radius: 8px; padding: 0.5rem 0.7rem;
@@ -686,7 +678,7 @@ a.button-link:hover { border-color: var(--accent); }
 
   /* ツリーの見出し行は名前・期間・件数を 1 行に並べるので、狭いと名前が 1 文字ずつ縦に潰れる。行ごと折り返し、字下げも詰める */
   .tree .tree { margin-left: 0.3rem; padding-left: 0.6rem; }
-  :is(.tree-location, .tree-parent) > details > summary, .tree-story > div { flex-wrap: wrap; row-gap: 0.1rem; }
+  .tree-location > details > summary, .tree:not(.tree-horizontal) .tree-row { flex-wrap: wrap; row-gap: 0.1rem; }
   .tree-meta { flex-wrap: wrap; }
   .tree-meta .chip { white-space: nowrap; }
   .endpoints { grid-template-columns: minmax(0, 1fr); }
@@ -996,7 +988,6 @@ summary .knowledge-item { display: inline-block; }
 .groups-side { container-type: inline-size; padding: 0 1.2rem 1rem; font-size: 0.92rem; }
 .groups-side-head { position: sticky; top: 0; z-index: 2; background: var(--panel); padding-top: 1rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
 .groups-side-head .viz-head { align-items: center; }
-.groups-side-close { min-width: 2.25rem; min-height: 2.25rem; padding: 0.3rem 0.6rem; }
 .groups-side-memberships { margin: 0 0 0.6rem; }
 /* 中身は、人物のモーダル(.character-sheet)の欄を縦に積む。欄ごとにはスクロールさせず、横の欄ごとスクロールする */
 .character-sheet.side { display: flex; flex-direction: column; gap: 1rem; }
@@ -1022,7 +1013,7 @@ summary .knowledge-item { display: inline-block; }
 @media (max-width: 800px) {
   .groups-page.with-side .groups-tree { padding-right: 0.5rem; }
   .groups-side:not(.groups-side-empty) { position: fixed; inset: 0; width: auto; z-index: 32; border-radius: 0; border: none; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
-  .groups-side-close { min-width: 2.75rem; min-height: 2.75rem; }
+  .viz-head .side-close { min-width: 2.75rem; min-height: 2.75rem; }
 }
 @media (max-width: 640px) {
   .groups-main > .toolbar { padding-left: 0; min-height: 0; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import type { Rec, RecordList, TableMeta } from "@/lib/api";
+import type { Labels, Rec, TableMeta } from "@/lib/api";
 import type { OpenModifiers } from "@/lib/openPage";
 import { Spec } from "./Hint";
 import { columnHint } from "@/lib/hint";
@@ -21,10 +21,11 @@ export type ExtraListColumn = { key: string; label: string; after: string; rende
 
 type Props = {
   meta: TableMeta;
-  data: RecordList | null;
-  sort: string;
-  order: SortOrder;
-  onSort: (key: string) => void;
+  data: { items: Rec[]; labels?: Labels } | null;
+  /** 並べ替え。渡さなければ見出しは押せない(話の画面のモーダルの表など、渡された並びのまま出す表) */
+  sort?: string;
+  order?: SortOrder;
+  onSort?: (key: string) => void;
   /** 行(選べる一覧では名前の文字)を開く。e は Ctrl(⌘)で別タブに開くかを見るための操作 */
   onOpen: (id: string, e: OpenModifiers) => void;
   /** 参照列のセルを押したとき、その値で絞り込む。渡さなければ参照列もただの文字 */
@@ -42,7 +43,7 @@ export function nextSort(meta: TableMeta, sort: string, order: SortOrder, key: s
   return { sort: key, order: key === meta.sort ? meta.order : "asc" };
 }
 
-/** 一覧の表(id・名前・`listColumns` の列・本文のプレビュー)。 */
+/** 一覧の表(id・名前・`listColumns` の列・本文のプレビュー)。一覧の画面と、話の画面の関連のモーダルで使う。 */
 export default function ListTable({ meta, data, sort, order, onSort, onOpen, onFilter, selection, extraColumns, headers }: Props) {
   const table = meta.name;
   const columns = listColumns(meta);
@@ -52,11 +53,13 @@ export default function ListTable({ meta, data, sort, order, onSort, onOpen, onF
 
   const sortHeader = (key: string, label: string) => {
     const column = meta.columns.find((c) => c.key === key);
+    const text = column ? <Spec hint={columnHint(column)}>{label}</Spec> : label;
+    if (!onSort) return <th key={key}>{text}</th>;
     return (
-    <th key={key} className={`sortable ${key === sort ? "sorted" : ""}`} onClick={() => onSort(key)}>
-      {column ? <Spec hint={columnHint(column)}>{label}</Spec> : label}
-      {key === sort ? (order === "asc" ? " ↑" : " ↓") : ""}
-    </th>
+      <th key={key} className={`sortable ${key === sort ? "sorted" : ""}`} onClick={() => onSort(key)}>
+        {text}
+        {key === sort ? (order === "asc" ? " ↑" : " ↓") : ""}
+      </th>
     );
   };
 

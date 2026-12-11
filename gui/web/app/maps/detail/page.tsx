@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Marker from "@/components/MapMarker";
 import NameId from "@/components/NameId";
+import SideHead from "@/components/SideHead";
 import PageHelp from "@/components/PageHelp";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getDetailMap, type DetailMapResponse, type MapLocation } from "@/lib/api";
@@ -208,17 +209,17 @@ export default function DetailMapPage() {
         <aside className="viz-side">
           {chosen ? (
             <>
-              <div className="viz-head">
-                <h2>
-                  <NameId name={chosen.name} id={chosen.id} />{" "}
-                  <span className="hint">
-                    ({chosen.kind} / {chosen.parent_id == null ? "-" : T.nameId(chosen.parent_name, chosen.parent_id)})
-                  </span>
-                </h2>
-                <button type="button" className="primary" onClick={(e) => openPage(chosen.link, e)}>
-                  {T.openRecord}
-                </button>
-              </div>
+              <SideHead
+                title={
+                  <>
+                    <NameId name={chosen.name} id={chosen.id} />{" "}
+                    <span className="hint">
+                      ({chosen.kind} / {chosen.parent_id == null ? "-" : T.nameId(chosen.parent_name, chosen.parent_id)})
+                    </span>
+                  </>
+                }
+                onOpen={(e) => openPage(chosen.link, e)}
+              />
               {chosen.id !== root.id && chosen.detail_children > 0 && <p className="viz-jump">{detailLink(chosen)}</p>}
               <dl>
                 <dt>{T.maps.coordinates}</dt>

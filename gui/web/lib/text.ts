@@ -246,13 +246,19 @@ export const T = {
     applyFailed: (error: string) => `Could not apply: ${error}`,
     discard: "Cancel",
     confirmDiscard: (n: number) => `Discard ${n} unsaved changes?`,
-    changeParent: "Change parent",
-    cancelMove: "Cancel",
     moveModeHint: (name: string) => `Changing the parent of "${name}" — click another story to make it the new parent (Esc to cancel)`,
     moveUp: "Move up among its siblings",
     moveDown: "Move down among its siblings",
-    collapseAll: "Collapse all",
     addChild: "Add child story",
+  },
+
+  // 親子の木(作品・アイデア)に共通の文
+  tree: {
+    changeParent: "Change parent",
+    cancelMove: "Cancel",
+    collapse: "Collapse",
+    expand: "Expand",
+    collapseAll: "Collapse all",
   },
 
   characterTree: {
@@ -262,7 +268,6 @@ export const T = {
     noLocation: "No location",
     noLocationAt: "No location at this time",
     noMatch: "No characters match these filters",
-    collapseAll: "Collapse all",
     story: "Story",
     allStories: "all",
     location: "Location",
@@ -272,14 +277,9 @@ export const T = {
   ideaTree: {
     empty: "No ideas yet",
     addChild: "Add child",
-    move: "Move",
-    cancelMove: "Cancel move",
-    moveModeHint: (name: string) => `Moving "${name}" — click another idea to make it the new parent`,
+    moveModeHint: (name: string) => `Changing the parent of "${name}" — click another idea to make it the new parent (Esc to cancel)`,
     moveToRoot: "Move here to make it a root idea (no parent)",
     moveFailed: (error: string) => `Could not move: ${error}`,
-    collapse: "Collapse",
-    expand: "Expand",
-    collapseAll: "Collapse all",
     delete: "Delete",
     deleteFailed: (error: string) => `Could not delete: ${error}`,
     previousEpisode: "◀ Prev",
@@ -532,8 +532,6 @@ export const T = {
     noGroups: "No groups for this chapter's characters.",
     pickCharacter: "Click a character to see their details here.",
     memberOf: "Member of",
-    open: "Open",
-    close: "Close",
   },
 
   relations: {
@@ -633,6 +631,7 @@ export const T = {
         {
           heading: "ツリー表示",
           points: [
+            "story と idea は同じ操作: ▶▼ で開閉し、名前で行を開く。Change parent を押して別の行(か一番上の欄)をクリックすると、そこを親にする(Esc でやめる)。行の右クリックで子を足す。",
             "story: 作品と、その章・話。▲▼ で兄弟の中の順を変え、親を付け替えてから Apply で保存する。押すまで何も保存しない。作品の行から子の作品を足せる(話はプロットから作る)。",
             "idea: アイデアを親の下に並べる。別のアイデアの下(か根)へ移す・子を足す・消すができる。消したアイデアの子は根へ移る。",
             "character: 人物を住む場所ごとにまとめる。場所と時刻(At)を選ぶと、そのときそこにいる人物を出す。",

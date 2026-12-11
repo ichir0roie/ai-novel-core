@@ -1,4 +1,5 @@
 import type { Rec } from "./api";
+import { num, str } from "./tree";
 
 /** 人物一覧のツリー。場所(location)を `parent_id` で木にし、人物は今いる場所(`/api/character_locations` が
  *  返す、一番新しく設定された居場所。時刻で絞ればその時刻の居場所)の下に置く。居場所を一つも持たない人物は `unplaced` に出す。
@@ -22,8 +23,6 @@ export type TreeNode = {
 
 export type CharacterTree = { nodes: TreeNode[]; unplaced: TreeCharacter[] };
 
-const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
-const str = (v: unknown): string | null => (v == null ? null : String(v));
 
 export function buildCharacterTree(
   locations: Rec[],

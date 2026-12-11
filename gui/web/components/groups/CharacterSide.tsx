@@ -2,6 +2,7 @@
 
 import type { MouseEvent } from "react";
 import { CharacterSheetBody, characterSheetTitle, useCharacterSheet } from "@/components/CharacterSheetModal";
+import SideHead from "@/components/SideHead";
 import { T } from "@/lib/text";
 
 type Props = {
@@ -22,15 +23,7 @@ export default function CharacterSide({ characterId, at, memberships, absent, on
   return (
     <aside className="viz-side groups-side" aria-label={characterSheetTitle(sheet, characterId, at)}>
       <div className="groups-side-head">
-        <div className="viz-head">
-          <h2>{characterSheetTitle(sheet, characterId, at)}</h2>
-          <button type="button" className="primary" onClick={onOpen}>
-            {T.groups.open}
-          </button>
-          <button type="button" className="groups-side-close" onClick={onClose} aria-label={T.groups.close} title={T.groups.close}>
-            ×
-          </button>
-        </div>
+        <SideHead title={characterSheetTitle(sheet, characterId, at)} onOpen={onOpen} onClose={onClose} />
         {memberships.length > 0 && (
           <p className="groups-side-memberships">
             {T.groups.memberOf}: {memberships.join("、")}
