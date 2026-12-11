@@ -16,6 +16,7 @@ import {
   deleteCharacterSkill,
   deleteEpisode,
   deleteIdeaDetachingChildren,
+  deletePlot,
   diff,
   getRecord,
   listAllRecords,
@@ -242,13 +243,16 @@ export default function RecordPage() {
           ? T.record.confirmDeleteSkill(label)
           : table === "character_motivation"
             ? T.record.confirmDeleteMotivation(label)
-            : T.record.confirmDeleteIdea(label, childIds.length);
+            : table === "plot"
+              ? T.record.confirmDeletePlot(label)
+              : T.record.confirmDeleteIdea(label, childIds.length);
     if (!window.confirm(message)) return;
     setBusy(true);
     try {
       if (table === "episode") await deleteEpisode(Number(id));
       else if (table === "character_skill") await deleteCharacterSkill(Number(id));
       else if (table === "character_motivation") await deleteCharacterMotivation(Number(id));
+      else if (table === "plot") await deletePlot(Number(id));
       else await deleteIdeaDetachingChildren(Number(id), childIds);
       invalidateOptions(table);
       router.push(listHref(table, loaded.record));
@@ -367,7 +371,7 @@ export default function RecordPage() {
                   <span className="spacer" />
                   <span className="meta">{dirty ? T.record.changed(Object.keys(changes)) : T.record.noChanges}</span>
                   {(table === "episode" || table === "idea" || table === "character_skill" ||
-                    table === "character_motivation") && (
+                    table === "character_motivation" || (table === "plot" && loaded.record.episode_id == null)) && (
                     <button className="danger" onClick={() => void remove()} disabled={busy}>
                       {T.record.delete}
                     </button>
