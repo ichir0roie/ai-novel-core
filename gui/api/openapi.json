@@ -3245,6 +3245,65 @@
         "title": "EntranceParam",
         "type": "object"
       },
+      "PlotNeighbors": {
+        "description": "同じ作品のプロットを `plot_order` で並べたときの、そのプロットのすぐ前とすぐ後のプロット。",
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlotTitle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlotTitle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "PlotNeighbors",
+        "type": "object"
+      },
+      "PlotTitle": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PlotTitle",
+        "type": "object"
+      },
       "TableMeta": {
         "properties": {
           "name": {

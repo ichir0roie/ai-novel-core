@@ -23,6 +23,7 @@ from data_access_logic.location.record import LocationRecord
 from data_access_logic.map.collect import detail_children_of
 from data_access_logic.material import Material
 from data_access_logic.plot.chain import plot_chain_depths
+from data_access_logic.plot.neighbors import PlotNeighbors, neighbor_plots
 from data_access_logic.plot.record import PlotRecord
 from data_access_logic.query import common_query
 from data_access_logic.story import scope
@@ -94,6 +95,11 @@ class EpisodeRelated(Related):
     # 話のプロットと、親をたどった一番上までのプロット(`PlotRecord` と、話のプロットから何段上かの `depth`)。
     # 近い順で、時刻はプロットごとにその暦で書く
     plot_chain: list[dict[str, Any]]
+
+
+class PlotRelated(Related):
+    # 前後のプロット(同じ作品の時刻の順)。プロットの画面が、行と一緒に受けて前後へ移るボタンに使う
+    neighbors: PlotNeighbors
 
 
 class LocationRelated(Related):
@@ -300,6 +306,8 @@ def related_of(s: Session, record: Material) -> Related:
             story_character_ids=story_character_ids(s, record.story_id),
             plot_chain=[{**_plot_in_own_calendar(s, plot), "depth": depth} for plot, depth in plot_chain_depths(
                 s, record.plot_id, joinedload(Plot.parent_links), joinedload(Plot.plot_characters), joinedload(Plot.episode))])
+    if isinstance(record, PlotRecord):
+        return PlotRelated(neighbors=neighbor_plots(s, record.id))
     if isinstance(record, LocationRecord):
         return LocationRelated(detail_children=detail_children_of(s, [record.id]).get(record.id, 0),
                                detail_map_id=record.parent_id if record.map_detail else None)

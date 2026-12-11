@@ -13,7 +13,7 @@ import {
   type PointerEvent,
 } from "react";
 import Modal from "@/components/Modal";
-import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/overview/PlotPanel";
+import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/PlotPanel";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import ReferenceSelect, { invalidateOptions } from "@/components/ReferenceSelect";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
@@ -465,6 +465,11 @@ export default function OverviewPage() {
       ),
     [shown, filter],
   );
+  // プロットの枠の前後のボタンで移る順。札と同じく溜めた変更を当てた時刻の順で、時刻の無いものは後ろに id 順
+  const plotSteps = useMemo(() => {
+    const at = (plot: OverviewPlot) => dayOf(plot.start, calendar) ?? Infinity;
+    return [...plots].sort((a, b) => at(a) - at(b) || a.id - b.id);
+  }, [plots, calendar]);
   const events = useMemo(
     () => (data?.events ?? []).filter((event) => event.size.total >= filter.minSize),
     [data, filter],
@@ -1315,10 +1320,17 @@ export default function OverviewPage() {
   /** プロットの右の枠。足すプロットは作品の名だけを出す */
   const renderPlot = (edit: OverviewPlotEdit) => {
     const plot = edit.id === null ? undefined : plotById.get(edit.id);
+    const index = edit.id === null ? -1 : plotSteps.findIndex((one) => one.id === edit.id);
     return (
       <PlotPanel
         key={edit.id ?? "new"}
         edit={edit}
+        previous={index > 0 ? plotSteps[index - 1] : null}
+        next={index >= 0 && index + 1 < plotSteps.length ? plotSteps[index + 1] : null}
+        onStep={(step, e) => {
+          const target = plotById.get(step.id);
+          if (target) openPlot(target, e);
+        }}
         lines={
           plot
             ? plotLines(plot).slice(1)

@@ -152,10 +152,13 @@ export const T = {
     confirmDeleteMotivation: (label: string) =>
       `Delete motivation "${label}"? To mark it fulfilled or gone instead, set its end. This cannot be undone.`,
     deleteFailed: (error: string) => `Could not delete: ${error}`,
-    previousEpisode: "◀ Prev",
-    nextEpisode: "Next ▶",
+    previous: "◀ Prev",
+    next: "Next ▶",
     noPreviousEpisode: "No earlier episode in this story",
     noNextEpisode: "No later episode in this story",
+    noPreviousPlot: "No earlier plot in this story",
+    noNextPlot: "No later plot in this story",
+    confirmLeave: (keys: string[]) => `Leave without saving your edits (${join(keys)})?`,
   },
 
   instruction: {
@@ -790,6 +793,14 @@ export const T = {
           "letters は main_text から数えた字数。",
           "instruction は、この話の本文を書くときに書き方へ足す指示(プロットなどほかの文には足さない)。",
           "話を消してもプロット(登場人物も)は残る。本文から抜き出した出来事・アイデア・ミームも残る。",
+        ],
+      },
+      plot: {
+        heading: "この表: plot",
+        points: [
+          "プロット一つ。話はプロットから作り(一対一)、題・時刻・場所・登場人物はプロットが持つ。",
+          "PC の幅の一覧で行を押すと、Overview の札を押したときと同じ右の枠で開き、一覧は開いたまま動かせる。枠の Open record で、スマホの幅で行を押したときと同じプロットの画面を開く。",
+          "◀ Prev / Next ▶(枠とプロットの画面)で、同じ作品のプロットを時刻の順に移る(時刻の無いものは後ろ)。Overview の枠では札の列の時刻の順に移る。",
         ],
       },
       character: {
