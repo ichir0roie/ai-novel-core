@@ -307,6 +307,7 @@ export const getStoryCharacters = (storyId: number) =>
   api<StoryCharactersResponse>(`/api/story_characters?${new URLSearchParams({ story_id: String(storyId) })}`);
 
 export type EpisodeNeighbors = components["schemas"]["EpisodeNeighbors"];
+export type PlotNeighbors = components["schemas"]["PlotNeighbors"];
 
 export type OverviewResponse = components["schemas"]["OverviewResponse"];
 export type OverviewEvent = components["schemas"]["OverviewEvent"];

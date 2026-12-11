@@ -1129,6 +1129,28 @@ export interface components {
              */
             annotation: string;
         };
+        /**
+         * PlotNeighbors
+         * @description 同じ作品のプロットを `plot_order` で並べたときの、そのプロットのすぐ前とすぐ後のプロット。
+         */
+        PlotNeighbors: {
+            /** @default null */
+            previous: components["schemas"]["PlotTitle"] | null;
+            /** @default null */
+            next: components["schemas"]["PlotTitle"] | null;
+        };
+        /** PlotTitle */
+        PlotTitle: {
+            /** Id */
+            id: number;
+            /**
+             * Start
+             * @default null
+             */
+            start: string | null;
+            /** Name */
+            name: string;
+        };
         /** TableMeta */
         TableMeta: {
             /** Name */

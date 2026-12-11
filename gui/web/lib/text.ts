@@ -152,10 +152,13 @@ export const T = {
     confirmDeleteMotivation: (label: string) =>
       `Delete motivation "${label}"? To mark it fulfilled or gone instead, set its end. This cannot be undone.`,
     deleteFailed: (error: string) => `Could not delete: ${error}`,
-    previousEpisode: "◀ Prev",
-    nextEpisode: "Next ▶",
+    previous: "◀ Prev",
+    next: "Next ▶",
     noPreviousEpisode: "No earlier episode in this story",
     noNextEpisode: "No later episode in this story",
+    noPreviousPlot: "No earlier plot in this story",
+    noNextPlot: "No later plot in this story",
+    confirmLeave: (keys: string[]) => `Leave without saving your edits (${join(keys)})?`,
   },
 
   instruction: {

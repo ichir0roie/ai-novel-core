@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """画面(`gui/web`)が固定で持つものを書き出す。表・入口・API の形を変えたら回し、続けて `gui/web` で `npm run types` を回す。
 
-- `gui/api/openapi.json`: API の形。フロントの型(`lib/openapi.d.ts`)の元。画面が JSON で持つ表・入口の情報の型も足す
+- `gui/api/openapi.json`: API の形。フロントの型(`lib/openapi.d.ts`)の元。画面が JSON で持つ表・入口の情報と、行の related の型も足す
 - `gui/web/lib/tables.json`: 表の列・子の一覧(`gui/api/meta.py`)。フォーム・一覧を組み立てるのに使う
 - `gui/web/lib/entrances.json`: API から呼べる入口と引数(`gui/api/catalog.py`)。入口の画面(`/interface`)が並べる
 
@@ -19,6 +19,7 @@ from pydantic.json_schema import models_json_schema
 
 from gui.api import catalog, interface, meta
 from gui.api.app import app
+from data_access_logic.plot.neighbors import PlotNeighbors
 from gui.api.models import EntranceList, TablesResponse
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -29,7 +30,8 @@ ENTRANCES_PATH = os.path.join(_ROOT, "gui", "web", "lib", "entrances.json")
 
 def openapi() -> dict[str, Any]:
     document = app.openapi()
-    _, schema = models_json_schema([(TablesResponse, "serialization"), (EntranceList, "serialization")],
+    _, schema = models_json_schema([(TablesResponse, "serialization"), (EntranceList, "serialization"),
+                                    (PlotNeighbors, "serialization")],
                                    ref_template="#/components/schemas/{model}")
     document["components"]["schemas"].update(schema["$defs"])
     return document

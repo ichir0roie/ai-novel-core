@@ -21,13 +21,14 @@ import {
   listAllRecords,
   updateRecord,
   type EpisodeNeighbors,
+  type PlotNeighbors,
   type Rec,
   type RecordResponse,
 } from "@/lib/api";
 import { receiveLocationCharacterIds } from "@/lib/locationCharacters";
 import { receiveStoryCharacterIds } from "@/lib/storyCharacters";
 import { PageTitle, referencedTables, tableMeta } from "@/lib/meta";
-import { useOpenPage } from "@/lib/openPage";
+import { inNewTab, useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
 import { useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, useRowScope } from "@/lib/scope";
@@ -117,8 +118,17 @@ export default function RecordPage() {
     void load();
   }, [load]);
 
-  // 前後の話は行と一緒に返る(保存の返事にも、直した時刻・作品での並びが入る)
-  const neighbors = (loaded?.related?.neighbors as EpisodeNeighbors | undefined) ?? null;
+  // 前後の話・プロットは行と一緒に返る(保存の返事にも、直した時刻・作品での並びが入る)
+  const neighbors = (loaded?.related?.neighbors as EpisodeNeighbors | PlotNeighbors | undefined) ?? null;
+  const step = neighbors && (table === "episode" || table === "plot")
+    ? ([
+        [neighbors.previous, T.record.previous, table === "episode" ? T.record.noPreviousEpisode : T.record.noPreviousPlot],
+        [neighbors.next, T.record.next, table === "episode" ? T.record.noNextEpisode : T.record.noNextPlot],
+      ] as const).map(([row, label, none]) => {
+        const name = row && ("title" in row ? row.title : row.name);
+        return { row, label, none, name };
+      })
+    : null;
 
   const changes = loaded ? diff(loaded.record, value) : {};
   const dirty = Object.keys(changes).length > 0;
@@ -269,20 +279,19 @@ export default function RecordPage() {
             titleNote={
               <>
                 <Link href={listHref(table, loaded.record)}>{meta.name}</Link> / {T.idMark(id)}
-                {table === "episode" && neighbors && (
+                {step && (
                   <span className="episode-step">
-                    {(
-                      [
-                        [neighbors.previous, T.record.previousEpisode, T.record.noPreviousEpisode],
-                        [neighbors.next, T.record.nextEpisode, T.record.noNextEpisode],
-                      ] as const
-                    ).map(([episode, label, none]) => (
+                    {step.map(({ row, label, none, name }) => (
                       <button
                         key={label}
                         className="ghost"
-                        disabled={!episode}
-                        title={episode ? `${T.nameId(episode.title, episode.id)}${episode.start ? ` — ${episode.start}` : ""}` : none}
-                        onClick={(e) => episode && openPage(`/tables/episode/${episode.id}`, e)}
+                        disabled={!row}
+                        title={row ? `${T.nameId(name, row.id)}${row.start ? ` — ${row.start}` : ""}` : none}
+                        onClick={(e) => {
+                          // 別タブで開くなら書きかけはこのタブに残る
+                          if (!row || (!inNewTab(e) && dirty && !window.confirm(T.record.confirmLeave(Object.keys(changes))))) return;
+                          openPage(`/tables/${table}/${row.id}`, e);
+                        }}
                       >
                         {label}
                       </button>
