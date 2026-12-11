@@ -1,5 +1,6 @@
 import type { Rec } from "./api";
 import { parseStamp, stampOrder } from "./stamp";
+import { num } from "./tree";
 
 /** 作品一覧のツリー。作品を `parent_story_id` で木にする。親が見つからない作品は根に置く。
  *  兄弟は `display_order` の順。`display_order` の空の作品は後ろに、一番早い話の順(話の無い作品はさらに後ろ)、同じなら id 順。 */
@@ -11,8 +12,6 @@ export type StoryNode = {
   episodes: number;
   children: StoryNode[];
 };
-
-const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
 export function buildStoryTree(stories: Rec[], episodes: Rec[]): StoryNode[] {
   const known = new Set(stories.map((s) => Number(s.id)));
@@ -57,41 +56,4 @@ export function buildStoryTree(stories: Rec[], episodes: Rec[]): StoryNode[] {
     };
   };
   return (childrenOf.get(null) ?? []).map(node);
-}
-
-/** id のノードを木から探す。 */
-export function findNode(nodes: StoryNode[], id: number): StoryNode | null {
-  for (const n of nodes) {
-    if (n.id === id) return n;
-    const found = findNode(n.children, id);
-    if (found) return found;
-  }
-  return null;
-}
-
-/** id の子孫(自分自身は含まない)の id 集合。付け替えの間、循環になる親の候補を弾くのに使う。 */
-export function descendantIds(nodes: StoryNode[], id: number): Set<number> {
-  const result = new Set<number>();
-  const collect = (n: StoryNode) => {
-    for (const child of n.children) {
-      result.add(child.id);
-      collect(child);
-    }
-  };
-  const target = findNode(nodes, id);
-  if (target) collect(target);
-  return result;
-}
-
-/** 子を持つ(開閉できる)作品の id をすべて集める。「すべて閉じる」で使う。 */
-export function collapsibleIds(nodes: StoryNode[]): string[] {
-  const result: string[] = [];
-  const collect = (n: StoryNode) => {
-    if (n.children.length > 0) {
-      result.push(String(n.id));
-      n.children.forEach(collect);
-    }
-  };
-  nodes.forEach(collect);
-  return result;
 }

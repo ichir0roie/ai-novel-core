@@ -784,11 +784,11 @@
         }
       }
     },
-    "/api/chapter_relations": {
+    "/api/chapter_groups": {
       "get": {
-        "summary": "Chapter Relations",
-        "description": "章ごとの人物相関の元データ。章の登場人物を、属する組織(種別が組織などの人物)ごとに役割つきで束ねる。画面(`/chapter_relations`)が描く",
-        "operationId": "chapter_relations_api_chapter_relations_get",
+        "summary": "Chapter Groups",
+        "description": "章ごとの群れの木の元データ。章の人物が属する群れと、その上の群れを役割つきの成員と一緒に返す。画面(`/groups`)が描く",
+        "operationId": "chapter_groups_api_chapter_groups_get",
         "parameters": [
           {
             "name": "story_id",
@@ -806,7 +806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChapterRelations"
+                  "$ref": "#/components/schemas/ChapterGroups"
                 }
               }
             }
@@ -1276,25 +1276,7 @@
         ],
         "title": "ChapterCharacter"
       },
-      "ChapterName": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "ChapterName"
-      },
-      "ChapterRelations": {
+      "ChapterGroups": {
         "properties": {
           "chapter": {
             "$ref": "#/components/schemas/ChapterName"
@@ -1341,13 +1323,6 @@
             },
             "type": "array",
             "title": "Groups"
-          },
-          "relations": {
-            "items": {
-              "$ref": "#/components/schemas/Relation"
-            },
-            "type": "array",
-            "title": "Relations"
           }
         },
         "type": "object",
@@ -1357,10 +1332,27 @@
           "start",
           "end",
           "characters",
-          "groups",
-          "relations"
+          "groups"
         ],
-        "title": "ChapterRelations"
+        "title": "ChapterGroups"
+      },
+      "ChapterName": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ChapterName"
       },
       "CharacterLocationsResponse": {
         "properties": {
@@ -1529,7 +1521,7 @@
           },
           "parents": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/GroupParent"
             },
             "type": "array",
             "title": "Parents"
@@ -1570,6 +1562,17 @@
             ],
             "title": "Role"
           },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
           "member_id": {
             "type": "integer",
             "title": "Member Id"
@@ -1579,9 +1582,35 @@
         "required": [
           "character_id",
           "role",
+          "rank",
           "member_id"
         ],
         "title": "GroupMember"
+      },
+      "GroupParent": {
+        "properties": {
+          "parent_group_id": {
+            "type": "integer",
+            "title": "Parent Group Id"
+          },
+          "member_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_group_id",
+          "member_role"
+        ],
+        "title": "GroupParent"
       },
       "HTTPValidationError": {
         "properties": {

@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** 時間の軸を持つ画面(timeline・event_timeline・overview)で共通に使うフック */
+/** 時間の軸を持つ画面(overview など)で共通に使うフック */
 
 /** dirty のあいだ、タブを閉じる・再読み込みする前に確かめる(ページの中の移動では出ないので、そちらは画面ごとに確かめる) */
 export function useWarnBeforeUnload(dirty: boolean) {

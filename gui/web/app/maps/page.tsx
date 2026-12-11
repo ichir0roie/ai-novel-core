@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Marker from "@/components/MapMarker";
 import NameId from "@/components/NameId";
+import SideHead from "@/components/SideHead";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getMaps, getStoryRoute, type MapLocation, type MapsResponse, type StoryRoute } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
@@ -414,14 +415,10 @@ export default function MapsPage() {
           <aside className="viz-side" ref={sideRef}>
             {route ? (
               <>
-                <div className="viz-head">
-                  <h2>
-                    <NameId name={route.story_name} id={route.story_id} />
-                  </h2>
-                  <button type="button" className="primary" onClick={(e) => openPage(`/tables/story/${route.story_id}`, e)}>
-                    {T.openRecord}
-                  </button>
-                </div>
+                <SideHead
+                  title={<NameId name={route.story_name} id={route.story_id} />}
+                  onOpen={(e) => openPage(`/tables/story/${route.story_id}`, e)}
+                />
                 <p className="hint">{T.maps.routeCounts(route.stops.filter((stop) => stop.placed_id != null).length, route.stops.length)}</p>
                 <table>
                   <thead>
@@ -482,17 +479,17 @@ export default function MapsPage() {
               </>
             ) : (
               <>
-                <div className="viz-head">
-                  <h2>
-                    <NameId name={originPoint.name} id={originPoint.id} />{" "}
-                    <span className="hint">
-                      ({originPoint.kind} / {originPoint.parent_id == null ? "-" : T.nameId(originPoint.parent_name, originPoint.parent_id)})
-                    </span>
-                  </h2>
-                  <button type="button" className="primary" onClick={(e) => openPage(originPoint.link, e)}>
-                    {T.openRecord}
-                  </button>
-                </div>
+                <SideHead
+                  title={
+                    <>
+                      <NameId name={originPoint.name} id={originPoint.id} />{" "}
+                      <span className="hint">
+                        ({originPoint.kind} / {originPoint.parent_id == null ? "-" : T.nameId(originPoint.parent_name, originPoint.parent_id)})
+                      </span>
+                    </>
+                  }
+                  onOpen={(e) => openPage(originPoint.link, e)}
+                />
                 {originPoint.detail_children > 0 && (
                   <p className="viz-jump">
                     <Link href={`/maps/detail?location=${originPoint.id}`} className="button-link" title={T.detailMap.detailMapSub}>

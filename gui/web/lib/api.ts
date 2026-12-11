@@ -174,11 +174,6 @@ export const runBatch = (requests: { entrance: string; args: Rec }[]) =>
 export const updateStories = (stories: Rec[]) =>
   runBatch(stories.map((story) => ({ entrance: "story.update_story.UpdateStory", args: { story } })));
 
-const eventRequests = (events: Rec[]) => events.map((event) => ({ entrance: "event.update_event.UpdateEvent", args: { event } }));
-
-/** 出来事の時刻・親をまとめて直す。一件ずつは `event.update_event.UpdateEvent`(要約・ミームの AI は回さない)。 */
-export const updateEvents = (events: Rec[]) => runBatch(eventRequests(events));
-
 /** プロットを足す・直す(`plot.commit_plot.CommitPlot`)。`id` を渡せば渡した欄だけを直し、省けば `story_id` の作品に足す。 */
 export const commitPlot = (plot: Rec) => runEntrance("plot.commit_plot.CommitPlot", { plot });
 
@@ -188,10 +183,6 @@ export const commitPlots = (plots: Rec[]) =>
 
 /** プロットを消す(子のプロットが残っていると失敗する)。`plot.delete_plot.DeletePlot` を呼ぶ。 */
 export const deletePlot = (plotId: number) => runEntrance("plot.delete_plot.DeletePlot", { plot_id: plotId });
-
-/** 出来事を子孫の出来事ごと消す。`event.delete_event.DeleteEvent` を呼ぶ。 */
-export const deleteEventWithChildren = (eventId: number) =>
-  runEntrance("event.delete_event.DeleteEvent", { event_id: eventId, with_children: true });
 
 /** ミームをまとめて消す(一つでも無ければ何も消さない)。`meme.delete_meme.DeleteMeme` を呼ぶ。 */
 export const deleteMemes = (memeIds: number[]) => runEntrance("meme.delete_meme.DeleteMeme", { meme_ids: memeIds });
@@ -238,26 +229,6 @@ export type KnownRows = {
 export const readKnownRows = async (knowerId: number) =>
   (await readEntrance("character.read_known_rows.ReadKnownRows", { knower_id: knowerId })).result as KnownRows;
 
-/** 世界の展開(`expansion.*`)。作者モード・人物モードの一回ごとの記録。 */
-export type Expansion = {
-  id: number; mode: string; prompt: string; story_id: number | null; actor_id: number | null; time: string | null;
-  location_id: number | null; status: string; summary: string; created_at: string;
-};
-/** 展開が足した出来事。 */
-export type ExpansionEvent = { id: number; name: string; time: string | null };
-export type ExpansionDetail = Expansion & { events: ExpansionEvent[] };
-
-export const listExpansions = async (args: { limit?: number; mode?: string; status?: string }) =>
-  (await readEntrance("expansion.list_expansions.ListExpansions", args)).result as Expansion[];
-
-export const readExpansion = async (expansionId: number) =>
-  (await readEntrance("expansion.read_expansion.ReadExpansion", { expansion_id: expansionId })).result as ExpansionDetail;
-
-/** 人物モードの一日を消す。展開に結ばれた出来事・行動・一日の記録と展開の行が消え、同じ日を動かし直せる。後の日があれば失敗する。 */
-export const deleteDay = async (expansionId: number) =>
-  (await runEntrance("expansion.delete_day.DeleteDay", { expansion_id: expansionId })).result as
-    { expansion_id: number; actor_id: number | null; event_ids: number[]; actions: number; days: number };
-
 export type KnowledgeChange = { id: number; known: boolean; start: string | null };
 
 /** 知る相手の付け外しをまとめて直し、直したあとの知る行を返す(`character.update_knowledge.UpdateKnowledge`)。 */
@@ -280,9 +251,10 @@ export const getMaps = () => api<MapsResponse>("/api/maps");
 export const getDetailMap = (locationId: number) => api<DetailMapResponse>(`/api/maps/detail?location_id=${locationId}`);
 export const getStoryRoute = (storyId: number) => api<StoryRoute>(`/api/story_route?story_id=${storyId}`);
 export const getRelations = () => api<RelationsResponse>("/api/relations");
-export type ChapterRelations = components["schemas"]["ChapterRelations"];
+export type ChapterGroups = components["schemas"]["ChapterGroups"];
+export type ChapterGroup = components["schemas"]["Group"];
 export type ChapterCharacter = components["schemas"]["ChapterCharacter"];
-export const getChapterRelations = (storyId: number) => api<ChapterRelations>(`/api/chapter_relations?story_id=${storyId}`);
+export const getChapterGroups = (storyId: number) => api<ChapterGroups>(`/api/chapter_groups?story_id=${storyId}`);
 
 export type CharacterLocationsResponse = components["schemas"]["CharacterLocationsResponse"];
 

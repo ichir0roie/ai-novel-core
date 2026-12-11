@@ -17,11 +17,9 @@ export default function Home() {
   // 画面の札。Overview は Menu で選んだ作品があれば、その作品の見取り図へ直に飛ぶ
   const views = [
     { href: storyId === null ? "/overview" : `/overview?story_id=${storyId}`, label: T.nav.overview, sub: T.home.view.overview },
-    { href: "/event_timeline", label: T.nav.eventTimeline, sub: T.home.view.eventTimeline },
     { href: "/maps", label: T.nav.maps, sub: T.home.view.maps },
     { href: "/relations", label: T.nav.relations, sub: T.home.view.relations },
-    { href: "/chapter_relations", label: T.nav.chapterRelations, sub: T.home.view.chapterRelations },
-    { href: "/expansions", label: T.nav.expansions, sub: T.home.view.expansions },
+    { href: "/groups", label: T.nav.groups, sub: T.home.view.groups },
     { href: "/interface", label: T.nav.endpoints, sub: T.home.view.endpoints },
   ];
 

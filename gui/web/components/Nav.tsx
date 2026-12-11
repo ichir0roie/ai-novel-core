@@ -64,12 +64,10 @@ export default function Nav() {
   const destinations: Destination[] = [
     { href: "/", label: T.appName },
     ...visibleTables.map((table) => ({ href: `/tables/${table.name}`, label: table.name })),
-    { href: "/event_timeline", label: T.nav.eventTimeline },
     { href: "/overview", label: T.nav.overview },
     { href: "/maps", label: T.nav.maps },
     { href: "/relations", label: T.nav.relations },
-    { href: "/chapter_relations", label: T.nav.chapterRelations },
-    { href: "/expansions", label: T.nav.expansions },
+    { href: "/groups", label: T.nav.groups },
     { href: "/interface", label: T.nav.endpoints },
   ];
 
@@ -104,12 +102,10 @@ export default function Nav() {
             ))}
           </span>
           <span className="group">
-            <Link href="/event_timeline" className={isActive("/event_timeline") ? "active" : ""}>{T.nav.eventTimeline}</Link>
             <Link href="/overview" className={isActive("/overview") ? "active" : ""}>{T.nav.overview}</Link>
             <Link href="/maps" className={isActive("/maps") ? "active" : ""}>{T.nav.maps}</Link>
             <Link href="/relations" className={isActive("/relations") ? "active" : ""}>{T.nav.relations}</Link>
-            <Link href="/chapter_relations" className={isActive("/chapter_relations") ? "active" : ""}>{T.nav.chapterRelations}</Link>
-            <Link href="/expansions" className={isActive("/expansions") ? "active" : ""}>{T.nav.expansions}</Link>
+            <Link href="/groups" className={isActive("/groups") ? "active" : ""}>{T.nav.groups}</Link>
             <Link href="/interface" className={isActive("/interface") ? "active" : ""}>{T.nav.endpoints}</Link>
             <span className="hint">{T.nav.searchHint}</span>
           </span>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import NameId from "@/components/NameId";
+import SideHead from "@/components/SideHead";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getRelations, type Relation, type RelationCharacter, type RelationsResponse } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
@@ -229,14 +230,14 @@ export default function RelationsPage() {
       const mine = rels.filter((r) => r.character_1_id === c.id || r.character_2_id === c.id);
       return (
         <>
-          <div className="viz-head">
-            <h2>
-              <NameId name={c.name} id={c.id} /> <span className="hint">({c.kind ?? ""})</span>
-            </h2>
-            <button type="button" className="primary" onClick={(e) => openPage(c.link, e)}>
-              {T.openRecord}
-            </button>
-          </div>
+          <SideHead
+            title={
+              <>
+                <NameId name={c.name} id={c.id} /> <span className="hint">({c.kind ?? ""})</span>
+              </>
+            }
+            onOpen={(e) => openPage(c.link, e)}
+          />
           <dl>
             {c.sex && (
               <>
@@ -276,14 +277,10 @@ export default function RelationsPage() {
     const r = selectedRelation;
     return (
       <>
-        <div className="viz-head">
-          <h2>
-            {nameOf(r.character_1_id)} → {nameOf(r.character_2_id)}
-          </h2>
-          <button type="button" className="primary" onClick={(e) => openPage(`/tables/character_relation/${r.id}`, e)}>
-            {T.openRecord}
-          </button>
-        </div>
+        <SideHead
+          title={`${nameOf(r.character_1_id)} → ${nameOf(r.character_2_id)}`}
+          onOpen={(e) => openPage(`/tables/character_relation/${r.id}`, e)}
+        />
         <dl>
           <dt>{T.relations.relation}</dt>
           <dd>{r.relation}</dd>

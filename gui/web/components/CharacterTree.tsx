@@ -206,7 +206,7 @@ export default function CharacterTree() {
       {filters}
       <div className="panel">
         <button type="button" className="tree-root-drop" onClick={() => openState.closeAll([...collapsibleIds(tree), UNPLACED])}>
-          {T.characterTree.collapseAll}
+          {T.tree.collapseAll}
         </button>
         <ul className="tree tree-root">
           {tree.nodes.map((node) => (

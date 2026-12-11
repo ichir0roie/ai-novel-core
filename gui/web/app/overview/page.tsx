@@ -1301,11 +1301,11 @@ export default function OverviewPage() {
         {[
           T.span(event.start, event.end) || event.start,
           event.parent_event_id !== null &&
-            T.eventTimeline.parent(
+            T.overview.parent(
               T.nameId(data?.events.find((one) => one.id === event.parent_event_id)?.name, event.parent_event_id),
             ),
           event.location_name,
-          T.eventTimeline.importanceLine(event.importance),
+          T.overview.importanceLine(event.importance),
           event.character_ids.length > 0 &&
             `${T.overview.participants}: ${event.character_ids.map((id) => names.get(id)).join(", ")}`,
           event.hidden && T.overview.hidden,

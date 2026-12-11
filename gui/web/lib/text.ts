@@ -35,12 +35,10 @@ export const T = {
   nav: {
     menu: "Menu",
     endpoints: "Endpoints",
-    eventTimeline: "Event timeline",
     overview: "Overview",
     maps: "Map",
     relations: "Relations",
-    chapterRelations: "Chapter cast",
-    expansions: "Expansions",
+    groups: "Groups",
     search: "Jump to a page (type a table or page name)",
     noMatch: "No matching page",
     searchHint: "Ctrl+K: search pages",
@@ -56,11 +54,9 @@ export const T = {
     overviewOf: (story: string) => `Overview of ${story}`,
     view: {
       overview: "Plots, episodes and events of one chapter on one time axis",
-      eventTimeline: "Events on a time axis, nested by which event contains which",
       maps: "Places on planet maps, and a story's route",
       relations: "Graph of character relations",
-      chapterRelations: "One chapter's characters grouped by the groups they belong to, with their roles",
-      expansions: "What AI added to the world, with undo",
+      groups: "Groups of one chapter's characters as a tree from the top group, with members and roles",
       endpoints: "Call data_access_logic entrances by hand",
     },
   },
@@ -94,26 +90,6 @@ export const T = {
     // 暦のある作品の話の一覧で、時刻の列に暦の名を添え、同じ時刻を西暦で並べる
     inCalendar: (column: string, calendar: string) => `${column} (${calendar})`,
     western: (column: string) => `${column} (Western)`,
-  },
-
-  expansions: {
-    title: "Expansions",
-    intro: "Each expansion is one run of the author mode (expand) or one day of a character (auto-act).",
-    loadFailed: (message: string) => `Could not load expansions: ${message}`,
-    empty: "No expansions yet",
-    mode: { author: "Author", character: "Character" } as Record<string, string>,
-    status: { running: "Running", done: "Done", failed: "Failed", reverted: "Reverted" } as Record<string, string>,
-    prompt: "Prompt",
-    summary: "Summary",
-    events: "Events",
-    noEvents: "No events added",
-    deleteDay: "Delete this day",
-    deleteDayHint: "Deletes the events, hourly actions and day record of this day so the day can be run again. Delete later days first.",
-    confirmDeleteDay: (id: number) => `Delete the day of expansion ${id}? Its events, hourly actions and day record are deleted. Histories and ideas it added stay.`,
-    actionFailed: (message: string) => `Failed: ${message}`,
-    actor: "Actor",
-    time: "Time",
-    filterAll: "All",
   },
 
   record: {
@@ -273,13 +249,19 @@ export const T = {
     applyFailed: (error: string) => `Could not apply: ${error}`,
     discard: "Cancel",
     confirmDiscard: (n: number) => `Discard ${n} unsaved changes?`,
-    changeParent: "Change parent",
-    cancelMove: "Cancel",
     moveModeHint: (name: string) => `Changing the parent of "${name}" — click another story to make it the new parent (Esc to cancel)`,
     moveUp: "Move up among its siblings",
     moveDown: "Move down among its siblings",
-    collapseAll: "Collapse all",
     addChild: "Add child story",
+  },
+
+  // 親子の木(作品・アイデア)に共通の文
+  tree: {
+    changeParent: "Change parent",
+    cancelMove: "Cancel",
+    collapse: "Collapse",
+    expand: "Expand",
+    collapseAll: "Collapse all",
   },
 
   characterTree: {
@@ -289,7 +271,6 @@ export const T = {
     noLocation: "No location",
     noLocationAt: "No location at this time",
     noMatch: "No characters match these filters",
-    collapseAll: "Collapse all",
     story: "Story",
     allStories: "all",
     location: "Location",
@@ -299,14 +280,9 @@ export const T = {
   ideaTree: {
     empty: "No ideas yet",
     addChild: "Add child",
-    move: "Move",
-    cancelMove: "Cancel move",
-    moveModeHint: (name: string) => `Moving "${name}" — click another idea to make it the new parent`,
+    moveModeHint: (name: string) => `Changing the parent of "${name}" — click another idea to make it the new parent (Esc to cancel)`,
     moveToRoot: "Move here to make it a root idea (no parent)",
     moveFailed: (error: string) => `Could not move: ${error}`,
-    collapse: "Collapse",
-    expand: "Expand",
-    collapseAll: "Collapse all",
     delete: "Delete",
     deleteFailed: (error: string) => `Could not delete: ${error}`,
     previousEpisode: "◀ Prev",
@@ -480,46 +456,6 @@ export const T = {
     saved: (label: string) => `Saved ${label}`,
   },
 
-  eventTimeline: {
-    title: "Event timeline",
-    layer: (n: number) => `Layer ${n}`,
-    location: "Location",
-    outsideFilter: "outside the location filter (shown as a parent)",
-    editHint:
-      "Drag a card up or down to move it in time (its child events move with it), or drop it on another card to make it that card's child. Nothing is saved until you apply.",
-    applied: (n: number) => `Saved ${n} event${n === 1 ? "" : "s"}`,
-    gap: "No events (squeezed)",
-    parent: (label: string) => `parent: ${label}`,
-    becomesChildOf: (label: string) => `→ child of ${label}`,
-    becomesRoot: "→ root",
-    hidden: "hidden",
-    was: (span: string, parent: string) => `before: ${span} / ${parent}`,
-    root: "(root)",
-    newEvent: "New event",
-    newChildOf: (label: string) => `Child of: ${label}`,
-    newRoot: "A root event (no parent)",
-    newLocation: (label: string) => `Location: ${label}`,
-    newParticipants: (labels: string) => `Participants: ${labels}`,
-    name: "name",
-    start: "Start",
-    end: "End (empty for a point in time)",
-    text: "text",
-    importance: "importance",
-    importanceHint: "1–10 (default 5). More important events are placed further left.",
-    importanceLine: (n: number) => `importance: ${n}`,
-    add: "Add",
-    addChild: "Add child event",
-    detach: "Detach from parent",
-    delete: "Delete",
-    confirmDelete: (label: string, children: number) =>
-      children > 0
-        ? `Delete ${label} and its ${children} child event${children === 1 ? "" : "s"}?`
-        : `Delete ${label}?`,
-    deleted: (label: string) => `Deleted ${label}`,
-    saved: (label: string) => `Saved ${label}`,
-    confirmDiscardEdit: "Discard the unsaved name / text / importance?",
-  },
-
   overview: {
     title: "Overview",
     of: (story: string) => `Overview of ${story}`,
@@ -538,6 +474,8 @@ export const T = {
     longTerm: (n: number) => `Long-term (${n})`,
     childOf: (parent: string) => `child of ${parent}`,
     parentOf: (child: string) => `parent of ${child}`,
+    parent: (label: string) => `parent: ${label}`,
+    importanceLine: (n: number) => `importance: ${n}`,
     linkOf: (parent: string, child: string) => `${parent} → ${child}`,
     unlink: "Remove link",
     pending: (n: number) => `${n} unsaved change${n === 1 ? "" : "s"}`,
@@ -582,25 +520,21 @@ export const T = {
     calendar: (name: string) => `Calendar: ${name} (Western before its start)`,
   },
 
-  chapterRelations: {
-    title: "Chapter cast",
+  groups: {
+    title: "Groups",
     chapter: "Chapter",
     pickStory: "Choose a chapter in Menu > Story, or open this page from a chapter.",
     period: (span: string) => `period: ${span}`,
     noPeriod: "period: (no times in this chapter's plots)",
     castOnly: "Chapter cast only",
-    unaffiliated: "No group",
     noRole: "(no role)",
+    noMembers: "(no members shown)",
     mentioned: "named only",
     notInChapter: "not in this chapter",
-    counts: (groups: number, chars: number, rels: number) => `${groups} groups, ${chars} characters, ${rels} relations`,
-    under: (parents: string) => `under ${parents}`,
-    noCharacters: "No characters in this chapter's plots.",
-    pickCharacter: "Click a character to show their relations.",
-    relationsOf: (name: string) => `Relations of ${name}`,
+    counts: (groups: number, chars: number) => `${groups} groups, ${chars} characters`,
+    noGroups: "No groups for this chapter's characters.",
+    pickCharacter: "Click a character to see their details here.",
     memberOf: "Member of",
-    noRelations: "No relations with the characters shown.",
-    open: "Open",
   },
 
   relations: {
@@ -667,11 +601,9 @@ export const T = {
         {
           heading: "ほかの画面(Views と Menu から)",
           points: [
-            "Event timeline: 出来事を時間軸に並べ、どの出来事がどれを含むかで配置する。",
             "Overview: 章を一つ選び、その時期のプロット・話・出来事を並べて見渡す。作品の一覧(story)の各行の Overview と、作品のページからも開ける。",
             "Map: 場所を惑星の地図に置く。作品の道のりも出せる。",
             "Relations: 人物の関係のグラフ。",
-            "Expansions: 作者モード(ex)と人物モード(auto)で AI が世界に足したものの記録。丸ごと取り消せる。",
             "Endpoints: data_access_logic の入口を手で呼ぶ。",
           ],
         },
@@ -702,6 +634,7 @@ export const T = {
         {
           heading: "ツリー表示",
           points: [
+            "story と idea は同じ操作: ▶▼ で開閉し、名前で行を開く。Change parent を押して別の行(か一番上の欄)をクリックすると、そこを親にする(Esc でやめる)。行の右クリックで子を足す。",
             "story: 作品と、その章・話。▲▼ で兄弟の中の順を変え、親を付け替えてから Apply で保存する。押すまで何も保存しない。作品の行から子の作品を足せる(話はプロットから作る)。",
             "idea: アイデアを親の下に並べる。別のアイデアの下(か根)へ移す・子を足す・消すができる。消したアイデアの子は根へ移る。",
             "character: 人物を住む場所ごとにまとめる。場所と時刻(At)を選ぶと、そのときそこにいる人物を出す。",
@@ -912,56 +845,6 @@ export const T = {
       ],
     },
 
-    expansions: {
-      intro: "世界の展開の記録。展開一つは、作者モード(Claude Code の ex)の一回か、人物モード(auto)で人物が動いた一日。",
-      sections: [
-        {
-          heading: "一覧",
-          points: [
-            "Mode: Author(作者の一言を AI が広げた)か Character(サブキャラクターが自分から動いた)。上で Mode を絞れる。",
-            "Status: Running(実行中)・Done(済み)・Failed(失敗)。前に取り消した回は Reverted のまま残る。",
-          ],
-        },
-        {
-          heading: "展開一つ",
-          points: [
-            "Prompt: 作者の一言(作者モード)か、人物の狙い(人物モード)。作者の一言は本筋の正として、後の展開も読む。",
-            "Summary: 何を足し・直したかの要約。Actor と Time: 動いた人物と時刻(人物モード)。",
-            "Events: その回に足した出来事。",
-          ],
-        },
-        {
-          heading: "Delete this day(人物モードの一日を消す)",
-          points: [
-            "その一日の出来事・一時間ごとの行動・一日の記録と、展開の行を消す。消すと、同じ日をもう一度動かせる。",
-            "その人物に後の日があれば止まる。後の日から消す。",
-            "一日の記録で足した来歴・関係・アイデア・住まいの移動・思いの増減は残る。",
-          ],
-        },
-      ],
-    },
-
-    eventTimeline: {
-      intro: "出来事を時間軸に並べ、どの出来事がどれを含むかで配置する。根の出来事は一番左の層に置き、子の出来事は親の右に置いて線で結ぶ。時期の重なる出来事は、重視度(1〜10、既定 5)の小さい方が右の層へずれ、重視度が同じなら遅い方がずれる。",
-      sections: [
-        {
-          heading: "見る範囲を変える",
-          points: [
-            "Center・▲ Earlier / Later ▼・Scale・Squeeze empty stretches は Timeline と同じ。",
-            "Location: その場所と配下で起きた出来事だけを出す。絞り込みの外にある親は、線が切れないよう薄く出す。",
-          ],
-        },
-        {
-          heading: "直す",
-          points: [
-            "札を押すと、重視度・名前・本文を直す・子の出来事を足す・親から外す・(子ごと)消す・行のページを開く ができる。",
-            "空いた所を押すと、その時刻に出来事を足す。出来事の右の所を押したら、その子になる。",
-            "Edit: 札を上下に動かすと時刻が変わる(子も一緒に動く)。別の札に落とすと、その子になる。Apply を押すまで保存しない。",
-          ],
-        },
-      ],
-    },
-
     overview: {
       intro: "章を一つ選び、その章の話・プロットの時期に重なるプロット・話・出来事を一本の時間軸の一つの列に並べて見渡す。軸は章の話・プロットの時期だけで、ほかの作品のプロット・話と出来事はその時期に掛かるものだけを出す。",
       sections: [
@@ -1039,16 +922,18 @@ export const T = {
       ],
     },
 
-    chapterRelations: {
-      intro: "章の登場人物を、属する群れ(social_group)ごとに役割つきで並べる。所属は所属の行(social_group_member)で、役は所属の役の行(terms)の名前。",
+    groups: {
+      intro: "章の人物が属する群れ(social_group)を、一番上の群れから下へ木にして並べる。群れごとに札を一枚出し、上の群れから下の群れへ矢印で結ぶ。どの群れにも属さない人物は出さない。",
       sections: [
         {
           heading: "使い方",
           points: [
             "Chapter で章を切り替える。章はその章のプロットの登場人物と、プロットの時刻の幅(period)で決まる。",
-            "period に効いている所属・役・上の群れ・関係だけを使う。見出しには、上の群れの名前を添える。",
-            "章の人物が一人でもじかに属する群れを出す。章に出ない成員は薄く出し、Chapter cast only で隠す。",
-            "人物を押すと、横に出ている人物どうしの関係を出す。ダブルクリックで行を開く。",
+            "period に効いている所属・役・群れの上下・関係だけを使う。",
+            "章の人物が一人でもじかに属する群れと、その上の群れを一番上までたどって出す。上の群れが複数あれば、それぞれから矢印を引く。矢印の脇の文字は、下の群れの成員が上の群れで持つ役。",
+            "章に出ない成員は薄く出し、Chapter cast only で隠す。",
+            "人物を押す(Tab で移って Enter でも)と、章の期間の始めの時点の基本の情報(列・パラメータ・本文・その時点までの来歴)と、属する群れと役を右半分に出す。もう一度押すか × で閉じる。人物の行は欄の Open で開く。",
+            "群れの名前をダブルクリックで群れの行を開く。",
             "人物を群れに入れるには、social_group_member の行(役は terms)を足す。群れの上下は social_group の parents に置く。",
           ],
         },
