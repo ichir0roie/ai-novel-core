@@ -6,9 +6,12 @@ export type Member = { character: ChapterCharacter; role: string | null; rank: n
 /** 章のプロットに登場人物か名前だけで出るか。出ない成員は札に薄く出す */
 export const inChapter = (c: ChapterCharacter) => c.appears || c.mentioned;
 
-/** 群れを層に分ける。層は一番上の群れからの最も長い道のりの段数で、上の群れが複数あっても一番下の段に置く。
- * 層の中は、上の群れの並びの平均の位置で並べ、矢印が交わりにくくする */
-export function layerGroups(groups: ChapterGroup[]): ChapterGroup[][] {
+/** 木の一つの節。`children` は札の真下に並べる子の群れ */
+export type GroupNode = { group: ChapterGroup; children: GroupNode[] };
+
+/** 群れを木に組む。上の群れが複数あれば、一番上の群れから最も遠い親の下に置き(子は親より下の段に来る)、
+ * ほかの親からは線だけを引く。並びは id の順 */
+export function buildForest(groups: ChapterGroup[]): GroupNode[] {
   const byId = new Map(groups.map((g) => [g.group_id, g]));
   const depth = new Map<number, number>();
   const depthOf = (g: ChapterGroup, seen: Set<number>): number => {
@@ -23,18 +26,22 @@ export function layerGroups(groups: ChapterGroup[]): ChapterGroup[][] {
   };
   groups.forEach((g) => depthOf(g, new Set()));
 
-  const layers: ChapterGroup[][] = [];
-  groups.forEach((g) => (layers[depth.get(g.group_id)!] ??= []).push(g));
-  const position = new Map<number, number>();
-  return layers.map((layer) => {
-    const center = (g: ChapterGroup) => {
-      const placed = g.parents.map((p) => position.get(p.parent_group_id)).filter((x): x is number => x !== undefined);
-      return placed.length === 0 ? Infinity : placed.reduce((a, b) => a + b, 0) / placed.length;
-    };
-    const sorted = [...layer].sort((a, b) => center(a) - center(b) || a.group_id - b.group_id);
-    sorted.forEach((g, i) => position.set(g.group_id, (i + 0.5) / sorted.length));
-    return sorted;
-  });
+  const nodes = new Map(groups.map((g) => [g.group_id, { group: g, children: [] } as GroupNode]));
+  const roots: GroupNode[] = [];
+  for (const g of [...groups].sort((a, b) => a.group_id - b.group_id)) {
+    const parents = g.parents.map((p) => byId.get(p.parent_group_id)).filter((p): p is ChapterGroup => !!p && depth.get(p.group_id)! < depth.get(g.group_id)!);
+    const home = parents.reduce<ChapterGroup | undefined>((best, p) => (!best || depth.get(p.group_id)! > depth.get(best.group_id)! ? p : best), undefined);
+    (home ? nodes.get(home.group_id)!.children : roots).push(nodes.get(g.group_id)!);
+  }
+  return roots;
+}
+
+/** 木の下に置いた親(`buildForest` の置き場所)を、群れごとに引く。線を親の札から真下へ引くか、脇の親から引くかを分ける */
+export function homeParents(forest: GroupNode[]): Map<number, number> {
+  const home = new Map<number, number>();
+  const walk = (n: GroupNode) => n.children.forEach((c) => (home.set(c.group.group_id, n.group.group_id), walk(c)));
+  forest.forEach(walk);
+  return home;
 }
 
 /** 群れごとの成員。序列(1 が頭)の順に並べ、序列の外の人は後ろに置く。同じ序列なら章に出る人を先に、id の順。

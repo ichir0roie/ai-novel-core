@@ -585,6 +585,10 @@ export interface components {
             kind: string;
             /** Link */
             link: string;
+            /** Related */
+            related: boolean;
+            /** Ties */
+            ties: components["schemas"]["GroupTie"][];
             /** Parents */
             parents: components["schemas"]["GroupParent"][];
             /** Members */
@@ -607,6 +611,19 @@ export interface components {
             parent_group_id: number;
             /** Member Role */
             member_role: string | null;
+        };
+        /** GroupTie */
+        GroupTie: {
+            /** Tie Id */
+            tie_id: number;
+            /** Group Id */
+            group_id: number;
+            /** Relation */
+            relation: string;
+            /** Stance */
+            stance: string;
+            /** Own */
+            own: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

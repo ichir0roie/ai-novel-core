@@ -952,21 +952,21 @@ summary .knowledge-item { display: inline-block; }
 /* 群れの木(/groups)。左の段にツールバーと木、人物を押すと右半分に人物の欄をページの上から下まで出す */
 .page-fill.groups-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .page-fill.groups-page.with-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.groups-side-empty { display: none; }
-/* 木(三列ほど)と右半分が並んで収まる幅だけ。狭い画面では、開いた欄を木の上に右半分で重ね、木とツールバーを動かさない */
-@media (min-width: 1560px) {
-  .page-fill.groups-page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .groups-side-empty { display: flex; align-items: center; justify-content: center; }
-}
+/* 木(三列ほど)と右半分が並んで収まらない幅では、開いた欄を木の上に右半分で重ねる(下の max-width: 1559px) */
 .page-fill.groups-page > .groups-main { padding-left: 0; min-height: 0; display: flex; flex-direction: column; }
 .groups-main > .toolbar { padding-left: 90px; min-height: 38px; }
 .groups-scroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
 /* 木は左に寄せる。真ん中に置くと、横の欄の開け閉めで木ごと横へ跳び、押した行がカーソルの下から逃げる */
-.groups-tree { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3rem; padding: 0 0.5rem 1rem; width: max-content; box-sizing: border-box; }
-.groups-layer { position: relative; z-index: 1; display: flex; gap: 1.5rem; align-items: flex-start; justify-content: center; }
+.groups-tree { position: relative; padding: 0.5rem 0.5rem 1rem; width: max-content; box-sizing: border-box; }
+/* 一番上の群れごとに木を横へ並べ、木と木のあいだは兄弟の群れより広く空けて、別の組織だと分かるようにする */
+.groups-forest { position: relative; z-index: 1; display: flex; gap: 3.5rem; align-items: flex-start; }
+/* 子の群れは親の札の真下に横並びにし、親の札をその上の真ん中に置く。縦の空きは線と役の文字の分 */
+.group-node { display: flex; flex-direction: column; align-items: center; gap: 2.75rem; }
+.group-children { display: flex; gap: 1.5rem; align-items: flex-start; }
 /* 矢印の SVG は木の箱にぴったり重ねる(scrollWidth から大きさを取ると、SVG 自身がはみ出しに数えられて縮まなくなる) */
 .groups-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .groups-arrows path { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, var(--muted)); stroke-width: 1.5; }
+.groups-arrows path.side { stroke-dasharray: 4 4; }
 .groups-arrows marker path { fill: color-mix(in srgb, var(--accent) 55%, var(--muted)); stroke: none; }
 .groups-arrows text { font-size: 0.85rem; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 /* 札の幅は中身に合わせ、狭すぎ・広すぎだけを抑える */
@@ -974,19 +974,40 @@ summary .knowledge-item { display: inline-block; }
 .group-card h2 { margin: 0 0 0.4rem; font-size: 1.05rem; cursor: pointer; }
 .group-card p { margin: 0; }
 .group-kind { margin-left: 0.2em; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+/* 関連の群れ(章の人物がいない群れ)は、枠を点線に、地を画面の地の色にし、見出しを薄くする。
+ * 地を透かすと後ろの線が透けて見え、札ごと透かすと成員が読めないほど薄くなるので、どちらもしない */
+.group-card.related { background: var(--bg); border-style: dashed; border-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.group-card.related h2 { color: var(--muted); font-weight: 500; }
+/* 群れどうしの線は、上下の線(直角)と見分けるよう曲線にし、向きで色を分ける(敵・味方・中立)。間柄は線の真ん中に置く */
+/* 上下の線(実線・直角)と脇の親の線(破線)に紛れないよう、群れどうしの線は丸い点の点線にする */
+.groups-arrows .tie path { stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0.1 5; }
+.groups-arrows .tie.enemy path { stroke: var(--danger); }
+.groups-arrows .tie.ally path { stroke: var(--accent); }
+.groups-arrows .tie.neutral path { stroke: var(--muted); }
+.groups-arrows .tie text { font-size: 0.78rem; }
+.groups-arrows .tie.enemy text { fill: var(--danger); }
+.groups-arrows .tie.ally text { fill: var(--accent); }
+.groups-arrows marker.tie-head.enemy path { fill: var(--danger); }
+.groups-arrows marker.tie-head.ally path { fill: var(--accent); }
+.groups-arrows marker.tie-head.neutral path { fill: var(--muted); }
 /* 役と名前の列を札の中で揃える。役の列は長い役だけ省く */
-.group-card ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(6rem) minmax(0, max-content); column-gap: 0.75rem; }
+.group-card ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(8.5rem) minmax(0, max-content); column-gap: 0.75rem; }
 .group-card li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
 .group-member {
   grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; text-align: left;
   padding: 0.15rem 0.3rem; border: none; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer;
 }
+/* 序列の段の区切り。序列の無い人の段は点線にする */
+.group-card li.tier-break { border-top: 1px solid var(--line); margin-top: 0.3rem; padding-top: 0.3rem; }
+.group-card li.tier-break.loose { border-top-style: dashed; }
 .group-member:hover { background: var(--chip); }
 .group-member:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* 章に出ない人は、名前を役と同じ薄い色にする(透明にすると読めないほど薄くなり、選んだ印まで薄くなる) */
 .group-member.absent .group-name { color: var(--muted); }
 .group-member.selected { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 3px 0 0 var(--accent); }
 .group-member.selected .group-role { color: var(--ink); }
+/* 序列 1(頭)の役は太く濃くして、札の上下の起点を見せる */
+.group-member.head .group-role { color: var(--ink); font-weight: 600; }
 .group-role { font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1008,23 +1029,19 @@ summary .knowledge-item { display: inline-block; }
 .character-sheet.side .sheet-levels { margin-top: 0.8rem; gap: 0.3rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .character-sheet.side .sheet-fields > div { grid-template-columns: 9rem minmax(0, 1fr); }
 
-/* 狭い画面では、人物の欄を画面いっぱいに重ねる(木と並べると、どちらも読めない狭さになる)。× で閉じて木に戻る */
-@media (max-width: 1559px) {
-  .page-fill.groups-page.with-side { grid-template-columns: minmax(0, 1fr); }
-  .groups-side:not(.groups-side-empty) { position: fixed; top: 0; right: 0; bottom: 0; width: 50%; z-index: 28; border-radius: 0; box-shadow: -8px 0 24px rgb(0 0 0 / 0.25); }
-  /* 重なった欄の下に隠れる分まで木を横へ送れるよう、右に空きを足し、押した行を欄の左に出す */
-  .groups-page.with-side .groups-tree { padding-right: 50vw; }
-  .groups-page.with-side .groups-scroll { scroll-padding-right: 50vw; }
-}
+/* 人物の欄は、どの幅でも画面を左右に二分して木と並べる(木の上に重ねると、右端の札が欄の下に隠れる)。
+   スマホの幅だけは、並べるとどちらも読めない狭さになるので画面いっぱいに重ね、× で閉じて木に戻る */
 @media (max-width: 800px) {
-  .groups-page.with-side .groups-tree { padding-right: 0.5rem; }
+  .page-fill.groups-page.with-side { grid-template-columns: minmax(0, 1fr); }
   .groups-side:not(.groups-side-empty) { position: fixed; inset: 0; width: auto; z-index: 32; border-radius: 0; border: none; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
   .viz-head .side-close { min-width: 2.75rem; min-height: 2.75rem; }
 }
+/* ツールバーは一行に保つ(欄の開け閉めで左の段の幅が変わっても、高さが変わって木がずれないように)。入らなければ期間・件数を省く */
+.groups-main > .toolbar { flex-wrap: nowrap; }
+.groups-main > .toolbar > * { white-space: nowrap; flex-shrink: 0; }
+.groups-main > .toolbar > .groups-shrink { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.groups-main > .toolbar label { display: inline-flex; align-items: center; gap: 0.35rem; }
 @media (max-width: 640px) {
-  .groups-main > .toolbar { padding-left: 0; min-height: 0; }
+  .groups-main > .toolbar { padding-left: 0; min-height: 0; flex-wrap: wrap; }
   .group-member { padding-top: 0.45rem; padding-bottom: 0.45rem; }
 }
-/* ツールバーの項目は途中で折らず、項目ごとに折り返す */
-.groups-main > .toolbar > * { white-space: nowrap; }
-.groups-main > .toolbar label { display: inline-flex; align-items: center; gap: 0.35rem; }

@@ -1519,6 +1519,17 @@
             "type": "string",
             "title": "Link"
           },
+          "related": {
+            "type": "boolean",
+            "title": "Related"
+          },
+          "ties": {
+            "items": {
+              "$ref": "#/components/schemas/GroupTie"
+            },
+            "type": "array",
+            "title": "Ties"
+          },
           "parents": {
             "items": {
               "$ref": "#/components/schemas/GroupParent"
@@ -1540,6 +1551,8 @@
           "name",
           "kind",
           "link",
+          "related",
+          "ties",
           "parents",
           "members"
         ],
@@ -1611,6 +1624,39 @@
           "member_role"
         ],
         "title": "GroupParent"
+      },
+      "GroupTie": {
+        "properties": {
+          "tie_id": {
+            "type": "integer",
+            "title": "Tie Id"
+          },
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id"
+          },
+          "relation": {
+            "type": "string",
+            "title": "Relation"
+          },
+          "stance": {
+            "type": "string",
+            "title": "Stance"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tie_id",
+          "group_id",
+          "relation",
+          "stance",
+          "own"
+        ],
+        "title": "GroupTie"
       },
       "HTTPValidationError": {
         "properties": {

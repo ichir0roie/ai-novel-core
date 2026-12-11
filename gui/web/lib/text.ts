@@ -221,6 +221,8 @@ export const T = {
     button: (n: number) => `Characters (${n})`,
     modalTitle: "Characters in this episode",
     eventModalTitle: "Characters in this event",
+    plotModalTitle: "Characters in this plot",
+    plotMentionedModalTitle: "Characters only mentioned in this plot",
     none: "(no characters yet)",
   },
 
@@ -533,7 +535,9 @@ export const T = {
     notInChapter: "not in this chapter",
     counts: (groups: number, chars: number) => `${groups} groups, ${chars} characters`,
     noGroups: "No groups for this chapter's characters.",
-    pickCharacter: "Click a character to see their details here.",
+    showRelated: "Related groups",
+    related: "related",
+    relatedHint: "No chapter character belongs to this group. It is shown because it is linked to a group above or by a tie.",
     memberOf: "Member of",
   },
 
@@ -923,15 +927,18 @@ export const T = {
     },
 
     groups: {
-      intro: "章の人物が属する群れ(social_group)を、一番上の群れから下へ木にして並べる。群れごとに札を一枚出し、上の群れから下の群れへ矢印で結ぶ。どの群れにも属さない人物は出さない。",
+      intro: "章の人物が属する群れ(social_group)を、一番上の群れから下へ木にして並べる。群れごとに札を一枚出し、下の群れは上の群れの札の真下に並べて線で結ぶ。どの群れにも属さない人物は出さない。",
       sections: [
         {
           heading: "使い方",
           points: [
             "Chapter で章を切り替える。章はその章のプロットの登場人物と、プロットの時刻の幅(period)で決まる。",
             "period に効いている所属・役・群れの上下・関係だけを使う。",
-            "章の人物が一人でもじかに属する群れと、その上の群れを一番上までたどって出す。上の群れが複数あれば、それぞれから矢印を引く。矢印の脇の文字は、下の群れの成員が上の群れで持つ役。",
+            "章の人物が一人でもじかに属する群れと、その上の群れを一番上までたどって出す。上の群れが複数あれば、一番下の段の親の真下に置き、ほかの親からは点線を引く。線の脇の文字は、下の群れの成員が上の群れで持つ役。",
+            "札の中は序列(1 が頭)の順に並べ、序列が変わる所に区切り線を引く。頭の役は太く出す。序列の無い人は後ろに置き、点線で区切る。",
             "章に出ない成員は薄く出し、Chapter cast only で隠す。",
+            "章の人物がいなくても、出した群れと上下か群れどうしの線(social_group_tie)でじかにつながる群れは、その上の群れまで点線の札で薄く出す(関連の群れ)。Related groups を外すと隠す。",
+            "群れどうしの線(social_group_tie)は、札と札を結ぶ点線の曲線で出す。色は向き(赤が敵、緑が味方、灰が中立)で、矢じりは線の行の social_group_1 から social_group_2 へ向く(向きは social_group_1 から見たもの)。線の真ん中に間柄を出し、線に乗せると全文が出る。",
             "人物を押す(Tab で移って Enter でも)と、章の期間の始めの時点の基本の情報(列・パラメータ・本文・その時点までの来歴)と、属する群れと役を右半分に出す。もう一度押すか × で閉じる。人物の行は欄の Open で開く。",
             "群れの名前をダブルクリックで群れの行を開く。",
             "人物を群れに入れるには、social_group_member の行(役は terms)を足す。群れの上下は social_group の parents に置く。",

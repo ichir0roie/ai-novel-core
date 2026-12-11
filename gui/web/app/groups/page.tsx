@@ -6,7 +6,7 @@ import PageHelp from "@/components/PageHelp";
 import CharacterSide from "@/components/groups/CharacterSide";
 import GroupTree, { type Picked } from "@/components/groups/GroupTree";
 import { getChapterGroups, type ChapterGroups } from "@/lib/api";
-import { inChapter, layerGroups, membersByGroup } from "@/lib/groupTree";
+import { buildForest, inChapter, membersByGroup } from "@/lib/groupTree";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
@@ -17,8 +17,7 @@ import { useReplaceQuery } from "@/lib/timelinePage";
 // 期間は日まで出せば足りる(時刻まで出すとツールバーが折り返す)
 const day = (stamp: unknown) => (typeof stamp === "string" ? stamp.split(" ")[0] : stamp);
 
-/** 章ごとの群れの木。左の段にツールバーと木、右半分に押した人物の欄をページの上から下まで出す。
- * 広い画面では右半分をいつも取っておき(何も押していなければ案内だけ)、開け閉めで木とツールバーを動かさない */
+/** 章ごとの群れの木。左の段にツールバーと木、人物を押したときだけ右半分にその人物の欄をページの上から下まで出す */
 export default function GroupsPage() {
   const openPage = useOpenPage();
   const search = useSearchParams();
@@ -27,6 +26,7 @@ export default function GroupsPage() {
   const [data, setData] = useState<ChapterGroups | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [castOnly, setCastOnly] = useState(false);
+  const [showRelated, setShowRelated] = useState(true);
   const [picked, setPicked] = useState<Picked | null>(null);
 
   // 章を付けずに開いたら、Menu の Story で選んでいる作品を開く
@@ -53,9 +53,13 @@ export default function GroupsPage() {
 
   useRefresh(storyId === null ? null : () => load(storyId));
 
-  const layers = useMemo(() => layerGroups(data?.groups ?? []), [data]);
+  const groups = useMemo(() => (data?.groups ?? []).filter((g) => showRelated || !g.related), [data, showRelated]);
+  const forest = useMemo(() => buildForest(groups), [groups]);
   const members = useMemo(() => (data ? membersByGroup(data, castOnly) : new Map()), [data, castOnly]);
   const character = data && picked ? data.characters.find((c) => c.id === picked.characterId) : undefined;
+  // 欄を開いて左の段が狭くなると省くので、全体を title に添える
+  const period = data ? (data.start == null && data.end == null ? T.groups.noPeriod : T.groups.period(T.span(day(data.start), day(data.end)))) : undefined;
+  const counts = data ? T.groups.counts(groups.length, data.characters.length) : undefined;
 
   // 章に出る人だけに絞ったら、隠れた人の欄は閉じる
   useEffect(() => {
@@ -74,7 +78,7 @@ export default function GroupsPage() {
     if (error) return <div className="status error">{error}</div>;
     if (!data) return <div className="status info">{T.loading}</div>;
     if (data.groups.length === 0) return <div className="status info">{T.groups.noGroups}</div>;
-    return <GroupTree layers={layers} members={members} picked={picked} onPick={setPicked} onOpen={openPage} />;
+    return <GroupTree forest={forest} members={members} picked={picked} onPick={setPicked} onOpen={openPage} />;
   };
 
   return (
@@ -96,23 +100,23 @@ export default function GroupsPage() {
                   ))}
                 </select>
               </label>
-              <span className="hint">
-                {data.start == null && data.end == null ? T.groups.noPeriod : T.groups.period(T.span(day(data.start), day(data.end)))}
+              <span className="hint groups-shrink" title={period}>
+                {period}
               </span>
               <label className="hint">
                 <input type="checkbox" checked={castOnly} onChange={(e) => setCastOnly(e.target.checked)} /> {T.groups.castOnly}
               </label>
-              <span className="hint">{T.groups.counts(data.groups.length, data.characters.length)}</span>
+              <label className="hint">
+                <input type="checkbox" checked={showRelated} onChange={(e) => setShowRelated(e.target.checked)} /> {T.groups.showRelated}
+              </label>
+              <span className="hint groups-shrink" title={counts}>
+                {counts}
+              </span>
             </>
           )}
         </div>
         {body()}
       </div>
-      {data && !character && (
-        <aside className="viz-side groups-side groups-side-empty">
-          <p className="hint">{T.groups.pickCharacter}</p>
-        </aside>
-      )}
       {data && character && (
         <CharacterSide
           key={character.id}

@@ -41,6 +41,14 @@ function selfKnowers(id: unknown): Rec[] | undefined {
   return typeof id === "number" ? [{ knower_id: id, location_id: null, start: null }] : undefined;
 }
 
+/** 人物を選ぶ欄をモーダルの部品(`EpisodeCharacters`)で出すとき、そのモーダルの見出し。それ以外の欄は undefined。 */
+function characterModalTitle(table: string, key: string): string | undefined {
+  if (table === "event" && key === "character_ids") return T.episodeCharacters.eventModalTitle;
+  if (table === "plot" && key === "character_ids") return T.episodeCharacters.plotModalTitle;
+  if (table === "plot" && key === "mentioned_character_ids") return T.episodeCharacters.plotMentionedModalTitle;
+  return undefined;
+}
+
 type Props = {
   meta: TableMeta;
   value: Rec;
@@ -167,16 +175,16 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
                 <Spec hint={columnHint(column)}>{column.key}</Spec>
                 {column.required && <span className="hint">{T.required}</span>}
               </label>
-              {meta.name === "event" && column.key === "character_ids" ? (
+              {characterModalTitle(meta.name, column.key) ? (
                 // 全人物のチェック欄は縦に長く、下の本文を押し縮めるので、ボタンからモーダルで選ぶ。
-                // 並んだ名前を押すと、その人物を出来事の時刻の時点で見るモーダルを開く
+                // 並んだ名前を押すと、話の画面と同じく、その人物を出来事の時刻・プロットの開始の時点で見るモーダルを開く
                 <div className="episode-characters-field">
                   <EpisodeCharacters
-                    characterIds={(value.character_ids as number[] | null) ?? []}
-                    onChange={(ids) => set("character_ids", ids)}
-                    episodeStart={value.time}
+                    characterIds={(value[column.key] as number[] | null) ?? []}
+                    onChange={(ids) => set(column.key, ids)}
+                    episodeStart={meta.name === "event" ? value.time : value.start}
                     episodeStoryId={value.story_id}
-                    modalTitle={T.episodeCharacters.eventModalTitle}
+                    modalTitle={characterModalTitle(meta.name, column.key)}
                   />
                 </div>
               ) : (

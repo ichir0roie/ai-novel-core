@@ -8,7 +8,7 @@ from gui.api import app as api_app
 from gui.api.app import app
 from db.schema import (
     Character, Episode, Plot, PlotCharacter, SocialGroup, SocialGroupMember, SocialGroupMemberTerm,
-    SocialGroupParent, Story, get_env_session,
+    SocialGroupParent, SocialGroupTie, Story, get_env_session,
 )
 
 
@@ -267,11 +267,19 @@ def test_chapter_groups(client):
                                     PlotCharacter(character_id=outsider.id),
                                     PlotCharacter(character_id=rookie.id, mentioned=True)]))
         # 群れは作品の木の一番上の作品に置く
-        org, branch, rival, lonely, league = (SocialGroup(name=name, kind="組", story_id=work.id, text="")
-                                              for name in ("裏の組", "腕の組", "表の組", "誰もいない組", "組の会"))
-        s.add_all([org, branch, rival, lonely, league])
+        org, branch, rival, lonely, league, watch, patron = (
+            SocialGroup(name=name, kind="組", story_id=work.id, text="")
+            for name in ("裏の組", "腕の組", "表の組", "誰もいない組", "組の会", "見張りの組", "表の組の元締め"))
+        s.add_all([org, branch, rival, lonely, league, watch, patron])
         s.flush()
         branch.parents = [SocialGroupParent(parent_social_group_id=org.id, member_role="腕の者")]
+        # 章の人物のいない群れも、出す群れと上下・線でつながれば関連の群れとして出し、その上の群れもたどる
+        watch.parents = [SocialGroupParent(parent_social_group_id=org.id)]
+        rival.parents = [SocialGroupParent(parent_social_group_id=patron.id)]
+        s.add_all([SocialGroupTie(social_group_1_id=org.id, social_group_2_id=rival.id, relation="縄張り争い", stance="敵"),
+                   # 章の前に切れた線は使わない
+                   SocialGroupTie(social_group_1_id=lonely.id, social_group_2_id=org.id, relation="昔の取引",
+                                  end="1199/01/01")])
         # 章の人物がじかにいなくても、上の群れは木の頭として出す
         org.parents = [SocialGroupParent(parent_social_group_id=league.id)]
 
@@ -294,7 +302,8 @@ def test_chapter_groups(client):
         s.commit()
         ids = {"chapter": chapter.id, "other": other.id, "org": org.id, "head": head.id, "arm": arm.id,
                "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id,
-               "branch": branch.id, "league": league.id, "elder": elder.id}
+               "branch": branch.id, "league": league.id, "elder": elder.id, "rival": rival.id, "watch": watch.id,
+               "patron": patron.id, "lonely": lonely.id}
 
     response = client.get("/api/chapter_groups", params={"story_id": ids["chapter"]})
 
@@ -308,7 +317,15 @@ def test_chapter_groups(client):
     assert roles == {
         ids["org"]: {ids["head"]: "頭", ids["rookie"]: "下っ端", ids["absent"]: "帳の頭"},
         ids["branch"]: {ids["arm"]: "頭"},
-        ids["league"]: {ids["elder"]: "長"}}
+        ids["league"]: {ids["elder"]: "長"},
+        ids["rival"]: {}, ids["watch"]: {}, ids["patron"]: {}}
+    related = {group["group_id"]: group["related"] for group in body["groups"]}
+    assert {group_id for group_id, flag in related.items() if flag} == {ids["rival"], ids["watch"], ids["patron"]}
+    ties = {group["group_id"]: [{key: value for key, value in tie.items() if key != "tie_id"} for tie in group["ties"]]
+            for group in body["groups"]}
+    assert ties[ids["org"]] == [{"group_id": ids["rival"], "relation": "縄張り争い", "stance": "敵", "own": True}]
+    assert ties[ids["rival"]] == [{"group_id": ids["org"], "relation": "縄張り争い", "stance": "敵", "own": False}]
+    assert ties[ids["branch"]] == []
     ranks = {member["character_id"]: member["rank"] for group in body["groups"] for member in group["members"]}
     assert (ranks[ids["head"]], ranks[ids["rookie"]], ranks[ids["absent"]]) == (1, 3, None)
     parents = {group["group_id"]: group["parents"] for group in body["groups"]}
