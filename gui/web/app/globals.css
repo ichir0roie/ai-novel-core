@@ -971,7 +971,11 @@ summary .knowledge-item { display: inline-block; }
 .groups-arrows text { font-size: 0.85rem; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 /* 札の幅は中身に合わせ、狭すぎ・広すぎだけを抑える */
 .group-card { width: max-content; min-width: 200px; max-width: 320px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; }
-.group-card h2 { margin: 0 0 0.4rem; font-size: 1.05rem; cursor: pointer; }
+.group-card h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.group-head { padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 3px; }
+.group-head:hover { text-decoration: underline; text-underline-offset: 3px; }
+.group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.group-card.selected { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 .group-card p { margin: 0; }
 .group-kind { margin-left: 0.2em; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
 /* 関連の群れ(章の人物がいない群れ)は、枠を点線に、地を画面の地の色にし、見出しを薄くする。
@@ -1016,6 +1020,41 @@ summary .knowledge-item { display: inline-block; }
 .groups-side-head { position: sticky; top: 0; z-index: 2; background: var(--panel); padding-top: 1rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
 .groups-side-head .viz-head { align-items: center; }
 .groups-side-memberships { margin: 0 0 0.6rem; }
+/* 群れの欄: 来歴(成員が知る)は塗りの点、結んだプロット(作者の段取り)は白抜きの点で、一本の時間の線に並べる */
+.groups-side .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.group-flow-title { margin: 1.2rem 0 0.5rem; font-size: 0.95rem; }
+.groups-side-head + .group-flow-title, .status + .group-flow-title { margin-top: 0.2rem; }
+.group-flow-legend { list-style: none; margin: 0 0 0.8rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; color: var(--muted); font-size: 0.82rem; }
+.group-flow-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.group-flow-legend .group-flow-dot { margin-top: 0; width: 0.7rem; height: 0.7rem; }
+.group-flow-empty { margin: 0; max-width: 60ch; }
+.group-flow { list-style: none; margin: 0; padding: 0; }
+.group-flow-item { display: grid; grid-template-columns: 6.2rem 0.9rem minmax(0, 1fr); column-gap: 0.55rem; position: relative; padding-bottom: 0.8rem; }
+/* 点と点をつなぐ縦の線。最後の行では引かない */
+.group-flow-item:not(:last-child)::before { content: ""; position: absolute; left: calc(6.2rem + 0.55rem + 0.45rem - 1px); top: 0.95rem; bottom: -0.1rem; width: 2px; background: var(--line); }
+.group-flow-day { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; line-height: 1.5; white-space: nowrap; }
+.group-flow-dot { width: 0.9rem; height: 0.9rem; margin-top: 0.2rem; border-radius: 50%; box-sizing: border-box; position: relative; z-index: 1; }
+.group-flow-dot.history { background: var(--accent); }
+/* 塗りの点とは色だけでなく形でも分ける(白抜きの輪) */
+.group-flow-dot.plot { background: var(--panel); border: 2px solid var(--plot); box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px color-mix(in srgb, var(--plot) 45%, transparent); }
+.group-flow-body { min-width: 0; }
+.group-flow-text { margin: 0; white-space: pre-wrap; line-height: 1.5; max-width: 60ch; }
+.group-flow-meta { margin: 0.15rem 0 0; font-size: 0.82rem; }
+.group-flow-plot { padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--plot); text-underline-offset: 3px; line-height: 1.5; }
+.group-flow-plot:hover { color: var(--plot); }
+.group-flow-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.group-rules th { width: 4.5rem; }
+.group-rules tr.closed td, .group-rules tr.closed th { color: var(--muted); }
+.group-plan-hint { margin: -0.3rem 0 0.4rem; font-size: 0.82rem; }
+.group-plan { margin: 0; white-space: pre-wrap; line-height: 1.5; max-width: 60ch; padding-left: 0.7rem; border-left: 3px solid var(--line); }
+/* 欄が狭いときは日付を本文の上に置く */
+@container (max-width: 380px) {
+  .group-flow-item { grid-template-columns: 0.9rem minmax(0, 1fr); }
+  .group-flow-day { grid-column: 2; text-align: left; }
+  .group-flow-dot { grid-row: 1 / span 2; grid-column: 1; }
+  .group-flow-body { grid-column: 2; }
+  .group-flow-item:not(:last-child)::before { left: calc(0.45rem - 1px); }
+}
 /* 中身は、人物のモーダル(.character-sheet)の欄を縦に積む。欄ごとにはスクロールさせず、横の欄ごとスクロールする */
 .character-sheet.side { display: flex; flex-direction: column; gap: 1rem; }
 .character-sheet.side :is(.record-side, .record-text) { overflow: visible; padding-right: 0; }
@@ -1039,6 +1078,8 @@ summary .knowledge-item { display: inline-block; }
 /* ツールバーは一行に保つ(欄の開け閉めで左の段の幅が変わっても、高さが変わって木がずれないように)。入らなければ期間・件数を省く */
 .groups-main > .toolbar { flex-wrap: nowrap; }
 .groups-main > .toolbar > * { white-space: nowrap; flex-shrink: 0; }
+/* 欄を開いて左の段が狭くなったら、ツールバーは一行のまま横にスクロールさせて、絞り込みに手が届くようにする */
+.groups-page.with-side .groups-main > .toolbar { overflow-x: auto; scrollbar-width: thin; }
 .groups-main > .toolbar > .groups-shrink { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .groups-main > .toolbar label { display: inline-flex; align-items: center; gap: 0.35rem; }
 @media (max-width: 640px) {

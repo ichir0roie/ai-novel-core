@@ -15,7 +15,7 @@ import {
 import Modal from "@/components/Modal";
 import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/PlotPanel";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
-import ReferenceSelect, { invalidateOptions } from "@/components/ReferenceSelect";
+import ReferenceSelect, { invalidateOptions, useOptions } from "@/components/ReferenceSelect";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import {
   getOverview,
@@ -52,7 +52,7 @@ import {
   type View,
 } from "@/lib/timelineAxis";
 import { useRefresh } from "@/lib/refresh";
-import { selectedStoryId } from "@/lib/selectedStory";
+import { useRecentChapter } from "@/lib/recentChapter";
 import { cardUnder, useReplaceQuery, useScrollBox, useWarnBeforeUnload } from "@/lib/timelinePage";
 
 // 縮尺と詰め方・絞り込みを覚えておく localStorage のキー。話のタイムラインとは別に覚える
@@ -68,9 +68,10 @@ const ROOT_RANK = 100;
 // 札を描くとき上下に空ける幅(px)。続けて置いた札どうしが接して見えないようにし、その間に親子の線を通せるようにする
 const TREE_MARGIN = 2;
 
-// origin はプロットを、minSize は出来事を絞る
-type Filter = { origin: "all" | "ai" | "user"; minSize: number };
-const DEFAULT_FILTER: Filter = { origin: "all", minSize: 0 };
+// origin と groupId(その群れを結んだプロットだけ)はプロットを、minSize は出来事を絞る。
+// groupId は章ごとに選び直すので覚えない(別の章で開くと、何も出ないまま絞られて見える)
+type Filter = { origin: "all" | "ai" | "user"; minSize: number; groupId: number | null };
+const DEFAULT_FILTER: Filter = { origin: "all", minSize: 0, groupId: null };
 
 function savedFilter(): Filter {
   try {
@@ -78,6 +79,7 @@ function savedFilter(): Filter {
     return {
       origin: saved?.origin === "ai" || saved?.origin === "user" ? saved.origin : "all",
       minSize: Number.isFinite(saved?.minSize) ? Number(saved.minSize) : 0,
+      groupId: null,
     };
   } catch {
     return DEFAULT_FILTER;
@@ -380,17 +382,17 @@ export default function OverviewPage() {
   const changeFilter = (changes: Partial<Filter>) => {
     const next = { ...filter, ...changes };
     setFilter(next);
-    remember(FILTER_STORAGE_KEY, next);
+    remember(FILTER_STORAGE_KEY, { ...next, groupId: null });
   };
   const navigate = useReplaceQuery("/overview");
-  // 章を付けずに開いたら(Menu のリンクなど)、Menu の Story で選んでいる作品を開く。開いたあとに章を外したときは戻さない
-  const openedBare = useRef(false);
-  useEffect(() => {
-    if (openedBare.current) return;
-    openedBare.current = true;
-    const selected = selectedStoryId();
-    if (storyId === null && selected !== null) navigate({ story_id: selected });
-  }, [storyId, navigate]);
+  // 群れの絞り込みは章を変えたら外す
+  useEffect(() => setFilter((f) => (f.groupId === null ? f : { ...f, groupId: null })), [storyId]);
+  const groupOptions = useOptions(filter.groupId === null ? null : "social_group");
+  const groupLabel = (id: number) => T.nameId(groupOptions.find((o) => o.id === id)?.label ?? null, id);
+  useRecentChapter(
+    storyId,
+    useCallback((id: number) => navigate({ story_id: id }), [navigate]),
+  );
 
   useEffect(() => {
     if (storyId === null) return;
@@ -461,7 +463,9 @@ export default function OverviewPage() {
   const plots = useMemo(
     () =>
       (shown?.plots ?? []).filter(
-        (plot) => filter.origin === "all" || (filter.origin === "ai" ? plot.origin === "ai" : plot.origin !== "ai"),
+        (plot) =>
+          (filter.origin === "all" || (filter.origin === "ai" ? plot.origin === "ai" : plot.origin !== "ai")) &&
+          (filter.groupId === null || plot.social_group_ids.includes(filter.groupId)),
       ),
     [shown, filter],
   );
@@ -1418,9 +1422,27 @@ export default function OverviewPage() {
             onChange={(e) => changeFilter({ minSize: Math.max(0, Number(e.target.value) || 0) })}
           />
         </label>
+        <div className="hint timeline-filter">
+          {T.overview.group}
+          <ReferenceSelect
+            table="social_group"
+            value={filter.groupId}
+            nullable
+            onChange={(value) => changeFilter({ groupId: value })}
+            title={T.overview.groupHint}
+          />
+        </div>
       </div>
       {error && <div className="status error">{error}</div>}
       {message && !error && <div className="status ok">{message}</div>}
+      {data && filter.groupId !== null && plots.length === 0 && (
+        <div className="status info">
+          {T.overview.noGroupPlots(groupLabel(filter.groupId))}{" "}
+          <button type="button" onClick={() => changeFilter({ groupId: null })}>
+            {T.overview.clearGroup}
+          </button>
+        </div>
+      )}
       {storyId === null ? (
         <div className="status info">{T.overview.pickStory}</div>
       ) : !data || !scope ? (

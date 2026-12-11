@@ -3,14 +3,16 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PageHelp from "@/components/PageHelp";
+import ReferenceSelect from "@/components/ReferenceSelect";
 import CharacterSide from "@/components/groups/CharacterSide";
+import GroupSide from "@/components/groups/GroupSide";
 import GroupTree, { type Picked } from "@/components/groups/GroupTree";
 import { getChapterGroups, type ChapterGroups } from "@/lib/api";
 import { buildForest, inChapter, membersByGroup } from "@/lib/groupTree";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
-import { selectedStoryId } from "@/lib/selectedStory";
+import { useRecentChapter } from "@/lib/recentChapter";
 import { T } from "@/lib/text";
 import { useReplaceQuery } from "@/lib/timelinePage";
 
@@ -28,12 +30,22 @@ export default function GroupsPage() {
   const [castOnly, setCastOnly] = useState(false);
   const [showRelated, setShowRelated] = useState(true);
   const [picked, setPicked] = useState<Picked | null>(null);
+  // 人物の欄と群れの欄は、どちらか一つだけを出す
+  // 群れは URL(`?group=`)に持ち、プロットを開いて戻っても欄を開いたままにする
+  const pickedGroupId = Number(search.get("group")) || null;
+  const pickCharacter = (next: Picked | null) => (setPicked(next), next && pickedGroupId !== null && navigate({ group: null }));
+  const pickGroup = (next: number | null) => (navigate({ group: next }), next !== null && setPicked(null));
+  // × か Escape で閉じたら、押した札の名前へキーボードの位置を戻す
+  const closeGroup = useCallback(() => {
+    const groupId = pickedGroupId;
+    navigate({ group: null });
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-group-id="${groupId}"]`)?.focus());
+  }, [navigate, pickedGroupId]);
 
-  // 章を付けずに開いたら、Menu の Story で選んでいる作品を開く
-  useEffect(() => {
-    const story = selectedStoryId();
-    if (storyId === null && story !== null) navigate({ story_id: story });
-  }, [storyId, navigate]);
+  useRecentChapter(
+    storyId,
+    useCallback((id: number) => navigate({ story_id: id }), [navigate]),
+  );
 
   const load = useCallback(
     (id: number) =>
@@ -45,9 +57,9 @@ export default function GroupsPage() {
   );
 
   useEffect(() => {
-    if (storyId === null) return;
     setData(null);
     setPicked(null);
+    if (storyId === null) return;
     void load(storyId);
   }, [storyId, load]);
 
@@ -78,28 +90,37 @@ export default function GroupsPage() {
     if (error) return <div className="status error">{error}</div>;
     if (!data) return <div className="status info">{T.loading}</div>;
     if (data.groups.length === 0) return <div className="status info">{T.groups.noGroups}</div>;
-    return <GroupTree forest={forest} members={members} picked={picked} onPick={setPicked} onOpen={openPage} />;
+    return (
+      <GroupTree
+        forest={forest}
+        members={members}
+        picked={picked}
+        onPick={pickCharacter}
+        pickedGroupId={pickedGroupId}
+        onPickGroup={pickGroup}
+      />
+    );
   };
 
   return (
-    <div className={`page-fill viz groups-page ${character ? "with-side" : ""}`}>
+    <div className={`page-fill viz groups-page ${character || pickedGroupId !== null ? "with-side" : ""}`}>
       <PageTitle kind={T.groups.title} record={data?.chapter.name} />
       <div className="groups-main">
         <div className="toolbar">
           <h1 style={{ margin: 0 }}>{T.groups.title}</h1>
           <PageHelp page={T.groups.title} help={T.help.groups} />
+          <div className="hint timeline-filter">
+            {T.groups.chapter}
+            <ReferenceSelect
+              table="story"
+              value={storyId}
+              nullable
+              onChange={(value) => navigate({ story_id: value, group: null })}
+              title={T.groups.chapter}
+            />
+          </div>
           {data && (
             <>
-              <label className="hint">
-                {T.groups.chapter}{" "}
-                <select value={data.chapter.id} onChange={(e) => navigate({ story_id: Number(e.target.value) })}>
-                  {data.chapters.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {T.nameId(c.name, c.id)}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <span className="hint groups-shrink" title={period}>
                 {period}
               </span>
@@ -129,6 +150,9 @@ export default function GroupsPage() {
           onOpen={(e) => openPage(character.link, e)}
           onClose={close}
         />
+      )}
+      {data && pickedGroupId !== null && (
+        <GroupSide key={pickedGroupId} groupId={pickedGroupId} onOpen={openPage} onClose={closeGroup} />
       )}
     </div>
   );

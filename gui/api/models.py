@@ -203,6 +203,8 @@ class OverviewPlot(BaseModel):
     origin: str
     text: str
     character_ids: list[int]
+    # この筋で動く群れ(結んだ順)
+    social_group_ids: list[int]
 
 
 class OverviewCharacter(BaseModel):

@@ -82,7 +82,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 癖と思い込み(`character_nuance`) | `CommitCharacterNuance` | `UpdateCharacterNuance` | `DeleteCharacterNuance` | `ListCharacterNuances` |
 | [deprecated] 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
 | 話(`episode`) | `CommitEpisode`(`plot_id` のプロットから作る) | `CommitEpisode`(`id` と変える欄。本文・指示・視点だけ)・`ReviseEpisode`(本文だけ) | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。本文の履歴: `ReadEpisodeTextHistory`・`ReadEpisodeTextDiffs`。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
-| プロット(`plot`)・その登場人物(`plot_character`) | `CommitPlot` | `CommitPlot`(`id` と変える欄。話の題・時刻・作品・暦・プロットの文・場所・登場人物もここだけで書く) | `DeletePlot`(子のプロットか話が付いていれば止まる) | `ReadPlots`・`ReadPlotTextHistory`(直す前の文)・話の入口(`plot_text`・`location_id`・`character_ids`) |
+| プロット(`plot`)・その登場人物(`plot_character`)・その筋で動く群れ(`plot_social_group`) | `CommitPlot` | `CommitPlot`(`id` と変える欄。話の題・時刻・作品・暦・プロットの文・場所・登場人物・群れ(`social_group_ids`)もここだけで書く) | `DeletePlot`(子のプロットか話が付いていれば止まる) | `ReadPlots`・`ReadPlotTextHistory`(直す前の文)・話の入口(`plot_text`・`location_id`・`character_ids`) |
 | 話と出来事の結び(`episode_event`) | `LinkEpisodeEvents` | `LinkEpisodeEvents`(使い方) | `UnlinkEpisodeEvents` | `ReadEpisodeEvents`・`ReadEpisodeBrief`※ の「この話に結んだ出来事」 |
 | 話の手番のファイル | `AddIdeas` | | | `ReadStage`・`ReadKnowerGaps`(`tool.episode_session` から呼ぶ) |
 | 出来事(`event`) | `CommitEvent`※・`GenerateEvent`※・`CreateRandomEvent` | `UpdateEvent`※ | `DeleteEvent` | `ListEvents`・`ReadEvents` |
@@ -444,6 +444,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 - ルール(`social_group_norm`)は群れの id を持ち、縛られる人物と忠実度は結び(`characters`。`social_group_norm_character`)に置く。結びの行の無い人物には掛からない。言い回しの直しはルールの行を直し、閉じるのはルールがなくなったときだけ。所属を閉じても結びは別に読む(抜けても縛られるならしがらみとして残し、解けるなら同じ時刻で閉じる。`UpdateSocialGroupMember` が開いた結びを `open_bindings` で返す)
 - 強制度(ルール)と忠実度(結び)は 無・低・並・高・必 の段で、空なら並
 - 群れの来歴・所属の来歴・群れどうしの線(`social_group_tie`)は、知る相手の行の人物だけが知る。線は上下と同じく群れどうしの形なので、始まりが空なら前からあるものとして読み、いつ知ったかは知る相手の行の始まりで決まる
+- 群れの時期ごとの動きは三つの行に分けて置く。成員が知って動く狙い・決めた方針は群れの来歴(知る相手に、知っている成員を入れる。人物役は来歴を読んで動く)、成員を縛る決まりはルール、作者の段取り(先の動き・小競り合いの流れ)はプロットに書いて `CommitPlot` の `social_group_ids` で群れを結ぶ。プロットの結びは人物役・人物モードに渡らない(人物モードを動かすのは登場人物の結び)。GUI の群れの木(`/groups`)で群れを押すと、三つを時刻の順に並べて出す(`social_group/group_timeline.py`)。オーバービューは群れで絞れる
 - 群れに `end`(なくなった時刻)を付けると、その群れの開いた上下・所属(と役)・ルール(と結び)・線・見方の行も同じ時刻で閉じる
 - 読み方は `social_group/membership.py` に一つだけ持つ。所属は道でたどる: 入口は所属の行(始まりの決まった行)と住まい(領分の住人)、そこから `parents` を上へ。領分を持つ群れへは、その領分に住んでいるときだけ進み、住んでいなければ道はそこで止まる(家を村の下に置いても、村を出た人は村にも村の上の群れにも入らない)。その時刻にない群れでも止まる。群れ × 人物で一人にまとめ、役は道ごとに残す。じかの所属の行に役のある群れには、下の群れからたどった役を足さない(隊長が下の隊を通って「隊員」にもならない)
 - 人物役(`knowledge_of`)には「属する群れ」(芯・気風・自分の役・序列・内輪・結びのあるルールと守り具合・知っている来歴と線・じかに属する群れのすぐ下の群れ)、「属していない群れのルールで、縛られているもの」、「知っている群れ(外から)」(呼び名・表の姿・外からの見方)を渡し、知っている人物には相手の所属のうち知っているもの(入口の所属の行の知る相手に入っているか、住人としての役)を添える。語り部の舞台(`stage_of`)には登場人物の所属を全部添える

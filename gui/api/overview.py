@@ -65,7 +65,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
                 for episode in found if episode.start is not None]
 
     found_plots = s.scalars(
-        select(Plot).options(selectinload(Plot.parent_links), selectinload(Plot.plot_characters), selectinload(Plot.episode),
+        select(Plot).options(selectinload(Plot.parent_links), selectinload(Plot.plot_characters),
+                             selectinload(Plot.plot_social_groups), selectinload(Plot.episode),
                              joinedload(Plot.location))
         .where(Plot.start.is_not(None), Plot.start <= until, func.coalesce(Plot.end, Plot.start) >= since)
         .order_by(Plot.start, Plot.id).execution_options(populate_existing=True)).all()
@@ -77,7 +78,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
             parent_plot_ids=[link.parent_plot_id for link in plot.parent_links], episode_id=None if plot.episode is None else plot.episode.id,
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
             location_name=None if plot.location is None else plot.location.name, origin=plot.origin, text=plot.text,
-            character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned]))
+            character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned],
+            social_group_ids=[link.social_group_id for link in plot.plot_social_groups]))
 
     events = s.scalars(
         select(Event).options(selectinload(Event.event_characters), joinedload(Event.location))

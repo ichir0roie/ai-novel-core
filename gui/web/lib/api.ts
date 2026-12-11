@@ -255,6 +255,8 @@ export type ChapterGroups = components["schemas"]["ChapterGroups"];
 export type ChapterGroup = components["schemas"]["Group"];
 export type ChapterCharacter = components["schemas"]["ChapterCharacter"];
 export const getChapterGroups = (storyId: number) => api<ChapterGroups>(`/api/chapter_groups?story_id=${storyId}`);
+export type GroupTimeline = components["schemas"]["GroupTimeline"];
+export const getGroupTimeline = (groupId: number) => api<GroupTimeline>(`/api/group_timeline?social_group_id=${groupId}`);
 
 export type CharacterLocationsResponse = components["schemas"]["CharacterLocationsResponse"];
 

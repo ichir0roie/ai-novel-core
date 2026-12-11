@@ -1244,6 +1244,8 @@ class Plot(OriginMixin, TextBase):
     location: Mapped[Location | None] = relationship(lazy="noload")
     plot_characters: Mapped[list["PlotCharacter"]] = relationship(
         back_populates="plot", lazy="noload", cascade="all, delete-orphan", order_by="PlotCharacter.id")
+    plot_social_groups: Mapped[list["PlotSocialGroup"]] = relationship(
+        back_populates="plot", lazy="noload", cascade="all, delete-orphan", order_by="PlotSocialGroup.id")
     # 上位のプロット(このプロットを含む大きな流れ)への結び。一つの場面がいくつかの流れに属することもある
     parent_links: Mapped[list["PlotLink"]] = relationship(
         foreign_keys="PlotLink.child_plot_id", lazy="noload", viewonly=True, order_by="PlotLink.id")
@@ -1278,6 +1280,22 @@ class PlotCharacter(OriginMixin, Base):
 
     plot: Mapped["Plot"] = relationship(back_populates="plot_characters", lazy="noload")
     character: Mapped["Character"] = relationship(lazy="noload")
+
+
+class PlotSocialGroup(OriginMixin, Base):
+    """プロットと、その筋で動く群れの結び。群れの時期ごとの動き(作者の段取り)を、群れの画面とオーバービューから引くのに使う。
+    結んでも、成員の人物役・人物モードには渡らない(成員が知って動く狙いは群れの来歴に書く)。"""
+
+    __tablename__ = "plot_social_group"
+    __table_args__ = (UniqueConstraint("plot_id", "social_group_id"),)
+
+    # どちらを消しても結びが残らないよう db で消す
+    plot_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, sort_order=100)
+    social_group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("social_group.id", ondelete="CASCADE"), index=True, nullable=False, sort_order=110)
+
+    plot: Mapped["Plot"] = relationship(back_populates="plot_social_groups", lazy="noload")
 
 
 class PlotTextHistory(Base):

@@ -332,6 +332,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/group_timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Group Timeline
+         * @description 群れ一つの来歴・ルール・結んだプロットを時刻の順に返す。群れの木(`/groups`)で群れを押したときの横の欄が出す
+         */
+        get: operations["group_timeline_api_group_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/character_locations": {
         parameters: {
             query?: never;
@@ -625,6 +645,25 @@ export interface components {
             /** Own */
             own: boolean;
         };
+        /** GroupTimeline */
+        GroupTimeline: {
+            /** Group Id */
+            group_id: number;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Link */
+            link: string;
+            /** Plot */
+            plot: string | null;
+            /** Histories */
+            histories: components["schemas"]["TimelineHistory"][];
+            /** Norms */
+            norms: components["schemas"]["TimelineNorm"][];
+            /** Plots */
+            plots: components["schemas"]["TimelinePlot"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -814,6 +853,8 @@ export interface components {
             text: string;
             /** Character Ids */
             character_ids: number[];
+            /** Social Group Ids */
+            social_group_ids: number[];
         };
         /** OverviewResponse */
         OverviewResponse: {
@@ -1015,6 +1056,45 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        /** TimelineHistory */
+        TimelineHistory: {
+            /** History Id */
+            history_id: number;
+            /** Start */
+            start: string | null;
+            /** Description */
+            description: string;
+            /** Knowers */
+            knowers: string[];
+        };
+        /** TimelineNorm */
+        TimelineNorm: {
+            /** Norm Id */
+            norm_id: number;
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+        };
+        /** TimelinePlot */
+        TimelinePlot: {
+            /** Plot Id */
+            plot_id: number;
+            /** Name */
+            name: string;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /** Episode Id */
+            episode_id: number | null;
+            /** Link */
+            link: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1759,6 +1839,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterGroups"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    group_timeline_api_group_timeline_get: {
+        parameters: {
+            query: {
+                social_group_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupTimeline"];
                 };
             };
             /** @description Validation Error */

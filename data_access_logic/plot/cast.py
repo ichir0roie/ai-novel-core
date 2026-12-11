@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
-from db.schema import Character, Plot, PlotCharacter
+from db.schema import Character, Plot, PlotCharacter, PlotSocialGroup
 
 
 def cast_characters(plot: Plot | None) -> list[Character]:
@@ -22,7 +22,7 @@ def mentioned_in(plot: Plot | None) -> list[Character]:
     return [] if plot is None else [link.character for link in plot.plot_characters if link.mentioned]
 
 
-def _delete(s: Session, query: Select[PlotCharacter]) -> None:
+def _delete(s: Session, query: Select[PlotCharacter] | Select[PlotSocialGroup]) -> None:
     # 一行ずつ消して、守り(`db/guard.py`)に AI の書き手が作者の結びを消すのを止めさせる
     for row in s.scalars(query).all():
         s.delete(row)
@@ -36,6 +36,13 @@ def set_characters(s: Session, plot_id: int, character_ids: list[int]) -> None:
         or_(PlotCharacter.mentioned.is_(False), PlotCharacter.character_id.in_(character_ids))))
     s.add_all([PlotCharacter(plot_id=plot_id, character_id=character_id)
                for character_id in dict.fromkeys(character_ids)])
+    s.flush()
+
+
+def set_social_groups(s: Session, plot_id: int, social_group_ids: list[int]) -> None:
+    """プロットの筋で動く群れを置き換える。"""
+    _delete(s, select(PlotSocialGroup).where(PlotSocialGroup.plot_id == plot_id))
+    s.add_all([PlotSocialGroup(plot_id=plot_id, social_group_id=group_id) for group_id in dict.fromkeys(social_group_ids)])
     s.flush()
 
 

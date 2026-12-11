@@ -30,7 +30,7 @@ AI_FORBIDDEN_TABLES = frozenset({
 # 人物モードが足す・直すこともできない表。プロットは作者と作者モードの AI が組み、人物は出来事で動く
 # 群れの形(群れ・上下・ルール・線・来歴・外からの見方)も作者側の構造なので、人物モードは書けない。所属・役・結び・知る相手は足せる
 AI_APPEND_FORBIDDEN_TABLES = frozenset({
-    "plot", "plot_link", "plot_character", "social_group", "social_group_parent", "social_group_norm", "social_group_tie",
+    "plot", "plot_link", "plot_character", "plot_social_group", "social_group", "social_group_parent", "social_group_norm", "social_group_tie",
     "social_group_tie_knower", "social_group_history", "social_group_history_knower", "social_group_view",
 })
 # 守らない表(本文から作り直す派生と、展開そのもの)。プロットの文の履歴は、作者モードの AI が自分のプロットを直したときにも
