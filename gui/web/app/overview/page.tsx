@@ -143,7 +143,7 @@ function toStoryCalendar(form: Rec, storyId: number, calendar: Calendar | null):
   return convertForWrite(form, ["start", "end"], calendar, { story_id: storyId });
 }
 
-// 札。プロット(話の付いたプロットは話として青く)と出来事を一つの列に、親の右に子を置いて並べる。key は種類と id(`pl12`・`ev9`)
+// 札。プロット(話の付いたプロットは、本文があれば黄、投稿していれば青)と出来事を一つの列に、親の右に子を置いて並べる。key は種類と id(`pl12`・`ev9`)
 type Card = { key: string; start: string; end: string | null };
 type Node = (Card & { kind: "plot"; item: OverviewPlot }) | (Card & { kind: "event"; item: OverviewEvent });
 const plotKey = (id: number) => `pl${id}`;
@@ -781,7 +781,7 @@ export default function OverviewPage() {
     });
   };
 
-  /** 話の付かないプロットから話を作る。題・時刻はプロットのもの(作った話は青い札になる) */
+  /** 話の付かないプロットから話を作る。題・時刻はプロットのもの(作った話は本文を書くまで緑の札のまま) */
   const createEpisodeOf = async (plotId: number) => {
     await withPlotSaving(async () => {
       const [created, fresh] = await trackSaving(
@@ -1087,7 +1087,7 @@ export default function OverviewPage() {
   });
 
   /**
-   * 札の列。プロット(緑。話の付いたプロットは話として青)の右に子のプロット、話の右に結んだ出来事(灰)を置き、親子の線を引く。
+   * 札の列。プロット(緑。話の付いたプロットは、本文があれば黄、投稿していれば青)の右に子のプロット、話の右に結んだ出来事(灰)を置き、親子の線を引く。
    * プロットは札ごと・上端・下端を動かして時刻を変え(話の付いたプロットなら話の時刻も)、左右の丸点から線を引いて親子を結び、
    * プロットどうしの線を押して外す。話の付かないプロットを押すと名前と本文を直すモーダル、話の付いたプロットを押すと右の枠に話を、
    * 出来事を押すと読むだけのモーダルを開く。空いた所を押すとプロットを足す
@@ -1114,7 +1114,7 @@ export default function OverviewPage() {
           className={[
             "timeline-item",
             "overview-plot",
-            plot.episode_id !== null ? "with-episode" : "",
+            plot.episode_posted ? "posted" : plot.episode_written ? "unposted" : "",
             plot.end ? "" : "point",
             plot.in_story ? "" : "overview-other-plot",
             plotEdit?.id === plot.id ? "selected" : "",
@@ -1246,7 +1246,7 @@ export default function OverviewPage() {
               className={[
                 "overview-long-row",
                 plot ? "plot" : "event",
-                plot && plot.episode_id !== null ? "with-episode" : "",
+                plot?.episode_posted ? "posted" : plot?.episode_written ? "unposted" : "",
                 plot && !plot.in_story ? "other" : "",
                 plot && pending.has(plot.id) ? "changed" : "",
                 (plot ? plotEdit?.id === id : selected?.id === id) ? "selected" : "",

@@ -2415,6 +2415,14 @@
             ],
             "title": "Episode Id"
           },
+          "episode_written": {
+            "type": "boolean",
+            "title": "Episode Written"
+          },
+          "episode_posted": {
+            "type": "boolean",
+            "title": "Episode Posted"
+          },
           "story_id": {
             "type": "integer",
             "title": "Story Id"
@@ -2465,6 +2473,8 @@
           "end",
           "parent_plot_ids",
           "episode_id",
+          "episode_written",
+          "episode_posted",
           "story_id",
           "in_story",
           "location_name",

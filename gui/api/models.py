@@ -197,6 +197,9 @@ class OverviewPlot(BaseModel):
     parent_plot_ids: list[int]
     # プロットから作った話(話とプロットは一対一。話の題はプロットの名前)
     episode_id: int | None
+    # 話に本文があるか・小説家になろうに投稿したか(札の色を分ける)
+    episode_written: bool
+    episode_posted: bool
     story_id: int
     in_story: bool
     location_name: str | None

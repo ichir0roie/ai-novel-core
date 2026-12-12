@@ -11,6 +11,7 @@
   --chip: #ecebe6;
   --plot: #2f9a48;
   --episode: #2f6fb5;
+  --written: #d99a0b;
   --font: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
   --mono: "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -29,6 +30,7 @@
     --chip: #2a2c30;
     --plot: #63c37a;
     --episode: #6aa5e6;
+    --written: #e6b740;
   }
 }
 
@@ -814,9 +816,10 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   position: absolute; z-index: 4; display: flex; gap: 0.4rem; align-items: center; padding: 0.3rem 0.5rem; transform: translate(8px, 8px);
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); white-space: nowrap; cursor: default;
 }
-/* プロットは緑、話の付いたプロット(話)は青、出来事は灰。ほかの作品のプロットは薄くする */
+/* プロットは緑、本文を書いた話は黄、投稿した話は青、出来事は灰(本文の無い話はプロットと同じ緑)。ほかの作品のプロットは薄くする */
 .timeline-item.overview-plot { background: color-mix(in srgb, var(--plot) 24%, var(--panel)); border-color: var(--plot); }
-.timeline-item.overview-plot.with-episode { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
+.timeline-item.overview-plot.unposted { background: color-mix(in srgb, var(--written) 28%, var(--panel)); border-color: var(--written); }
+.timeline-item.overview-plot.posted { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
 .timeline-item.overview-plot.changed { border-color: var(--danger); }
 /* プロットの名前は省かずに折り返す(札の高さは画面が行の数だけ取る) */
 .overview-tree .overview-plot .timeline-text { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
@@ -864,7 +867,8 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
   background: color-mix(in srgb, var(--muted) 14%, var(--panel)); color: var(--muted);
 }
 .overview-long-row.plot { background: color-mix(in srgb, var(--plot) 24%, var(--panel)); border-color: var(--plot); color: inherit; }
-.overview-long-row.plot.with-episode { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
+.overview-long-row.plot.unposted { background: color-mix(in srgb, var(--written) 28%, var(--panel)); border-color: var(--written); }
+.overview-long-row.plot.posted { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
 .overview-long-row.other { opacity: 0.6; }
 .overview-long-row.changed { border-color: var(--danger); }
 .overview-long-row.selected { box-shadow: 0 0 0 2px var(--accent); }

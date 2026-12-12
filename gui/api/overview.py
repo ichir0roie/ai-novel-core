@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from data_access_logic.query import common_query
-from db.schema import Character, Episode, EpisodeEvent, Event, Expansion, Plot, Story
+from db.schema import Character, Episode, EpisodeEvent, Event, Expansion, NarouPart, Plot, Story
 from db.stamp import Stamp
 from gui.api.models import (
     OverviewCharacter, OverviewEpisode, OverviewEvent, OverviewPlot, OverviewResponse, OverviewSize,
@@ -70,12 +70,16 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
                              joinedload(Plot.location))
         .where(Plot.start.is_not(None), Plot.start <= until, func.coalesce(Plot.end, Plot.start) >= since)
         .order_by(Plot.start, Plot.id).execution_options(populate_existing=True)).all()
+    posted = set(s.scalars(select(NarouPart.episode_id).where(
+        NarouPart.episode_id.in_([plot.episode.id for plot in found_plots if plot.episode is not None]))).all())
     plots = []
     for plot in found_plots:
         assert plot.start is not None
         plots.append(OverviewPlot(
             id=plot.id, name=plot.name, start=str(plot.start), end=_text(plot.end),
             parent_plot_ids=[link.parent_plot_id for link in plot.parent_links], episode_id=None if plot.episode is None else plot.episode.id,
+            episode_written=plot.episode is not None and bool(plot.episode.main_text),
+            episode_posted=plot.episode is not None and plot.episode.id in posted,
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
             location_name=None if plot.location is None else plot.location.name, origin=plot.origin, text=plot.text,
             character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned],

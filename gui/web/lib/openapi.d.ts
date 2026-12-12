@@ -841,6 +841,10 @@ export interface components {
             parent_plot_ids: number[];
             /** Episode Id */
             episode_id: number | null;
+            /** Episode Written */
+            episode_written: boolean;
+            /** Episode Posted */
+            episode_posted: boolean;
             /** Story Id */
             story_id: number;
             /** In Story */
