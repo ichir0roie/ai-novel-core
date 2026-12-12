@@ -1,12 +1,10 @@
 """人物モードの一日の記録を、毎日行として積まずに整理して入れる(続いている出来事を延ばす・最近の思いの強さを直す)。"""
-import pytest
 from sqlalchemy import select
 
 from data_access_logic.character.motivations import apply_changes
 from data_access_logic.character.record import MotivationChange
 from data_access_logic.expansion.act_models import DayOutcomeDraft, DaySaveForm
 from data_access_logic.expansion.acting import continuing_events, save_day
-from db.guard import ProtectedRowError
 from db.schema import CharacterMotivation, Event, EventCharacter, get_env_session
 from db.stamp import Stamp
 from db.writer import Writer, writing
@@ -48,12 +46,6 @@ def test_a_repeated_day_extends_the_continuing_event(world):
         assert sorted(linked) == sorted([taro, hanako])
 
 
-def test_ai_append_cannot_rewrite_an_author_event(world):
-    with get_env_session() as s, s.begin(), writing(Writer.AI_APPEND):
-        event = s.get_one(Event, world.event_id)
-        event.text = "書き換え"
-        with pytest.raises(ProtectedRowError):
-            s.flush()
 
 
 def test_recent_ai_motivation_changes_strength_in_place(world):
@@ -78,3 +70,38 @@ def test_recent_ai_motivation_changes_strength_in_place(world):
                                                            CharacterMotivation.text == "空き地へ通いたい")
                          .order_by(CharacterMotivation.start)).all()
         assert [(row.strength, row.end) for row in rows] == [(3, later), (4, None)]
+
+
+def test_a_new_thought_with_the_same_text_does_not_stack(world):
+    taro = world.character_ids[0]
+    text = "川べりで石を拾いたい"
+    with get_env_session() as s, s.begin(), writing(Writer.AI_APPEND):
+        [row] = apply_changes(s, [MotivationChange(character_id=taro, motivation_id=None, strength=2, text=text),
+                                  MotivationChange(character_id=taro, motivation_id=None, strength=3, text=text)],
+                              [taro], _DAY1)
+        row_id = row.id
+    with get_env_session() as s, s.begin(), writing(Writer.AI_APPEND):
+        # id を指さずに同じ文を返しても、効いている行の強さの変化になる
+        apply_changes(s, [MotivationChange(character_id=taro, motivation_id=None, strength=4, text=f" {text} ")],
+                      [taro], _DAY3)
+    with get_env_session() as s:
+        rows = s.scalars(select(CharacterMotivation).where(CharacterMotivation.character_id == taro,
+                                                           CharacterMotivation.text == text)).all()
+        assert [(row.id, row.strength, row.end) for row in rows] == [(row_id, 4, None)]
+
+
+def test_restating_a_thought_continues_it_with_the_new_text(world):
+    taro = world.character_ids[0]
+    with get_env_session() as s, s.begin(), writing(Writer.AI_APPEND):
+        [row] = apply_changes(s, [MotivationChange(character_id=taro, motivation_id=None, strength=3, text="祭りで太鼓を叩きたい")],
+                              [taro], _DAY1)
+        row_id = row.id
+    later = Stamp.parse("1201/04/01")
+    with get_env_session() as s, s.begin(), writing(Writer.AI_APPEND):
+        apply_changes(s, [MotivationChange(character_id=taro, motivation_id=row_id, strength=3,
+                                           text="祭りで太鼓を叩いて、置いていった兄を見返したい")], [taro], later)
+    with get_env_session() as s:
+        assert s.get_one(CharacterMotivation, row_id).end == later
+        [restated] = s.scalars(select(CharacterMotivation).where(
+            CharacterMotivation.character_id == taro, CharacterMotivation.text == "祭りで太鼓を叩いて、置いていった兄を見返したい")).all()
+        assert (restated.start, restated.strength, restated.end) == (later, 3, None)

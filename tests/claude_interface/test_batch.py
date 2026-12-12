@@ -7,10 +7,8 @@ from data_access_logic.character.read_character import ReadCharacter
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.story.form import StoryUpdateForm
 from data_access_logic.story.update_story import UpdateStory
-from db.guard import ProtectedRowError
 from db.schema import Episode, Event, Story, get_env_session
 from db.stamp import Stamp
-from db.writer import writing
 
 
 def _request(entrance: str, **args) -> BatchRequest:
@@ -58,10 +56,6 @@ def test_batch_rejects_entrances_outside_its_list_and_bad_args(world):
         RunBatch(requests=[_request("character.delete_history.DeleteCharacterHistory", row_id=1)]).run()
 
 
-def test_batch_keeps_the_writer_guard(shown, world):
-    dated = shown(ReadCharacter(character_id=world.character_ids[0]))["histories"][0]
-    with pytest.raises(ProtectedRowError, match=r"requests\[0\]"), writing("ai_append"):
-        RunBatch(requests=[_request("character.delete_history.DeleteCharacterHistory", history_id=dated["id"])]).run()
 
 
 def test_batch_updates_plots_and_events_without_ai(shown, world, mock_ai):

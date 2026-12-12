@@ -23,7 +23,6 @@ def mentioned_in(plot: Plot | None) -> list[Character]:
 
 
 def _delete(s: Session, query: Select[PlotCharacter] | Select[PlotSocialGroup]) -> None:
-    # 一行ずつ消して、守り(`db/guard.py`)に AI の書き手が作者の結びを消すのを止めさせる
     for row in s.scalars(query).all():
         s.delete(row)
     s.flush()

@@ -138,10 +138,10 @@ def test_episode_records_do_not_write_its_plot(client, world):
 
 
 def test_plot_is_written_by_the_author_writers(client, world, monkeypatch: pytest.MonkeyPatch):
-    """プロットの本文は、画面からも web のセッションからも書ける。AI の書き手のヘッダを付けた要求は、作者のプロットに触れない。"""
+    """プロットの本文は、画面からも web のセッションからも、AI の書き手のヘッダを付けた要求からも書ける。"""
     assert _patch_plot(client, world, "画面で書いたプロット").status_code == 200
     assert _patch_plot(client, world, "流れが書いたプロット", {"x-novel-generated": "1"}).status_code == 200
-    assert _patch_plot(client, world, "AI が書いたプロット", {"x-novel-writer": "ai"}).status_code == 403
+    assert _patch_plot(client, world, "AI が書いたプロット", {"x-novel-writer": "ai"}).status_code == 200
 
     monkeypatch.setattr(api_app, "_API_KEYS", {"gui": "gui-key", "web": "web-key"})
     assert _patch_plot(client, world, "画面の鍵で書いたプロット", {"x-novel-api-key": "gui-key"}).status_code == 200

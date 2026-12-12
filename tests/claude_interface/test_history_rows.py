@@ -27,12 +27,10 @@ from data_access_logic.location.delete_history import DeleteLocationHistory
 from data_access_logic.location.form import LocationHistoryChange
 from data_access_logic.location.record import LocationHistoryRow
 from data_access_logic.location.update_history import UpdateLocationHistory
-from db.guard import ProtectedRowError
 from db.schema import (
-    Character, CharacterHistory, CharacterHistoryKnower, CharacterRelationHistory, CharacterSpeech, IdeaHistory,
+    CharacterHistoryKnower, CharacterRelationHistory, CharacterSpeech, IdeaHistory,
     LocationHistory, get_env_session,
 )
-from db.writer import writing
 from gui.api import interface
 
 
@@ -141,13 +139,6 @@ def test_delete_entrances_remove_one_row_with_its_knowers(shown, world):
         assert s.get(IdeaHistory, idea_row_id) is None
 
 
-def test_append_writer_cannot_rewrite_an_author_row(world):
-    with get_env_session() as s:
-        row_id = s.get_one(Character, world.character_ids[0]).histories[0].id
-    with pytest.raises(ProtectedRowError), writing("ai_append"):
-        UpdateCharacterHistory(history_id=row_id, history=CharacterHistoryChange(description="書き換え")).run()
-    with get_env_session() as s:
-        assert s.get_one(CharacterHistory, row_id).description != "書き換え"
 
 
 def _speeches(world) -> list[int]:

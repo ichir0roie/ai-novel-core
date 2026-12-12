@@ -29,7 +29,6 @@ from data_access_logic.map.story_route import StoryRoute
 from data_access_logic.social_group.chapter_groups import ChapterGroups
 from data_access_logic.social_group.group_timeline import GroupTimeline
 from db import story_scope, writer
-from db.guard import ProtectedRowError
 from db.schema import engine, get_env_session
 from gui.api import interface
 from gui.api.models import (
@@ -143,11 +142,6 @@ async def _unknown_record(_request: Request, error: UnknownRecordError):
 
 @app.exception_handler(interface.ClaudeEntranceForbidden)
 async def _claude_forbidden(_request: Request, error: interface.ClaudeEntranceForbidden):
-    return JSONResponse(status_code=403, content={"detail": str(error)})
-
-
-@app.exception_handler(ProtectedRowError)
-async def _protected_row(_request: Request, error: ProtectedRowError):
     return JSONResponse(status_code=403, content={"detail": str(error)})
 
 

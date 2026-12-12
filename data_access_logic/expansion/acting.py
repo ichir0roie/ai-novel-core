@@ -1,6 +1,6 @@
 """人物モード(`SimulateDay`)の db だけの処理。段(`expansion/steps.py`)が呼ぶ。
 
-人物モードは書き手 `ai_append` で書くので、足すことと、`end` で終わりを付けることだけをする(`db/guard.py`)。
+人物モードは書き手 `ai_append` で書く(足した行の出自は ai になる。`db/origin.py`)。
 """
 from __future__ import annotations
 

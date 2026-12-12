@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """書き込みの書き手(誰の手で書くか)と、展開(`expansion`)の id を、呼び出しの文脈として持つ。
 
-守り(`db/guard.py`)は書き込むたびにここを読み、足した行の出自を決め、書き手に許されない直し・消しを止める。
+`db/origin.py` は書き込むたびにここを読み、足した行の出自を決める。どの書き手も、どの行も書ける(出自は記録だけ)。
 web のセッションは段・入口を API で回すので、同じ値をヘッダ(`HEADERS`)で運び、API の側で `writing` に戻す。
 """
 from __future__ import annotations
@@ -14,11 +14,11 @@ from dataclasses import dataclass, replace
 
 
 class Writer(enum.StrEnum):
-    # 作者(画面、作者が確かめて確定する Claude のセッション)。どの行も直せる
+    # 作者(画面、作者が確かめて確定する Claude のセッション)。足した行の出自は user
     USER = "user"
-    # 作者モードの展開。出自が ai の行だけを直せる・消せる
+    # 作者モードの展開。足した行の出自は ai
     AI = "ai"
-    # 人物モード。足すことと、`end` で終わりを付ける(空なら入れ、入っていれば早める)ことだけ
+    # 人物モード。足した行の出自は ai
     AI_APPEND = "ai_append"
 
 
@@ -29,7 +29,7 @@ class Writing:
     expansion_id: int | None = None
     # AI が作者の確かめを経ずに生んだ行を書いている(AI の生成の流れ)。足した行の出自を ai にし、作者の行に書いても出自を変えない
     generated: bool = False
-    # 画面に出る中身を変えない書き直し。出自を変えず、守りも通さない
+    # 画面に出る中身を変えない書き直し。出自を変えない
     rewriting: bool = False
 
     @property
@@ -72,7 +72,7 @@ def generated() -> Iterator[Writing]:
 
 @contextmanager
 def rewriting() -> Iterator[Writing]:
-    """画面に出る中身を変えない書き直し(暦の読み替え、行を作品に置くこと)。出自を変えず、守りも通さない。
+    """画面に出る中身を変えない書き直し(暦の読み替え、行を作品に置くこと)。出自を変えない。
     書き出し(flush)までこの中で行う。"""
     token = _writing.set(Writing(rewriting=True))
     try:

@@ -50,7 +50,6 @@ def plot_chain(s: Session, plot_id: int, *options: ORMOption, with_self: bool = 
 
 def set_parents(s: Session, plot_id: int, parent_ids: list[int]) -> None:
     """親のプロットを置き換える。"""
-    # 一行ずつ消して、守り(`db/guard.py`)に AI の書き手が作者の結びを消すのを止めさせる
     for link in s.scalars(select(PlotLink).where(PlotLink.child_plot_id == plot_id)).all():
         s.delete(link)
     s.flush()

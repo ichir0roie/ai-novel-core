@@ -2,6 +2,7 @@
 
 強さが変わったら、前の行を変わった時刻で終え、同じ内容で新しい強さの行を足す。ただし AI が書いた行が
 `constants.MOTIVATION_MERGE_DAYS` 日のうちにまた変わったら、行を積まずにその行の強さを直す(日ごとの揺れで行が積もらないように)。
+新しい思いの文が、その時刻に効いている本人の行と同じなら、その行の増減として扱う(同じ思いの行を重ねない)。
 """
 from __future__ import annotations
 
@@ -54,6 +55,13 @@ def apply_changes(
                                f"人物 id={change.character_id} の行でないので捨てた")
                 continue
         text = (change.text or "").strip() or (previous.text if previous is not None else "")
+        if previous is None and text and change.strength:
+            # AI は今の思いを指さずに、同じ文を新しい思いとして書き直すことがある。行を重ねずにその行の増減にする
+            same = _same_thought(s, change.character_id, text, time, ended_ids)
+            if same is not None and same.start == time:
+                logger.warning(f"モチベーションの増減: 同じ時刻に足した思いと同じ文の思いを捨てた(人物 id={change.character_id})")
+                continue
+            previous = same
         if previous is None and (not text or not change.strength):
             logger.warning(f"モチベーションの増減: 内容か強さの無い新しい思いを捨てた(人物 id={change.character_id})")
             continue
@@ -73,3 +81,9 @@ def apply_changes(
             added.append(row)
     s.flush()
     return added
+
+
+def _same_thought(s: Session, character_id: int, text: str, time: Stamp, ended_ids: set[int]) -> CharacterMotivation | None:
+    """`time` に効いている本人の行のうち、文が同じもの。"""
+    rows = s.scalars(motivations_select([character_id], time)).all()
+    return next((row for row in rows if row.id not in ended_ids and row.text.strip() == text), None)

@@ -130,18 +130,18 @@ class Origin(enum.StrEnum):
 
 
 class OriginMixin:
-    """行の出自。書き込むときに守り(`db/guard.py`)が書き手(`db/writer.py`)から入れるので、コードから書かない。
+    """行の出自。書き込むときに `db/origin.py` が書き手(`db/writer.py`)から入れるので、コードから書かない。
 
-    AI の書き手は作者の行を直せない・消せない。作者が AI の行を直すと、その行は作者の行になる。
+    誰が書いたかの記録で、書き込みを止めることには使わない。作者が AI の行を直すと、その行は作者の行になる。
     """
 
     origin: Mapped[str] = mapped_column(
         String, nullable=False, default=Origin.USER.value, server_default=Origin.USER.value, index=True,
-        comment="出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない",
+        comment="出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない",
         sort_order=89990)
 
 
-# 画面・入口の欄で書かせない、守りが入れる列
+# 画面・入口の欄で書かせない、書き込むときに入る列
 MANAGED_COLUMNS = TIMESTAMP_COLUMNS | {"origin"}
 
 
@@ -273,7 +273,7 @@ class Event(OriginMixin, TextBase):
     location: Mapped[Location | None] = relationship(lazy="noload")
     expansion_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("expansion.id", ondelete="SET NULL"), index=True,
-        comment="足した展開。展開の中で足すと守り(`db/guard.py`)が入れるので、コードから書かない", sort_order=250)
+        comment="足した展開。展開の中で足すと `db/origin.py` が入れるので、コードから書かない", sort_order=250)
 
     # 行動もここに入る(人物の行動に別表は無い)。誰の行動かは
     # event_character(中間テーブル、多対多)が持つ。空なら
@@ -2009,11 +2009,11 @@ class CharacterDay(OriginMixin, Base):
         comment="その夜に眠った時刻(その日の一時間の番号。一日の時間の数以上なら、日付が変わってから眠った)", sort_order=170)
 
 
-def _install_guard() -> None:
-    # 守りは表の定義を使うので、ここで読み込む(`db/guard.py` が `db.schema` を読むので、上で import すると輪になる)
-    from db import guard, text_history
+def _install_row_hooks() -> None:
+    # 出自と文の履歴は表の定義を使うので、ここで読み込む(`db/origin.py` が `db.schema` を読むので、上で import すると輪になる)
+    from db import origin, text_history
 
-    guard.install()
+    origin.install()
     text_history.install()
 
 
@@ -2102,4 +2102,4 @@ def get_env_session():
     return Session(engine)
 
 
-_install_guard()
+_install_row_hooks()

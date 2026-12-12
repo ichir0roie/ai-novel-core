@@ -21,7 +21,6 @@ from data_access_logic.entrance_args import built
 from data_access_logic.entrypoint import CommitEntrypoint, UnknownRecordError
 from data_access_logic.story.scope import HISTORY_MODELS, args_scope_in
 from db import story_scope
-from db.guard import ProtectedRowError
 
 # 呼べる入口。行を一つずつ足す・直す・消す入口だけにする。どれも db の書き込み(`execute`)だけを回し、話・出来事の確定のあとの
 # AI の段(ミーム・要約)は回さない(GUI の表の修正と同じ)
@@ -68,11 +67,11 @@ BATCH_ENTRANCES = frozenset({
 
 @contextmanager
 def _labelled(index: int, request: BatchRequest) -> Iterator[None]:
-    """どのリクエストで止まったかを、止まった理由の頭に付ける。守り・行の無いことは同じ型のまま上げる(API の 403・404)。"""
+    """どのリクエストで止まったかを、止まった理由の頭に付ける。行の無いことは同じ型のまま上げる(API の 404)。"""
     label = f"requests[{index}] {request.entrance}"
     try:
         yield
-    except (ProtectedRowError, UnknownRecordError) as error:
+    except UnknownRecordError as error:
         raise type(error)(f"{label}: {error}") from error
     except ValueError as error:
         raise ValueError(f"{label}: {error}") from error

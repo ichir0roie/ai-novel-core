@@ -20,10 +20,8 @@ from data_access_logic.knowers import KnowerRow
 from data_access_logic.location.append_history import AppendLocationHistory
 from data_access_logic.location.record import LocationHistoryRow
 from data_access_logic.world.search_world import SearchWorld
-from db.guard import ProtectedRowError
 from db.schema import (
-    Character, CharacterDay, CharacterHistory, CharacterHistoryKnower, Event, EventAction, Expansion, LocationHistory, Meme,
-    get_env_session,
+    Character, CharacterDay, CharacterHistory, CharacterHistoryKnower, Event, EventAction, Expansion, LocationHistory, get_env_session,
 )
 from db.stamp import Stamp
 from db.writer import writing
@@ -113,12 +111,6 @@ def test_append_entrances_add_one_row_without_touching_others(shown, world):
         AddKnower(table="character_history", row_id=added["id"], knower=KnowerRow(knower_id=character_id)).run()
 
 
-def test_append_writer_cannot_use_replacing_entrances(world):
-    from data_access_logic.character.form import CharacterUpdateForm
-    from data_access_logic.character.update_character import UpdateCharacter
-
-    with pytest.raises(ProtectedRowError), writing("ai_append"):
-        UpdateCharacter(CharacterUpdateForm(id=world.character_ids[0], histories=[])).run()
 
 
 def test_search_world_finds_rows_across_tables(shown, world):
@@ -139,18 +131,15 @@ def test_search_world_finds_rows_across_tables(shown, world):
     assert any(linked["table"] == "character" for linked in hit["linked"])
 
 
-def test_ai_writer_can_commit_events_without_touching_user_memes(shown, world, mock_ai):
-    """出来事の確定に続くミームの対づけ・種のまとめは、AI の書き手のあいだは作者のミーム・種を直さない。"""
+def test_ai_writer_commits_events_as_ai(shown, world, mock_ai):
     from data_access_logic.event.commit_event import CommitEvent
     from data_access_logic.event.form import EventCreateForm
 
     expansion_id = _start(shown)
-    with get_env_session() as s:
-        assert s.get_one(Meme, world.meme_id).anti_meme_id is None
     with writing("ai", expansion_id):
         record = CommitEvent(EventCreateForm(name="展開の出来事", time="1200/05/01", text="港で疫病が流行った",
                                              location_id=world.location_id)).run()
     assert isinstance(record, dict)
     with get_env_session() as s:
-        assert s.get_one(Event, record["id"]).origin == "ai"
-        assert s.get_one(Meme, world.meme_id).anti_meme_id is None
+        event = s.get_one(Event, record["id"])
+        assert (event.origin, event.expansion_id) == ("ai", expansion_id)

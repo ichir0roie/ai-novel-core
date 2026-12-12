@@ -107,7 +107,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -296,7 +296,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "location_id",
@@ -485,7 +485,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "parent_plot_ids",
@@ -689,7 +689,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "location_id",
@@ -1704,7 +1704,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -1882,7 +1882,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -2051,7 +2051,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -2210,7 +2210,7 @@
           "references": "expansion",
           "readonly": true,
           "create_only": false,
-          "comment": "足した展開。展開の中で足すと守り(`db/guard.py`)が入れるので、コードから書かない"
+          "comment": "足した展開。展開の中で足すと `db/origin.py` が入れるので、コードから書かない"
         },
         {
           "key": "end",
@@ -2240,7 +2240,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "character_ids",
@@ -2609,7 +2609,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -2778,7 +2778,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -2953,7 +2953,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -3022,7 +3022,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -3545,7 +3545,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -3813,7 +3813,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -4141,7 +4141,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -4391,7 +4391,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -4590,7 +4590,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。AI は user の行に触らない"
+          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",

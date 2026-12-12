@@ -20,7 +20,6 @@ class UnlinkEpisodeEvents(CommitEntrypoint):
 
     def execute(self, s: Session) -> list[EpisodeEventRecord]:
         episode = common_query.get_row(s, Episode, self.episode_id)
-        # 一行ずつ消して、守り(`db/guard.py`)に AI の書き手が作者の結びを外すのを止めさせる
         for row in s.scalars(select(EpisodeEvent).where(
                 EpisodeEvent.episode_id == episode.id, EpisodeEvent.event_id.in_(self.event_ids))).all():
             s.delete(row)

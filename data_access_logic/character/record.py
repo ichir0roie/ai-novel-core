@@ -205,11 +205,13 @@ class MotivationChange(BaseModel):
 
     character_id: int = Field(description="思いが生まれた・変わった・終わった人物の人物id。居合わせる人物の中からだけ選ぶ")
     motivation_id: int | None = Field(
-        description="強さが変わった・果たした・消えたモチベーションのid(その人物のモチベーションの中から)。新しく生まれた思いなら null")
+        description="強さが変わった・言い直した・果たした・消えたモチベーションのid(その人物のモチベーションの中から)。"
+                    "今のどの思いとも向きの違う、新しく生まれた思いだけ null")
     strength: int = Field(
-        ge=0, le=5, description="この出来事のあとの強さ。1〜5。果たした・消えたなら 0")
+        ge=0, le=5, description="この出来事のあとの強さ。1〜5。果たした・消えた・支えていた状況が無くなったなら 0")
     text: str | None = Field(
-        description="新しく生まれた思いの内容(何をしたいか・なぜか)。強さが変わっただけ・終わっただけなら null")
+        description="新しく生まれた思いか、言い直した思いの内容(何をしたいか・なぜか・その思いを支えている今の状況)。"
+                    "強さが変わっただけ・終わっただけなら null")
 
 
 class GeneratedCharacter(Material):
