@@ -44,7 +44,7 @@ with writing('ai', <展開id>):
 | 関わる行を引く | `world.search_world.SearchWorld` `{'words': [<語と言い換え>], 'story_id': …}` | |
 | 設定(アイデア) | `idea.resolve_ideas.ResolveIdeas`(当たらない語は候補として足す)・`CommitIdea` / `UpdateIdea`・呼び名を足すのは `idea.append_history.AppendIdeaHistory` | 人名・場所の名前は足さない |
 | プロット(筋) | `plot.commit_plot.CommitPlot`(足す・直す)・`plot.delete_plot.DeletePlot`・`plot.read_plots.ReadPlots`(作品のプロットを時刻の順に) | db だけの入口。筋の親のプロットを先に足し、場面は `parent_plot_ids` に親を並べて子にする(渡すと親をまるごと置き換える)。登場人物を結ぶと、人物モードはその時間をプロットの予定で埋める |
-| 人物 | `character.generate_character.GenerateCharacter`(`plot_text` に主張を渡す)・`CommitCharacter`・来歴を足すのは `character.append_history.AppendCharacterHistory`・来歴の行を一つ直すのは `character.update_history.UpdateCharacterHistory`(行の id で指す)・`UpdateCharacter`(配列はまるごと置き換わる。来歴の配列を渡すなら、時刻を渡さない `ReadCharacter` で今の行をすべて読んで渡す) | |
+| 人物 | `character.generate_character.GenerateCharacter`(`plot_text` に主張を渡す)・`CommitCharacter`・来歴を足すのは `character.append_history.AppendCharacterHistory`・来歴の行を一つ直すのは `character.update_history.UpdateCharacterHistory`(行の id で指す)・口調・性格などの期間ごとの行を一つ足す・直すのは `character.append_parameter.AppendCharacterParameter` / `character.update_parameter.UpdateCharacterParameter`(行の id は `ReadCharacter` の `parameters` の各行の `id`)、決まった居場所の行は `AppendCharacterRoutine` / `UpdateCharacterRoutine`・`UpdateCharacter`(配列はまるごと置き換わる。一行だけ変えるときは使わない) | |
 | 関係 | `CommitCharacterRelation`・来歴は `character.append_relation_history.AppendRelationHistory` | 間柄が変わるなら `end` で区切った新しい関係の行 |
 | 場所 | `CommitLocation`・来歴は `location.append_history.AppendLocationHistory` | |
 | 知る相手 | `character.add_knower.AddKnower` `{'table': '<来歴・呼び名の表>', 'row_id': …, 'knower': {'knower_id': …}}` | 秘密は人物だけを知る相手に |
@@ -86,7 +86,7 @@ with writing('ai', <展開id>), get_env_session() as s, s.begin():
 - 関係: `text` は時期を限らない芯だけ、起きたこと・変わったことは起きた時刻の来歴の行を足す(`data_access_logic/readme.md` の「関係の芯と来歴」)。間柄そのものが変わるなら、`end` で区切った新しい関係の行にする。関係の来歴に書いたことは、人物の来歴に繰り返さない
 - 設定: 無ければ `ResolveIdeas` / `CommitIdea`(話に出る語なら `AddIdeas`)で足す。作中の呼び名は来歴(`histories`)の行に書く
 - 場所: `text` は時期を限らない場所の姿だけ、起きたこと・変わったことは起きた時刻の来歴の行を足す(`data_access_logic/readme.md` の「場所の芯と来歴」)
-- 話の登場人物・場所: 話のプロットに `CommitPlot` の `character_ids`・`mentioned_character_ids`・`location_id`(登場人物はまるごと置き換わる)
+- 話の登場人物・場所: 話のプロットに `CommitPlot` の `character_ids`・`mentioned_character_ids`・`location_id`(登場人物は渡すとその並びに置き換わる)。一人ずつ足す・外すなら `LinkPlot` / `UnlinkPlot`
 
 ## 1. 作品を読み込む(「ex<作品id>」だけのとき)
 

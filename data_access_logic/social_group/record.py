@@ -12,9 +12,13 @@ from db.schema import PersonalityLevel
 
 
 class _ChildRow(Form):
-    """群れ・所属・ルールの子の行(親への外部キーは持たない)。"""
+    """群れ・所属・ルールの子の行(親への外部キーは持たない)。`id` は読み出しで入る。配列で渡すときは、入れれば今ある行をその id で指し、
+    空なら新しい行か、来歴は始まりの時刻、ほかは並びで当てる行(`db/child_lists.py`)。行を一つだけ足す・直す・消すなら、
+    配列を渡さず行ごとの入口(`AppendSocialGroupParent` など)を使う。"""
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: int | None = None
 
 
 class SocialGroupParentRow(_ChildRow):
@@ -29,9 +33,8 @@ class SocialGroupParentRow(_ChildRow):
 
 
 class _HistoryRow(_ChildRow):
-    """来歴の行。`id` を入れれば今ある行をその id で指す。空なら新しい行か、始まりの時刻で当てる行(`db/child_lists.py`)。"""
+    """来歴の行。"""
 
-    id: int | None = None
     # 起きた時刻。空なら時期が決まっていない(人物役には渡さない)
     start: Timestamp | None = None
     description: str = Field(min_length=1)

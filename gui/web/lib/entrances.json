@@ -64,6 +64,27 @@
       "writes": true
     },
     {
+      "id": "character.append_parameter.AppendCharacterParameter",
+      "area": "character",
+      "name": "AppendCharacterParameter",
+      "doc": "人物の性別・体格・口調・性格などの期間ごとの行(`character_parameter`)を一つ足す。今ある行には触れない。",
+      "params": [
+        {
+          "name": "character_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "parameter",
+          "required": true,
+          "default": null,
+          "annotation": "CharacterParameterRow"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "character.append_relation_history.AppendRelationHistory",
       "area": "character",
       "name": "AppendRelationHistory",
@@ -80,6 +101,27 @@
           "required": true,
           "default": null,
           "annotation": "CharacterRelationHistoryRow"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "character.append_routine.AppendCharacterRoutine",
+      "area": "character",
+      "name": "AppendCharacterRoutine",
+      "doc": "人物の決まった居場所(`character_routine`)の行を一つ足す。今ある行には触れない。",
+      "params": [
+        {
+          "name": "character_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "routine",
+          "required": true,
+          "default": null,
+          "annotation": "CharacterRoutineRow"
         }
       ],
       "writes": true
@@ -219,6 +261,21 @@
       "writes": true
     },
     {
+      "id": "character.delete_character_location.DeleteCharacterLocation",
+      "area": "character",
+      "name": "DeleteCharacterLocation",
+      "doc": "人物の居場所の行を一つ、id で指して消す。同じ人物のほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "character_location_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "character.delete_character_motivation.DeleteCharacterMotivation",
       "area": "character",
       "name": "DeleteCharacterMotivation",
@@ -294,6 +351,21 @@
       "writes": true
     },
     {
+      "id": "character.delete_parameter.DeleteCharacterParameter",
+      "area": "character",
+      "name": "DeleteCharacterParameter",
+      "doc": "人物の性別・体格・口調・性格などの期間ごとの行を一つ、id で指して消す。同じ人物のほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "character_parameter_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "character.delete_relation_history.DeleteRelationHistory",
       "area": "character",
       "name": "DeleteRelationHistory",
@@ -301,6 +373,21 @@
       "params": [
         {
           "name": "history_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "character.delete_routine.DeleteCharacterRoutine",
+      "area": "character",
+      "name": "DeleteCharacterRoutine",
+      "doc": "人物の決まった居場所の行を一つ、id で指して消す。同じ人物のほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "character_routine_id",
           "required": true,
           "default": null,
           "annotation": "int"
@@ -734,6 +821,27 @@
       "writes": true
     },
     {
+      "id": "character.update_parameter.UpdateCharacterParameter",
+      "area": "character",
+      "name": "UpdateCharacterParameter",
+      "doc": "人物の性別・体格・口調・性格などの期間ごとの行を一つ、id で指して直す。渡した欄だけを直し、同じ人物のほかの行には触れない。",
+      "params": [
+        {
+          "name": "character_parameter_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "parameter",
+          "required": true,
+          "default": null,
+          "annotation": "CharacterParameterChange"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "character.update_relation_history.UpdateRelationHistory",
       "area": "character",
       "name": "UpdateRelationHistory",
@@ -750,6 +858,27 @@
           "required": true,
           "default": null,
           "annotation": "CharacterRelationHistoryChange"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "character.update_routine.UpdateCharacterRoutine",
+      "area": "character",
+      "name": "UpdateCharacterRoutine",
+      "doc": "人物の決まった居場所の行を一つ、id で指して直す。渡した欄だけを直し、同じ人物のほかの行には触れない。",
+      "params": [
+        {
+          "name": "character_routine_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "routine",
+          "required": true,
+          "default": null,
+          "annotation": "CharacterRoutineChange"
         }
       ],
       "writes": true
@@ -1180,6 +1309,27 @@
       "writes": true
     },
     {
+      "id": "event.link_event_characters.LinkEventCharacters",
+      "area": "event",
+      "name": "LinkEventCharacters",
+      "doc": "出来事に当事者を足す。今の当事者には触れない(`UpdateEvent` のように今の当事者もまるごと渡さなくてよい)。もう当事者の人物は飛ばす。",
+      "params": [
+        {
+          "name": "event_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "character_ids",
+          "required": true,
+          "default": null,
+          "annotation": "list[int]"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "event.list_events.ListEvents",
       "area": "event",
       "name": "ListEvents",
@@ -1231,6 +1381,27 @@
         }
       ],
       "writes": false
+    },
+    {
+      "id": "event.unlink_event_characters.UnlinkEventCharacters",
+      "area": "event",
+      "name": "UnlinkEventCharacters",
+      "doc": "出来事から当事者を外す(人物そのものは消さない)。渡さなかった当事者には触れない。当事者でない人物は飛ばす。",
+      "params": [
+        {
+          "name": "event_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "character_ids",
+          "required": true,
+          "default": null,
+          "annotation": "list[int]"
+        }
+      ],
+      "writes": true
     },
     {
       "id": "event_seed.update_event_seed.UpdateEventSeed",
@@ -1787,6 +1958,45 @@
       "writes": true
     },
     {
+      "id": "plot.link_plot.LinkPlot",
+      "area": "plot",
+      "name": "LinkPlot",
+      "doc": "プロットに登場人物・名前だけ出る人物・その筋で動く群れ・親のプロットを足して結ぶ。今ある結びには触れない",
+      "params": [
+        {
+          "name": "plot_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "character_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        },
+        {
+          "name": "mentioned_character_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        },
+        {
+          "name": "social_group_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        },
+        {
+          "name": "parent_plot_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "plot.read_plot_text_history.ReadPlotTextHistory",
       "area": "plot",
       "name": "ReadPlotTextHistory",
@@ -1835,12 +2045,156 @@
       "writes": false
     },
     {
+      "id": "plot.unlink_plot.UnlinkPlot",
+      "area": "plot",
+      "name": "UnlinkPlot",
+      "doc": "プロットから登場人物・名前だけ出る人物・その筋で動く群れ・親のプロットの結びを外す(人物・群れ・プロットそのものは消さない)。",
+      "params": [
+        {
+          "name": "plot_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "character_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        },
+        {
+          "name": "mentioned_character_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        },
+        {
+          "name": "social_group_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        },
+        {
+          "name": "parent_plot_ids",
+          "required": false,
+          "default": null,
+          "annotation": "list[int] | None"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "review.list_pending_reviews.ListPendingReviews",
       "area": "review",
       "name": "ListPendingReviews",
       "doc": "ユーザの判断が要るものを一覧にする、claude が呼ぶ入口。db には書かない。",
       "params": [],
       "writes": false
+    },
+    {
+      "id": "social_group.append_history.AppendSocialGroupHistory",
+      "area": "social_group",
+      "name": "AppendSocialGroupHistory",
+      "doc": "群れの来歴の行を一つ足す。今ある行には触れない。知る相手を渡さなければ、だれも知らない。",
+      "params": [
+        {
+          "name": "social_group_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "history",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupHistoryRow"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.append_member_history.AppendSocialGroupMemberHistory",
+      "area": "social_group",
+      "name": "AppendSocialGroupMemberHistory",
+      "doc": "所属の来歴(功・背き・処分・貸し・借り)の行を一つ足す。今ある行には触れない。知る相手を渡さなければ所属の本人だけが知る。",
+      "params": [
+        {
+          "name": "social_group_member_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "history",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupMemberHistoryRow"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.append_member_term.AppendSocialGroupMemberTerm",
+      "area": "social_group",
+      "name": "AppendSocialGroupMemberTerm",
+      "doc": "所属の役と序列の行(`social_group_member_term`)を一つ足す。今ある行には触れない。役が変わったら、前の行に `end` を付け",
+      "params": [
+        {
+          "name": "social_group_member_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "term",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupMemberTermRow"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.append_norm_character.AppendSocialGroupNormCharacter",
+      "area": "social_group",
+      "name": "AppendSocialGroupNormCharacter",
+      "doc": "ルールと人物の結び(`social_group_norm_character`)の行を一つ足す。今ある結びには触れない。群れに入った人物を、今の成員と同じ",
+      "params": [
+        {
+          "name": "social_group_norm_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "character",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupNormCharacterRow"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.append_parent.AppendSocialGroupParent",
+      "area": "social_group",
+      "name": "AppendSocialGroupParent",
+      "doc": "群れの上下の行(`social_group_parent`)を一つ足す。今ある行には触れない。離反は前の行に `end` を付け(`UpdateSocialGroupParent`)、",
+      "params": [
+        {
+          "name": "social_group_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "parent",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupParentRow"
+        }
+      ],
+      "writes": true
     },
     {
       "id": "social_group.commit_social_group.CommitSocialGroup",
@@ -1913,6 +2267,81 @@
           "required": true,
           "default": null,
           "annotation": "SocialGroupViewCreateForm"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.delete_history.DeleteSocialGroupHistory",
+      "area": "social_group",
+      "name": "DeleteSocialGroupHistory",
+      "doc": "群れの来歴の行を一つ、id で指して消す。知る相手の行も消える。同じ群れのほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "history_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.delete_member_history.DeleteSocialGroupMemberHistory",
+      "area": "social_group",
+      "name": "DeleteSocialGroupMemberHistory",
+      "doc": "所属の来歴の行を一つ、id で指して消す。知る相手の行も消える。同じ所属のほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "history_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.delete_member_term.DeleteSocialGroupMemberTerm",
+      "area": "social_group",
+      "name": "DeleteSocialGroupMemberTerm",
+      "doc": "所属の役と序列の行を一つ、id で指して消す。同じ所属のほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "social_group_member_term_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.delete_norm_character.DeleteSocialGroupNormCharacter",
+      "area": "social_group",
+      "name": "DeleteSocialGroupNormCharacter",
+      "doc": "ルールと人物の結びの行を一つ、id で指して消す。同じルールのほかの結びには触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "social_group_norm_character_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.delete_parent.DeleteSocialGroupParent",
+      "area": "social_group",
+      "name": "DeleteSocialGroupParent",
+      "doc": "群れの上下の行を一つ、id で指して消す。同じ群れのほかの行には触れない。消した行を返す。",
+      "params": [
+        {
+          "name": "social_group_parent_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
         }
       ],
       "writes": true
@@ -2014,10 +2443,115 @@
       "writes": false
     },
     {
+      "id": "social_group.update_history.UpdateSocialGroupHistory",
+      "area": "social_group",
+      "name": "UpdateSocialGroupHistory",
+      "doc": "群れの来歴の行を一つ、id で指して直す。渡した欄だけを直し、同じ群れのほかの行には触れない。",
+      "params": [
+        {
+          "name": "history_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "history",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupHistoryChange"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.update_member_history.UpdateSocialGroupMemberHistory",
+      "area": "social_group",
+      "name": "UpdateSocialGroupMemberHistory",
+      "doc": "所属の来歴の行を一つ、id で指して直す。渡した欄だけを直し、同じ所属のほかの行には触れない。",
+      "params": [
+        {
+          "name": "history_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "history",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupMemberHistoryChange"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.update_member_term.UpdateSocialGroupMemberTerm",
+      "area": "social_group",
+      "name": "UpdateSocialGroupMemberTerm",
+      "doc": "所属の役と序列の行を一つ、id で指して直す。渡した欄だけを直し、同じ所属のほかの行には触れない。",
+      "params": [
+        {
+          "name": "social_group_member_term_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "term",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupMemberTermChange"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.update_norm_character.UpdateSocialGroupNormCharacter",
+      "area": "social_group",
+      "name": "UpdateSocialGroupNormCharacter",
+      "doc": "ルールと人物の結びの行を一つ、id で指して直す。渡した欄だけを直し、同じルールのほかの結びには触れない。",
+      "params": [
+        {
+          "name": "social_group_norm_character_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "character",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupNormCharacterChange"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "social_group.update_parent.UpdateSocialGroupParent",
+      "area": "social_group",
+      "name": "UpdateSocialGroupParent",
+      "doc": "群れの上下の行を一つ、id で指して直す。渡した欄だけを直し、同じ群れのほかの行には触れない。離れたときは `end` を付ける。",
+      "params": [
+        {
+          "name": "social_group_parent_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "parent",
+          "required": true,
+          "default": null,
+          "annotation": "SocialGroupParentChange"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "social_group.update_social_group.UpdateSocialGroup",
       "area": "social_group",
       "name": "UpdateSocialGroup",
-      "doc": "群れを直す。渡した欄だけを直し、`parents`・`histories` は渡せばまるごと置き換える。",
+      "doc": "群れを直す。渡した欄だけを直し、`parents`・`histories` は渡せばまるごと置き換える(一行だけなら `AppendSocialGroupParent`・",
       "params": [
         {
           "name": "group",
@@ -2032,7 +2566,7 @@
       "id": "social_group.update_social_group_member.UpdateSocialGroupMember",
       "area": "social_group",
       "name": "UpdateSocialGroupMember",
-      "doc": "所属を直す。渡した欄だけを直し、`terms`・`knowers`・`histories` は渡せばまるごと置き換える。`end` が付いていれば、その人物がまだ縛られているこの群れのルールの結びを `open_bindings` で返す(抜けても縛られるなら残し、解けるなら閉じる)。",
+      "doc": "所属を直す。渡した欄だけを直し、`terms`・`knowers`・`histories` は渡せばまるごと置き換える(一行だけなら",
       "params": [
         {
           "name": "member",
@@ -2047,7 +2581,7 @@
       "id": "social_group.update_social_group_norm.UpdateSocialGroupNorm",
       "area": "social_group",
       "name": "UpdateSocialGroupNorm",
-      "doc": "ルールを直す。言い回しの直しはこの行を直す(閉じて足さない)。`characters` は渡せばまるごと置き換える。",
+      "doc": "ルールを直す。言い回しの直しはこの行を直す(閉じて足さない)。`characters` は渡せばまるごと置き換える",
       "params": [
         {
           "name": "norm",

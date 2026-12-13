@@ -7,12 +7,18 @@ from db.schema import PersonalityLevel
 
 
 class _ChildRow(Form):
-    """人物の子の行(character_id は持たない。来歴でない行は id も持たず、配列の並びで決まる)。入口の引数とレスポンスの両方に使う。"""
+    """人物の子の行(character_id は持たない)。入口の引数とレスポンスの両方に使う。
+    `id` は読み出しで入る。配列で渡すときは、入れれば今ある行をその id で指し、空なら新しい行か、来歴は時刻、ほかは並びで当てる行
+    (`db/child_lists.py`)。行を一つだけ足す・直す・消すなら、配列を渡さず行ごとの入口(`AppendCharacterParameter` など)を使う。"""
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
 
+    id: int | None = None
 
-class CharacterParameterRow(_ChildRow):
+
+class CharacterParameterFields(Form):
+    """期間ごとの行(`character_parameter`)の欄。行(`CharacterParameterRow`)と、一行の直し(`CharacterParameterChange`)が使う。"""
+
     start: Timestamp | None = None
     family_name: str | None = None
     sex: str | None = None
@@ -44,6 +50,10 @@ class CharacterParameterRow(_ChildRow):
     libido: PersonalityLevel | None = None
 
 
+class CharacterParameterRow(_ChildRow, CharacterParameterFields):
+    pass
+
+
 class CharacterLocationRow(_ChildRow):
     location_id: int
     start: Timestamp | None = None
@@ -62,10 +72,7 @@ class CharacterRoutineRow(_ChildRow):
 
 
 class _HistoryRow(_ChildRow):
-    """来歴の行。`id` は読み出しで入る。配列で渡すときは、入れれば今ある行をその id で指し(時刻や並びで当てない)、空なら新しい行か、
-    時刻・並びで当てる行(`db/child_lists.py`)。"""
-
-    id: int | None = None
+    """来歴の行。"""
 
 
 class CharacterHistoryRow(_HistoryRow):

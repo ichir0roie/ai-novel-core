@@ -13,7 +13,8 @@ from db.schema import SocialGroupMember
 
 
 class UpdateSocialGroupMember(CommitEntrypoint):
-    """所属を直す。渡した欄だけを直し、`terms`・`knowers`・`histories` は渡せばまるごと置き換える。`end` が付いていれば、その人物がまだ縛られているこの群れのルールの結びを `open_bindings` で返す(抜けても縛られるなら残し、解けるなら閉じる)。"""
+    """所属を直す。渡した欄だけを直し、`terms`・`knowers`・`histories` は渡せばまるごと置き換える(一行だけなら
+    `AppendSocialGroupMemberTerm`・`UpdateSocialGroupMemberHistory`・`AddKnower` などの行ごとの入口)。`end` が付いていれば、その人物がまだ縛られているこの群れのルールの結びを `open_bindings` で返す(抜けても縛られるなら残し、解けるなら閉じる)。"""
 
     def __init__(self, member: SocialGroupMemberUpdateForm):
         self.member = member

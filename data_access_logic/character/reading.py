@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from data_access_logic.character.histories import histories_at
 from data_access_logic.character.models import CharacterParameterValues
 from data_access_logic.character.parameters import parameters_at
-from data_access_logic.character.record import CharacterHead, CharacterHistoryRow
+from data_access_logic.character.record import CharacterHead, CharacterHistoryRow, CharacterRoutineRow
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.event.reading import EventRowHead, events_of
 from data_access_logic.material import Material, Timestamp
@@ -37,6 +37,8 @@ class CharacterSheet(Material):
     plot: str | None = None
     # その時刻までに起きた来歴(時刻を渡さなければ、年の決まっていない行も含めてすべて)
     histories: list[CharacterHistoryRow]
+    # 人物モードで動かしていないときの決まった居場所の行(時刻で絞らない)。一行ずつ直すときの id もここで読む
+    routines: list[CharacterRoutineRow] = []
     location: LocationAt | None = None
     recent_events: list[SerializeAsAny[EventRowHead]]
 
@@ -74,6 +76,7 @@ def character_sheet(s: Session, character_id: int, until: Stamp | str | None = N
         principle=character.principle if text else None,
         plot=character.plot if text else None,
         histories=histories_at(character, time) if text else [],
+        routines=character.routines if text else [],
         location=_location_at(s, character_id, time if time is not None else Stamp.western(99999, 12, 31, 23, 59, 59)),
         recent_events=events_of(
             s, common_query.events_of_character_select, character_id, until=time, limit=count, text=text),

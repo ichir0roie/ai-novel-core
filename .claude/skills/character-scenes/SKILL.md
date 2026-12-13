@@ -138,6 +138,6 @@ description: 人物ごとの出来事を、二人の人物役(character-chat)に
    {'event': {'id': <出来事id>, 'text': Path('<scratchpad>/character-scenes/ev<出来事id>.txt').read_text(encoding='utf-8')}}
    ```
 
-   - 居合わせた人物が変わったときだけ `character_ids` を渡す(渡すと当事者をまるごと置き換えるので、残す人物も全員並べる)。時刻・場所を変えたときは `time`・`location_id` も渡す
+   - 居合わせた人物が変わったときは、本文と一緒に直すなら `character_ids` を渡す(渡すとその並びに置き換わるので、残す人物も全員並べる)。当事者だけが変わるなら `UpdateEvent` を回さず、`event.link_event_characters.LinkEventCharacters` / `event.unlink_event_characters.UnlinkEventCharacters`(`{'event_id': …, 'character_ids': [<足す・外す人物>]}`。db だけで、要約を作り直さない)。時刻・場所を変えたときは `time`・`location_id` も渡す
    - `UpdateEvent` は要約だけを作り直し、出来事の種は抜き出し直さない。演じ直しで新しい出来事(約束・知ったこと・事件)が足されたときだけ、`event_seed.extract_event_seeds.ExtractEventSeeds` `{'rows': [{'table': 'event', 'id': <出来事id>}]}` を `flows.run` で回す(前の本文から抜いた種は残る。消えた筋の種があれば報告に書く)
 6. **報告する**: 直し方(文の直し・流れの直し)と分かれ目、変わったやり取りの前後(元のセリフ → 新しいセリフを二〜四つ)、5 の確かめで出た食い違い、種を抜き出し直したか

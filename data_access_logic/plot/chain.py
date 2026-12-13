@@ -48,13 +48,31 @@ def plot_chain(s: Session, plot_id: int, *options: ORMOption, with_self: bool = 
     return [plot for plot, _ in plot_chain_depths(s, plot_id, *options, with_self=with_self)]
 
 
+def _parent_links(s: Session, plot_id: int) -> list[PlotLink]:
+    return list(s.scalars(select(PlotLink).where(PlotLink.child_plot_id == plot_id)).all())
+
+
+def add_parents(s: Session, plot_id: int, parent_ids: list[int]) -> None:
+    """親のプロットを足す。もう結んである親は何もしない。輪になるかは書いたあとに `check_parents` で確かめる。"""
+    linked = {link.parent_plot_id for link in _parent_links(s, plot_id)}
+    s.add_all([PlotLink(parent_plot_id=parent_id, child_plot_id=plot_id)
+               for parent_id in dict.fromkeys(parent_ids) if parent_id not in linked])
+    s.flush()
+
+
+def remove_parents(s: Session, plot_id: int, parent_ids: list[int]) -> None:
+    """親のプロットから外す。結んでいない親は飛ばす。"""
+    for link in _parent_links(s, plot_id):
+        if link.parent_plot_id in parent_ids:
+            s.delete(link)
+    s.flush()
+
+
 def set_parents(s: Session, plot_id: int, parent_ids: list[int]) -> None:
-    """親のプロットを置き換える。"""
-    for link in s.scalars(select(PlotLink).where(PlotLink.child_plot_id == plot_id)).all():
-        s.delete(link)
-    s.flush()
-    s.add_all([PlotLink(parent_plot_id=parent_id, child_plot_id=plot_id) for parent_id in dict.fromkeys(parent_ids)])
-    s.flush()
+    """親のプロットを置き換える。残る親の結びには触れない。"""
+    remove_parents(s, plot_id, [link.parent_plot_id for link in _parent_links(s, plot_id)
+                                if link.parent_plot_id not in parent_ids])
+    add_parents(s, plot_id, parent_ids)
 
 
 def check_parents(s: Session, plot_id: int) -> None:

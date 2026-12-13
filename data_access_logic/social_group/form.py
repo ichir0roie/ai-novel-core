@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""群れの入口の引数。修正の入口は、渡した欄だけを直す(配列は渡せばまるごと置き換える)。"""
+"""群れの入口の引数。修正の入口は、渡した欄だけを直す(配列は渡せばまるごと置き換える。子の行を一つだけ足す・直す・消すなら、
+行ごとの入口(`AppendSocialGroupParent` など)と、その直しの形(`*Change`))。"""
 from __future__ import annotations
 
 from typing import Annotated, Any
@@ -191,3 +192,53 @@ class SocialGroupViewUpdateForm(Form):
     @classmethod
     def _required(cls, value: Any) -> Any:
         return _not_cleared(value)
+
+
+class SocialGroupParentChange(Form):
+    """群れの上下の行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+    # 渡すなら空にできない
+    parent_social_group_id: Annotated[int, References("social_group")] = Field(default=None)
+    member_role: str | None = None
+    text: str | None = None
+    start: Timestamp | None = None
+    end: Timestamp | None = None
+
+
+class SocialGroupHistoryChange(Form):
+    """群れの来歴の行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+    start: Timestamp | None = None
+    # 渡すなら空にできない
+    description: str = Field(default=None, min_length=1)
+    # 渡せば知る相手をまるごと置き換える
+    knowers: list[KnowerRow] | None = None
+
+
+class SocialGroupMemberHistoryChange(SocialGroupHistoryChange):
+    """所属の来歴の行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+    # 功・背き・処分・貸し・借り・出来事。渡すなら空にできない
+    kind: str = Field(default=None, min_length=1)
+
+
+class SocialGroupMemberTermChange(Form):
+    """所属の役と序列の行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+    # 渡すなら空にできない
+    role: str = Field(default=None, min_length=1)
+    rank: int | None = Field(default=None, ge=1)
+    inner: bool = Field(default=None)
+    start: Timestamp | None = None
+    end: Timestamp | None = None
+
+
+class SocialGroupNormCharacterChange(Form):
+    """ルールと人物の結びの行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+    # 渡すなら空にできない
+    character_id: Annotated[int, References("character")] = Field(default=None)
+    fidelity: PersonalityLevel | None = None
+    text: str | None = None
+    start: Timestamp | None = None
+    end: Timestamp | None = None

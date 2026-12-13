@@ -12,7 +12,8 @@ from db.schema import SocialGroupNorm
 
 
 class UpdateSocialGroupNorm(CommitEntrypoint):
-    """ルールを直す。言い回しの直しはこの行を直す(閉じて足さない)。`characters` は渡せばまるごと置き換える。"""
+    """ルールを直す。言い回しの直しはこの行を直す(閉じて足さない)。`characters` は渡せばまるごと置き換える
+    (一人だけ結ぶ・直す・外すなら `AppendSocialGroupNormCharacter` などの行ごとの入口)。"""
 
     def __init__(self, norm: SocialGroupNormUpdateForm):
         self.norm = norm

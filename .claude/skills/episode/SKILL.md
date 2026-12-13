@@ -36,7 +36,7 @@ description: 作者が画面で書いたプロット(`plot_text`)から、作品
 | 登場人物・場所を決める材料を読む | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |
 | 登場人物が関わった直近の話を読む(本文は人物ごとの一番新しい話だけ) | `episode.read_cast_episodes.ReadCastEpisodes` | `{'episode_id': …}`(話の登場人物と名前だけ出る人物)か、`'character_ids': […]` を足してその人物だけ |
 | 話を id で読む(本文まで) | `episode.read_episode_texts.ReadEpisodeTexts` | `{'episode_ids': […]}` |
-| 登場人物・場所を結ぶ | `plot.commit_plot.CommitPlot` | `{'plot': {'id': <話の plot_id>, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …}}`(登場人物・名前だけ出る人物は渡すとまるごと置き換わる) |
+| 登場人物・場所を結ぶ | `plot.commit_plot.CommitPlot` | `{'plot': {'id': <話の plot_id>, 'character_ids': […], 'mentioned_character_ids': […], 'location_id': …}}`(登場人物・名前だけ出る人物は渡すとその並びに置き換わる)。一人ずつ足す・外すだけなら `plot.link_plot.LinkPlot` / `plot.unlink_plot.UnlinkPlot`(`{'plot_id': …, 'character_ids': […], 'mentioned_character_ids': […]}`。今の人物は渡さない) |
 | 視点を結ぶ | `episode.commit_episode.CommitEpisode` | `{'episode': {'id': …, 'viewpoint_character_id': …}}` |
 | 話に出来事を結ぶ・使い方を直す | `episode.link_episode_events.LinkEpisodeEvents` | `{'episode_id': …, 'links': [{'event_id': …, 'use': '前提' / '取り込み' / '食い違い'}]}`(結んである出来事は使い方だけ直る) |
 | 話に結んだ出来事を読む・外す | `episode.read_episode_events.ReadEpisodeEvents`・`episode.unlink_episode_events.UnlinkEpisodeEvents` | 読む: `{'episode_id': …}`(出来事から話を引くなら `{'event_id': …}`)。外す: `{'episode_id': …, 'event_ids': […]}`(出来事は消えない) |

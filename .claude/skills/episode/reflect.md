@@ -45,9 +45,9 @@
 
 - 群れは `social_group.list_social_groups.ListSocialGroups` で引き、名前で当てる。当たる群れが無ければ作らずに報告に挙げる(群れの形は作者が決める)
 - 入った: `CommitSocialGroupMember`(`{'member': {'social_group_id': …, 'character_id': …, 'start': <話の時刻の 1 秒後>, 'text': <立場の一文>, 'terms': [{'role': …, 'start': …}], 'knowers': [<その場で知った登場人物>]}}`)。役・序列が本文で決まっていなければ役だけ(下っ端なら「隊員」など群れの呼び方)にする
-- 入った群れとその上の群れのルールのうち、今の成員がみな結ばれているものは、新しい成員も結ぶ(`UpdateSocialGroupNorm` の `characters` はまるごと置き換わるので、今の結びも一緒に渡す。忠実度は、本文と人物役の締めで受け止め方が分かればそれに合わせ、分からなければ空)
+- 入った群れとその上の群れのルールのうち、今の成員がみな結ばれているものは、新しい成員も結ぶ(`social_group.append_norm_character.AppendSocialGroupNormCharacter` `{'social_group_norm_id': …, 'character': {'character_id': …, 'start': <話の時刻の 1 秒後>, 'fidelity': …}}` でルールごとに一行足す。今の結びは渡さない。忠実度は、本文と人物役の締めで受け止め方が分かればそれに合わせ、分からなければ空)
 - 抜けた: `UpdateSocialGroupMember` に `end`(話の時刻の 1 秒後)。返りの `open_bindings` は、抜けても縛られるならしがらみとして残し、解けるなら同じ時刻で閉じる
-- 役が変わった: `UpdateSocialGroupMember` の `terms`(今の役の行に `end` を付け、新しい役の行を足す。`terms` はまるごと置き換わる)
+- 役が変わった: 今の役の行に `social_group.update_member_term.UpdateSocialGroupMemberTerm` `{'social_group_member_term_id': …, 'term': {'end': <話の時刻の 1 秒後>}}` で `end` を付け、新しい役の行を `social_group.append_member_term.AppendSocialGroupMemberTerm` `{'social_group_member_id': …, 'term': {'role': …, 'start': …}}` で足す(役の行の id は所属の `terms` の各行の `id`)
 - 本文で名乗られた・明かされた所属(「警備隊長である」と名乗った、夜警の頭だと紹介された)は、その場で聞いた登場人物を、その所属の行の知る相手に足す(`AddKnower` の `social_group_member`、知った時刻は話の時刻の 1 秒後)。足さないと、次の話の人物役は名乗りを聞いた相手の所属を知らない
 - 書く文は範囲「群れ」の書き方で書く。入れた行は報告の「反映の返り」に `群れ <人物> <群れ>: 入った・抜けた・役(<役>)` で挙げる
 

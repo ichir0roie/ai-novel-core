@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""`ContentBase.CHILD_LISTS` に挙げた子の行を、配列としてまるごと置き換える。来歴の行を一つだけ直すのは `changed_history`。
+"""`ContentBase.CHILD_LISTS` に挙げた子の行を、配列としてまるごと置き換える(画面が表ごと送る形)。来歴の行を一つだけ直すのは `changed_history`。
+子の行を一つだけ足す・直す・消す入口(`AppendCharacterParameter` など)は、これを通さず行を直に書く。
 
-入口と GUI では、子の行は親への外部キーを持たない。来歴の行は id を持ち、渡されればその行に対応させる。id の無い行は、
+入口と GUI では、子の行は親への外部キーを持たない。子の行は id を持ち(読み出しで入る)、渡されればその行に対応させる。id の無い行は、
 今ある行と並びで対応させる(来歴・知る相手は鍵で対応させる)。
 """
 from __future__ import annotations

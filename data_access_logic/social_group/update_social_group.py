@@ -13,7 +13,8 @@ from db.schema import SocialGroup
 
 
 class UpdateSocialGroup(CommitEntrypoint):
-    """群れを直す。渡した欄だけを直し、`parents`・`histories` は渡せばまるごと置き換える。
+    """群れを直す。渡した欄だけを直し、`parents`・`histories` は渡せばまるごと置き換える(一行だけなら `AppendSocialGroupParent`・
+    `UpdateSocialGroupHistory` などの行ごとの入口)。
     `end`(なくなった時刻)を付ける・早めると、その群れの上下・所属・ルール・線・見方の行のうち、その時刻より後まで続く行も
     同じ時刻で閉じ、`closed` で返す。"""
 

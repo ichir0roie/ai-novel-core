@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from data_access_logic.character.moves import move_destinations
 from data_access_logic.entrypoint import CommitEntrypoint, record_of, reloaded
 from data_access_logic.event import progress, writer
+from data_access_logic.event.cast import kept_characters
 from data_access_logic.event import summary as event_summary
 from data_access_logic.event.form import EventCreateForm, EventForm, EventUpdateForm
 from data_access_logic.event.plan import EventPlan, finish_generated, plan_event, textless_event
@@ -145,7 +146,7 @@ def update_event(s: Session, form: EventUpdateForm) -> EventRecord:
     _check_references(s, form)
     form.write_changes_to(record)
     if form.character_ids is not None:
-        record.event_characters = [EventCharacter(character_id=character_id) for character_id in form.character_ids]
+        record.event_characters = kept_characters(record, form.character_ids)
     CommitEntrypoint.finalize(s, record)
     return record_of(s, EventRecord, record)
 

@@ -57,6 +57,9 @@ HISTORY_MODELS: dict[str, type[Base]] = {
     "character.update_skill_history": CharacterSkillHistory, "character.delete_skill_history": CharacterSkillHistory,
     "idea.update_history": IdeaHistory, "idea.delete_history": IdeaHistory,
     "location.update_history": LocationHistory, "location.delete_history": LocationHistory,
+    "social_group.update_history": SocialGroupHistory, "social_group.delete_history": SocialGroupHistory,
+    "social_group.update_member_history": SocialGroupMemberHistory,
+    "social_group.delete_member_history": SocialGroupMemberHistory,
 }
 # 作品を持たない行がたどる親の行の表。分類の表(`personality_level` など)や作品の表そのものへは、たどらない
 _OWNER_MODELS: frozenset[type[Base]] = frozenset({

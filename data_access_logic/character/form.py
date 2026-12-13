@@ -4,8 +4,8 @@ from typing import Annotated, Any
 from pydantic import Field, field_validator, model_validator
 
 from data_access_logic.character.record import (
-    CharacterHistoryRow, CharacterLocationRow, CharacterParameterRow, CharacterRelationHistoryRow, CharacterRoutineRow,
-    CharacterSkillHistoryRow,
+    CharacterHistoryRow, CharacterLocationRow, CharacterParameterFields, CharacterParameterRow, CharacterRelationHistoryRow,
+    CharacterRoutineRow, CharacterSkillHistoryRow,
 )
 from data_access_logic.knowers import KnowerRow
 from data_access_logic.material import Draft, Form, References, Timestamp
@@ -105,7 +105,8 @@ class CharacterUpdateForm(Form):
         default=None, description="この行の時刻を数える暦。足すとき省けば作品の暦")
     start: Timestamp | None = None
     end: Timestamp | None = None
-    # 渡すと配列をまるごと置き換える
+    # 渡すと配列をまるごと置き換える(画面が表ごと送る形)。一行だけ足す・直す・消すなら行ごとの入口
+    # (`AppendCharacterParameter`・`UpdateCharacterRoutine`・`UpdateCharacterHistory` など)を使う
     parameters: list[CharacterParameterRow] | None = None
     locations: list[CharacterLocationRow] | None = None
     routines: list[CharacterRoutineRow] | None = None
@@ -270,6 +271,22 @@ class CharacterSkillHistoryChange(Form):
     description: str = Field(default=None, min_length=1)
     # 渡せば知る相手をまるごと置き換える
     knowers: list[KnowerRow] | None = None
+
+
+class CharacterParameterChange(CharacterParameterFields):
+    """性別・体格・口調・性格などの期間ごとの行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+
+class CharacterRoutineChange(Form):
+    """決まった居場所の行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+
+    # 渡すなら空にできない
+    location_id: int = Field(default=None)
+    hour_from: int = Field(default=None, ge=0)
+    hour_to: int = Field(default=None, ge=0)
+    text: str = Field(default=None)
+    start: Timestamp | None = None
+    end: Timestamp | None = None
 
 
 @deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")

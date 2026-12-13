@@ -64,8 +64,9 @@ def test_commit_character(shown, world):
     assert result["end"] == "1250/01/01 00:00:00"
     assert result["parameters"][0]["family_name"] == "北原"
     assert result["parameters"][0]["imagination"] == "並"
-    assert result["locations"] == [{"location_id": world.location_id, "start": "1180/05/06 00:00:00",
-                                 "end": "1250/01/01 00:00:00"}]
+    assert [{key: value for key, value in row.items() if key != "id"} for row in result["locations"]] == [
+        {"location_id": world.location_id, "start": "1180/05/06 00:00:00", "end": "1250/01/01 00:00:00"}]
+    assert isinstance(result["locations"][0]["id"], int)
     assert result["histories"][0]["description"] == "市で店を開く"
 
 
