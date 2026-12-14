@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ColumnMeta } from "@/lib/api";
 import MarkdownField from "./MarkdownField";
 import OpenableText from "./OpenableText";
@@ -25,7 +25,7 @@ export function fitHeight(el: HTMLTextAreaElement): number {
 }
 
 /** 縦にスクロールする一番近い祖先。 */
-function scrollParent(el: HTMLElement): HTMLElement | null {
+export function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
     const overflow = getComputedStyle(node).overflowY;
     if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) return node;
@@ -33,10 +33,39 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** プレビューから編集に入るときの、カーソルを置く位置(文の何文字目。分からなければ null)、押した所の画面の高さ(clientY)、
+ * 入る前の外のスクロール位置。 */
+export type EditStart = { at: number | null; y: number | null; scrollTop: number | null };
+
+const MIRRORED = [
+  "boxSizing", "width", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+  "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
+  "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textIndent", "wordBreak", "overflowWrap", "tabSize",
+] as const;
+
+/** textarea の中で、pos 文字目の行の上端が欄の上端から何 px 下か。textarea はカーソルの位置を返さないので、
+ * 同じ幅・同じ字組みの見えない div に前までの文を写して測る。 */
+function caretLineTop(el: HTMLTextAreaElement, pos: number): number {
+  const style = getComputedStyle(el);
+  const mirror = document.createElement("div");
+  for (const key of MIRRORED) mirror.style[key] = style[key];
+  Object.assign(mirror.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre-wrap", top: "0", left: "-9999px" });
+  mirror.textContent = el.value.slice(0, pos);
+  const mark = document.createElement("span");
+  mark.textContent = "\u200b";
+  mirror.appendChild(mark);
+  document.body.appendChild(mirror);
+  const top = mark.offsetTop;
+  mirror.remove();
+  return top;
+}
+
 /** 固定の高さ・flex を持たず、中身の行数ぶんだけ伸び縮みする textarea(スクロールバーを持たない)。
- * 本文(MarkdownField)・アイデアの呼び名の注釈など、枠の大きさを内容に委ねたい欄で使う。 */
+ * 本文(MarkdownField)・アイデアの呼び名の注釈など、枠の大きさを内容に委ねたい欄で使う。
+ * `start` を渡すと、描いた直後にスクロールさせずにフォーカスしてカーソルを置き、押した行が押した所の高さに来るよう外をスクロールする
+ * (プレビューとは見出しなどの高さが違うので、入る前のスクロール位置のままだと行がずれる)。 */
 export function AutoGrowTextarea({
-  value, onChange, className, placeholder, autoFocus, onBlur,
+  value, onChange, className, placeholder, autoFocus, onBlur, start,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -44,9 +73,10 @@ export function AutoGrowTextarea({
   placeholder?: string;
   autoFocus?: boolean;
   onBlur?: () => void;
+  start?: EditStart;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     // 高さを一度 auto に戻すとページが縮み、外のスクロールが上へ飛ぶので、測る間だけ外のスクロール位置を覚えて戻す
@@ -56,6 +86,22 @@ export function AutoGrowTextarea({
     el.style.height = `${fitHeight(el)}px`;
     if (scroller && top !== undefined) scroller.scrollTop = top;
   }, [value]);
+  // フォーカスは既定で欄の先頭(カーソル)までスクロールするので、スクロールを止めてから位置を戻す
+  const startRef = useRef(start);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const first = startRef.current;
+    if (!el || !first) return;
+    el.focus({ preventScroll: true });
+    if (first.at !== null) el.setSelectionRange(first.at, first.at);
+    const scroller = scrollParent(el);
+    if (!scroller) return;
+    if (first.scrollTop !== null) scroller.scrollTop = first.scrollTop;
+    if (first.at !== null && first.y !== null) {
+      const half = (parseFloat(getComputedStyle(el).lineHeight) || 0) / 2;
+      scroller.scrollTop += el.getBoundingClientRect().top + caretLineTop(el, first.at) + half - first.y;
+    }
+  }, []);
   return (
     <textarea
       ref={ref}
