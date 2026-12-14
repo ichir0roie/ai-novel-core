@@ -18,6 +18,15 @@ const TREE_REFERENCE_TABLES = new Set(["location", "idea"]);
  * 「1 項目 1 行のまま出す」列として使うので、ここで共有する。 */
 export const CHILD_FREEFORM_TEXT_KEYS = new Set(["build", "tone", "dialect", "detail", "description"]);
 
+/** 縦にスクロールする一番近い祖先。 */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
+}
+
 /** 固定の高さ・flex を持たず、中身の行数ぶんだけ伸び縮みする textarea(スクロールバーを持たない)。
  * 本文(MarkdownField)・アイデアの呼び名の注釈など、枠の大きさを内容に委ねたい欄で使う。 */
 export function AutoGrowTextarea({
@@ -34,8 +43,12 @@ export function AutoGrowTextarea({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // 高さを一度 auto に戻すとページが縮み、外のスクロールが上へ飛ぶので、測る間だけ外のスクロール位置を覚えて戻す
+    const scroller = scrollParent(el);
+    const top = scroller?.scrollTop;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
+    if (scroller && top !== undefined) scroller.scrollTop = top;
   }, [value]);
   return (
     <textarea
@@ -145,6 +158,7 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
         type="number"
         step={column.type === "integer" ? 1 : "any"}
         value={value == null ? "" : String(value)}
+        placeholder={T.record.emptyValue}
         onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
       />
     );
@@ -158,7 +172,11 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
   if (column.section && !compact) {
     const text = (value as string | null) ?? "";
     const editor = column.markdown === false ? (
-      <textarea className="section" value={text} onChange={(e) => onChange(e.target.value)} />
+      autoHeight ? (
+        <AutoGrowTextarea className="section" value={text} onChange={onChange} />
+      ) : (
+        <textarea className="section" value={text} onChange={(e) => onChange(e.target.value)} />
+      )
     ) : (
       <MarkdownField value={text} onChange={onChange} autoHeight={autoHeight} collapsible={collapsible} />
     );
@@ -183,5 +201,5 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
       />
     );
   }
-  return <input type="text" value={(value as string | null) ?? ""} onChange={(e) => onChange(e.target.value === "" && column.nullable ? null : e.target.value)} />;
+  return <input type="text" value={(value as string | null) ?? ""} placeholder={T.record.emptyValue} onChange={(e) => onChange(e.target.value === "" && column.nullable ? null : e.target.value)} />;
 }

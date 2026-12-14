@@ -54,17 +54,19 @@ type Props = {
   value: Rec;
   onChange: (value: Rec) => void;
   mode: "create" | "edit";
-  /** 見出しの名前(label_column の欄。クリックで直せる)の右に添えるもの(テーブル名・id など) */
+  /** 見出しの上のパンくずの行に置くもの(テーブル名・id・前後の行へのボタンなど) */
   titleNote?: ReactNode;
+  /** パンくずの行の右端に置く、保存のほかの操作(AI への指示・話を作るなど) */
+  tools?: ReactNode;
   /** 見出しの名前のすぐ右に置くもの(画面の解説の「?」) */
   titleHelp?: ReactNode;
   /** 見出しの下に置くもの(保存の結果・エラーなど) */
   header?: ReactNode;
-  /** 上段の欄の右に置くもの(関連の一覧・話のプロットなど) */
+  /** プロパティの下に全幅で置くもの(関連の一覧・話のプロットなど) */
   side?: ReactNode;
-  /** 見出しの右に置く保存系のボタン列 */
+  /** 画面の下端に浮かべる保存系のボタン列。直した所があるときだけ渡す */
   actions?: ReactNode;
-  /** 上段の欄の右、side の下に置くもの(作品の話の一覧など) */
+  /** side の下に全幅で置くもの(作品の話の一覧など) */
   aside?: ReactNode;
   /** フォームに並べない列(別の口で直す列) */
   hidden?: string[];
@@ -102,36 +104,35 @@ function EditableTitle({ value, placeholder, onChange }: { value: string; placeh
   );
 }
 
-/** 上段を畳んだかを覚える localStorage の key。表・行をまたいで同じ畳み方にする */
-const FOLD_KEY = "record-top-folded";
-
-/** 上段(欄・関連)の畳み方。サーバーで描く初めの HTML と食い違わないよう、localStorage は描いたあとで読む。 */
-function useFolded(): [boolean, () => void] {
-  const [folded, setFolded] = useState(false);
+/** 表・行をまたいで覚える画面の切り替え(プロパティを畳む・全幅にする)。サーバーで描く初めの HTML と食い違わないよう、
+ * localStorage は描いたあとで読む。 */
+function useStoredToggle(key: string): [boolean, () => void] {
+  const [on, setOn] = useState(false);
   useEffect(() => {
     try {
-      setFolded(localStorage.getItem(FOLD_KEY) === "1");
+      setOn(localStorage.getItem(key) === "1");
     } catch {
-      // 使えない localStorage は、開いた状態として扱う
+      // 使えない localStorage は、切った状態として扱う
     }
-  }, []);
+  }, [key]);
   const toggle = () => {
-    setFolded((prev) => {
+    setOn((prev) => {
       try {
-        localStorage.setItem(FOLD_KEY, prev ? "0" : "1");
+        localStorage.setItem(key, prev ? "0" : "1");
       } catch {
-        // 覚えられなくても、この画面の中では畳める
+        // 覚えられなくても、この画面の中では切り替えられる
       }
       return !prev;
     });
   };
-  return [folded, toggle];
+  return [on, toggle];
 }
 
 /** スキーマの列の情報(`/api/tables`)から組み立てるフォーム。値は親が持つ。
- * 上から、見出しと保存のボタン、欄(と右に side・aside)の上段、本文(section の列)の下段と縦に積む。
- * 上段は高さを抑えて中でスクロールし、下段の本文が残りの高さを全幅で使う。上段は畳める。 */
-export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, header, side, actions, aside, hidden, onSave, onRefresh, sectionLabel }: Props) {
+ * 文書のページの形にする: 中央の列に、パンくずと操作、大きな見出し、「名前 | 値」のプロパティの一覧、子リスト・関連、
+ * 本文(section の列)を縦に積み、ページ全体をひとつのスクロールにする。本文は中身の行数ぶん伸びる。
+ * 保存のボタンは直した所があるときだけ下端に浮かべる。プロパティは畳め、列は全幅に広げられる。 */
+export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, tools, header, side, actions, aside, hidden, onSave, onRefresh, sectionLabel }: Props) {
   const set = (key: string, v: unknown) => onChange({ ...value, [key]: v });
   const columns = meta.columns.filter((column) => (mode === "create" ? column.key !== "id" && !column.readonly : !column.create_only)
     && !hidden?.includes(column.key));
@@ -155,8 +156,8 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
   );
   // 人物の本文は欄が多く長いので、初めは枠に収まる行数だけ出して畳む
   const collapsible = meta.name === "character";
-  const [folded, toggleFolded] = useFolded();
-  const extra = side !== undefined || aside !== undefined;
+  const [folded, toggleFolded] = useStoredToggle("record-props-folded");
+  const [wide, toggleWide] = useStoredToggle("record-full-width");
 
   const flowLists = (
     <>
@@ -178,8 +179,17 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
   );
 
   return (
-    <div className={`record stack ${folded ? "folded" : ""} ${sections.length || flowChildLists.length ? "" : "no-text"}`}>
-      <div className="record-head">
+    <div className={`record doc ${wide ? "wide" : ""}`}>
+      <div className="doc-page">
+        <div className="doc-topbar">
+          <span className="doc-crumbs">{titleNote}</span>
+          <span className="doc-tools">
+            {tools}
+            <button className="ghost" onClick={toggleWide} aria-pressed={wide}>
+              {wide ? T.record.narrowWidth : T.record.fullWidth}
+            </button>
+          </span>
+        </div>
         <div className="record-header">
           <div className="title-line">
             {titleColumn && (
@@ -191,80 +201,73 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
             )}
             {fixedTitle !== null && <h1 className="title-fixed">{fixedTitle}</h1>}
             {titleHelp}
-            {titleNote && <span className="hint">{titleNote}</span>}
-            <button className="ghost record-fold" onClick={toggleFolded} aria-expanded={!folded}>
-              {folded ? T.record.showFields : T.record.hideFields}
-            </button>
           </div>
           {header}
         </div>
-        {actions && <div className="record-actions">{actions}</div>}
-      </div>
-      {!folded && (
-        <div className={`record-top ${extra ? "has-extra" : ""}`}>
-          <div className="record-fields">
-            <div className="form">
-              {plain.map((column) => (
-                <div key={column.key} className={`field ${column.type === "json" || characterModalTitle(meta.name, column.key) ? "wide" : ""}`}>
-                  <label>
-                    <Spec hint={columnHint(column)}>{column.key}</Spec>
-                    {column.required && <span className="hint">{T.required}</span>}
-                  </label>
-                  {characterModalTitle(meta.name, column.key) ? (
-                    // 全人物のチェック欄は縦に長く、下の本文を押し縮めるので、ボタンからモーダルで選ぶ。
-                    // 並んだ名前を押すと、話の画面と同じく、その人物を出来事の時刻・プロットの開始の時点で見るモーダルを開く
-                    <div className="episode-characters-field">
-                      <EpisodeCharacters
-                        characterIds={(value[column.key] as number[] | null) ?? []}
-                        onChange={(ids) => set(column.key, ids)}
-                        episodeStart={meta.name === "event" ? value.time : value.start}
-                        episodeStoryId={value.story_id}
-                        modalTitle={characterModalTitle(meta.name, column.key)}
-                      />
-                    </div>
-                  ) : (
-                    <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-                      defaultIds={column.key === "viewpoint_character_id" ? locationCharacterIds : null} />
-                  )}
-                </div>
-              ))}
-            </div>
-            {sideChildLists.map((child) => (
-              <div key={child.name} className="field wide" style={{ marginTop: "1rem" }}>
+        {plain.length > 0 && (
+          <button className="ghost doc-props-toggle" onClick={toggleFolded} aria-expanded={!folded}>
+            {folded ? T.record.showFields(plain.length) : T.record.hideFields}
+          </button>
+        )}
+        {!folded && plain.length > 0 && (
+          <div className="props">
+            {plain.map((column) => (
+              <div key={column.key} className="field">
                 <label>
-                  <Spec hint={childListHint(child)}>{child.name}</Spec>
+                  <Spec hint={columnHint(column)}>{column.key}</Spec>
+                  {column.required && <span className="hint">{T.required}</span>}
                 </label>
-                <ChildListEditor
-                  meta={child}
-                  rows={(value[child.name] as Rec[] | undefined) ?? []}
-                  onChange={(rows) => set(child.name, rows)}
-                  extraColumns={child.display === "periodic" && meta.name === "character" ? ageColumns(value.start) : undefined}
-                />
+                {characterModalTitle(meta.name, column.key) ? (
+                  // 全人物のチェック欄は縦に長く、下の本文を押し縮めるので、ボタンからモーダルで選ぶ。
+                  // 並んだ名前を押すと、話の画面と同じく、その人物を出来事の時刻・プロットの開始の時点で見るモーダルを開く
+                  <div className="episode-characters-field">
+                    <EpisodeCharacters
+                      characterIds={(value[column.key] as number[] | null) ?? []}
+                      onChange={(ids) => set(column.key, ids)}
+                      episodeStart={meta.name === "event" ? value.time : value.start}
+                      episodeStoryId={value.story_id}
+                      modalTitle={characterModalTitle(meta.name, column.key)}
+                    />
+                  </div>
+                ) : (
+                  <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
+                    defaultIds={column.key === "viewpoint_character_id" ? locationCharacterIds : null} />
+                )}
               </div>
             ))}
           </div>
-          {extra && (
-            <div className="record-extra">
-              {side}
-              {aside}
-            </div>
-          )}
-        </div>
-      )}
-      {(sections.length > 0 || flowChildLists.length > 0) && (
-        <div className="record-text">
-          {sections.map((column) => (
-            <div key={column.key} className={`field section ${flowChildLists.length > 0 || collapsible ? "auto" : ""}`}>
-              <label>
-                <Spec hint={columnHint(column)}>{column.key}</Spec>
-              </label>
-              <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-                autoHeight={flowChildLists.length > 0} collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
-            </div>
-          ))}
-          {flowLists}
-        </div>
-      )}
+        )}
+        {sideChildLists.map((child) => (
+          <div key={child.name} className="field wide doc-section">
+            <label>
+              <Spec hint={childListHint(child)}>{child.name}</Spec>
+            </label>
+            <ChildListEditor
+              meta={child}
+              rows={(value[child.name] as Rec[] | undefined) ?? []}
+              onChange={(rows) => set(child.name, rows)}
+              extraColumns={child.display === "periodic" && meta.name === "character" ? ageColumns(value.start) : undefined}
+            />
+          </div>
+        ))}
+        {side}
+        {aside}
+        {(sections.length > 0 || flowChildLists.length > 0) && (
+          <div className="record-text">
+            {sections.map((column) => (
+              <div key={column.key} className={`field section auto ${collapsible ? "" : "doc-body"}`}>
+                <label>
+                  <Spec hint={columnHint(column)}>{column.key}</Spec>
+                </label>
+                <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
+                  autoHeight collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
+              </div>
+            ))}
+            {flowLists}
+          </div>
+        )}
+      </div>
+      {actions && <div className="doc-savebar">{actions}</div>}
     </div>
   );
 }
