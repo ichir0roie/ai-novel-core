@@ -115,6 +115,8 @@ export const T = {
     edit: "Edit",
     expand: "Click to show all",
     collapse: "Click to fold",
+    hideFields: "▴ Hide fields",
+    showFields: "▾ Show fields",
     ageAt: "Age",
     ageInYear: (age: number) => `(age ${age})`,
     delete: "Delete",
@@ -666,7 +668,7 @@ export const T = {
     },
 
     record: {
-      intro: "表の一行。左に欄、右に長い文(プロット・本文・来歴など)を出す。見出しの名前を押すと名前を直せる。",
+      intro: "表の一行。上に欄、下に長い文(プロット・本文・来歴など)を全幅で出す。見出しの名前を押すと名前を直せる。Hide fields で上の欄を畳むと、長い文を画面いっぱいに使える。",
       sections: [
         {
           heading: "直す・保存する",

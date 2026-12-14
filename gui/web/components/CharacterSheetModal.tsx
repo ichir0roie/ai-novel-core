@@ -86,7 +86,7 @@ export function characterSheetTitle(sheet: CharacterSheet | null, characterId: n
 
 export const timeOf = (time: unknown): string | null => (typeof time === "string" && time.trim() !== "" ? time : null);
 
-/** 人物の基本の列・その時点のパラメータ・来歴。`side` なら横の狭い欄に縦一列で並べ、そうでなければ人物詳細(RecordForm)と同じく
+/** 人物の基本の列・その時点のパラメータ・来歴。`side` なら横の狭い欄に縦一列で並べ、そうでなければ
  * 左に欄とパラメータ、右に本文とその下の来歴を置く。 */
 export function CharacterSheetBody({ sheet, at, side = false }: { sheet: CharacterSheet; at: string | null; side?: boolean }) {
   const meta = tableMeta("character");
