@@ -275,8 +275,9 @@ a.button-link:hover { border-color: var(--accent); }
 }
 .record.doc .doc-body textarea.section:hover, .record.doc .doc-body .markdown-preview:hover { border-color: var(--line); }
 .record.doc .doc-body textarea.section:focus { border-color: var(--accent); outline: none; }
-/* 保存の帯: 直した所があるときだけ、下端の中央に浮かべる */
-.doc-savebar { position: sticky; bottom: 1rem; z-index: 6; align-self: center; width: min(52rem, calc(100% - 2rem)); margin-top: -4.5rem; }
+/* 保存の帯: 直した所があるときだけ、下端の中央に浮かべる。
+   帯の高さぶんを流れに残し、最後までスクロールしたとき末尾の要素が帯の下に隠れないようにする */
+.doc-savebar { position: sticky; bottom: 1rem; z-index: 6; align-self: center; width: min(52rem, calc(100% - 2rem)); }
 .doc-savebar .actionbar { margin: 0; box-shadow: 0 8px 28px color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 12px; }
 .record-side { min-width: 0; min-height: 0; overflow: auto; padding-right: 0.25rem; display: flex; flex-direction: column; }
 .record-side .related { margin-bottom: 0; }
@@ -742,70 +743,49 @@ a.button-link:hover { border-color: var(--accent); }
   .viz-body { grid-template-rows: minmax(0, 1fr) 45%; gap: 0.6rem; }
 }
 
-/* タイムライン(/timeline)。上に作品の列の名前、左に時刻の軸。話は作品ごとの列に、重ならないよう右へ並べる。
-   全期間の軸を一つの欄で縦横にスクロールし、列の名前の行は上に、目盛りの欄は左に貼り付ける */
+/* 時間の軸を持つ画面(見取り図)の骨組み。上に時刻の軸、その下に札を行に並べる。
+   全期間の軸を一つの欄で縦横にスクロールし、軸は上に貼り付ける */
 .timeline-center-input { display: inline-flex; align-items: center; gap: 0.4rem; }
 .timeline-center-input input[type="text"] { width: 12.5rem; }
 .timeline-filter { display: inline-flex; align-items: center; gap: 0.4rem; }
 .timeline-zoom { min-width: 4.5rem; text-align: center; color: var(--ink); }
-.timeline { --timeline-axis: 64px; --timeline-head: 0px; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.timeline-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior-y: contain; }
-.timeline-body { position: relative; display: flex; width: max-content; }
-.timeline-lines { position: absolute; top: 0; bottom: 0; left: var(--timeline-axis); right: 0; pointer-events: none; }
-.timeline-head { position: sticky; top: 0; z-index: 5; display: grid; width: max-content; background: var(--panel); border-bottom: 1px solid var(--line); }
-.timeline-corner { position: sticky; left: 0; z-index: 1; background: var(--panel); border-right: 1px solid var(--line); }
-.timeline-label {
-  box-sizing: border-box; padding: 0.25rem 0.5rem 0.25rem 0.3rem; font-size: 0.85rem; background: var(--panel);
-  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.timeline-label.drop-target { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
-/* 列の木の開閉。子の無い列も同じ幅を空けて、名前の頭をそろえる */
-.timeline-toggle { display: inline-block; width: 1rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.75rem; text-align: left; cursor: pointer; }
-.timeline-col { flex-shrink: 0; border-right: 1px solid var(--line); }
-/* hidden だと列がスクロールの基準になり、札の名前の sticky が効かない */
+.timeline { --timeline-axis: 26px; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.timeline-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.timeline-body { position: relative; min-width: 100%; }
+/* 札の欄。目盛りの線をその後ろに一枚で重ねる */
+.timeline-field { position: relative; }
+.timeline-lines { position: absolute; inset: 0; pointer-events: none; }
+/* hidden だと欄がスクロールの基準になり、札の名前の sticky が効かない */
 .timeline-track { position: relative; overflow: clip; cursor: cell; }
-.timeline-axis { position: sticky; left: 0; z-index: 4; flex-shrink: 0; width: var(--timeline-axis); background: var(--panel); border-right: 1px solid var(--line); overflow: clip; }
-.timeline-tick { position: absolute; left: 0; right: 0; padding: 1px 4px 0; border-top: 1px solid var(--line); font-size: 0.75rem; line-height: 1; color: var(--muted); white-space: nowrap; }
-.timeline-tick.major { border-top-color: var(--muted); color: var(--ink); font-weight: 600; }
-.timeline-grid { position: absolute; left: 0; right: 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); pointer-events: none; }
-.timeline-grid.major { border-top-color: var(--line); }
-/* 話の無い区間を詰めた帯。目盛りの欄には詰めた長さを出す */
+.timeline-axis { position: sticky; top: 0; z-index: 5; height: var(--timeline-axis); background: var(--panel); border-bottom: 1px solid var(--line); overflow: clip; }
+.timeline-tick { position: absolute; top: 0; bottom: 0; padding: 0 4px; border-left: 1px solid var(--line); background: var(--panel); font-size: 0.75rem; line-height: var(--timeline-axis); color: var(--muted); white-space: nowrap; }
+.timeline-tick.major { border-left-color: var(--muted); color: var(--ink); font-weight: 600; }
+.timeline-grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent); pointer-events: none; }
+.timeline-grid.major { border-left-color: var(--line); }
+/* 札の無い区間を詰めた帯。軸には詰めた長さを出す */
 .timeline-gap {
-  position: absolute; left: 0; right: 0; pointer-events: none; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--line) 70%, transparent) 0 2px, transparent 2px 7px);
+  position: absolute; top: 0; bottom: 0; pointer-events: none; border-left: 1px dashed var(--line); border-right: 1px dashed var(--line);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--line) 70%, transparent) 0 2px, transparent 2px 7px);
 }
 .timeline-axis .timeline-gap {
   pointer-events: auto; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: var(--muted); white-space: nowrap;
 }
-.timeline-center { position: absolute; left: 0; right: 0; z-index: 6; border-top: 2px solid color-mix(in srgb, var(--danger) 55%, transparent); pointer-events: none; }
 .timeline-item {
-  position: absolute; box-sizing: border-box; min-height: 22px; padding: 0 6px; border: 1px solid; border-radius: 4px; font-size: 0.8rem; line-height: 20px;
+  position: absolute; box-sizing: border-box; min-height: 22px; padding: 0 6px; border: 1px solid; border-radius: 4px; font-size: 0.8rem; line-height: 26px;
   cursor: grab; user-select: none; touch-action: none; white-space: nowrap; z-index: 1;
   background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: var(--accent);
 }
-/* 一点の時刻は上端の太線がその時刻 */
-.timeline-item.point { border-top-width: 3px; }
-/* 閉じた列の札は、名前の無い印にする */
-.timeline-item.folded { padding: 0; min-height: 0; }
-.timeline-item.folded.dragging .timeline-text { padding: 0 6px; }
+/* 一点の時刻は左端の太線がその時刻。太くした分だけ左の余白を減らし、名前の頭をほかの札とそろえる */
+.timeline-item.point { border-left-width: 3px; padding-left: 4px; }
 .timeline-item.dragging { cursor: grabbing; z-index: 3; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
 .timeline-item.saving { opacity: 0.6; }
-/* 変更モードでなければ札は動かず、押すと話を開く */
-.timeline:not(.editing) .timeline-item { cursor: pointer; }
-/* 変更モードで動かして、まだ保存していない札 */
+/* 動かして、まだ保存していない札 */
 .timeline-item.changed { border-style: dashed; border-color: var(--danger); }
 .timeline-item:hover { z-index: 2; }
-.timeline-bar {
-  position: absolute; left: 0; right: 0; top: 0; border-radius: 3px; pointer-events: none;
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-}
-/* 長い帯の頭が上へ隠れても、名前は見えている所の上端に残す */
-.timeline-text { position: sticky; top: calc(var(--timeline-head) + 1px); display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* 長い帯の頭が左へ隠れても、名前は見えている所の左端に残す */
+.timeline-text { position: sticky; left: 4px; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 .timeline-item.dragging .timeline-text { overflow: visible; }
 .timeline-target { font-family: var(--mono); font-size: 0.75rem; color: var(--accent); }
-/* 札を別の列へ運んでいるあいだ、落とす先の列 */
-.timeline-col.drop-target .timeline-track { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-/* タイムラインから開く編集・追加のモーダル。人物のモーダルと同じく、左右の欄がそれぞれスクロールする */
 /* 表は画面の端まで使う。操作の行だけ余白を取り、左はメニューボタン・更新ボタンの分を空ける */
 main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .page-fill.timeline-page > .toolbar { margin: 0; padding: 6px 10px 6px 100px; }
@@ -817,32 +797,39 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
   .timeline-page > .toolbar > * { flex-shrink: 0; }
   .timeline-page > .toolbar h1 { display: none; }
   .timeline-page > .status { margin: 0 8px 6px; }
-  .timeline { --timeline-axis: 52px; }
 }
-/* 動きの見取り図(/overview)。時間の軸・話の列はタイムラインと同じ骨組みに、プロットの列(緑)と出来事の列(灰)を並べる。どちらも親の札の右に子の札を置き、線で結ぶ */
-/* 札は掴んで動かし、上端・下端の帯を掴むと期間を変える。押すと開く */
-.timeline.overview .timeline-item { cursor: grab; }
-/* プロット・出来事の札は上下に 2px ずつ空けて描くので、最小の高さもその分だけ低くする */
-.overview-tree .timeline-item { min-height: 18px; line-height: 16px; }
+/* 動きの見取り図(/overview)。上の時間の軸の下に、プロット(緑)・話(黄・青)・出来事(灰)を横の帯で行に並べる。親の帯の下の行に子の帯を置き、線で結ぶ */
+/* 札は掴んで動かし、左端・右端の帯を掴むと期間を変える。押すと開く。
+   指では縦に動かすと欄のスクロールになり、横へ引くと札を掴む(端の帯と丸点は縦に引いても掴む) */
+.timeline.overview .timeline-item { cursor: grab; touch-action: pan-y; }
+.overview-edge, .overview-port { touch-action: none; }
+.overview .timeline-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 2; }
 /* 出来事は読むだけなので、掴む形にせず押す形にし、親子の線も押せないようにする */
 .timeline.overview .overview-event { cursor: pointer; }
-.overview-edge { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 1; }
-.overview-edge.start { top: -2px; }
-.overview-edge.end { bottom: -2px; }
+.overview-edge { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 1; }
+.overview-edge.start { left: -2px; }
+.overview-edge.end { right: -2px; }
+/* 帯は期間の長さで描き、名前が帯に収まらない札は名前を帯のすぐ右に出す(行は名前の分も取ってある)。名前を押しても札を掴める */
+.overview-tree .timeline-item { overflow: visible; }
+.overview-tree .timeline-item.outside .timeline-text { position: absolute; top: 0; left: calc(100% + 5px); }
 .overview .timeline-item.drop-target { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* 丸点から引いている線を描く層。札の列と長期の列をまたぐので画面全体に重ねる */
+/* 丸点から引いている線を描く層。欄のスクロールに切られないよう画面全体に重ねる */
 .overview-wire-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 25; overflow: visible; }
-/* プロットの札の左右の丸点。右の点から引いた線を落とした札を子に、左の点からなら親にする。マウスでは札に乗せたときと線を引いているあいだだけ出す */
+/* プロットの札の上下の丸点。下の点から引いた線を落とした札を子に、上の点からなら親にする。マウスでは札に乗せたときと線を引いているあいだだけ出す */
 .overview-port {
   position: absolute; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; z-index: 2; cursor: crosshair;
   border: 2px solid var(--accent); background: var(--panel);
 }
-.overview-port.in { left: -6px; }
-.overview-port.out { right: -6px; }
+/* 丸点を置く枠。札の名前と一緒に、始まりが左に隠れても画面の左端に残す */
+.overview-port-anchor { position: sticky; left: 4px; display: inline-block; width: 0; height: 26px; vertical-align: top; }
+.overview-port.in { top: -6px; }
+.overview-port.out { bottom: -6px; }
 .overview-port:hover { background: var(--accent); }
+/* 指でも掴めるよう、見た目より広く押せる所を取る */
+.overview-port::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 @media (hover: hover) {
   .overview-port { opacity: 0; transition: opacity 0.1s; }
-  .overview-tree .timeline-item:hover .overview-port, .overview-long-row:hover .overview-port, .overview.wiring .overview-port { opacity: 1; }
+  .overview-tree .timeline-item:hover .overview-port, .overview.wiring .overview-port { opacity: 1; }
 }
 .overview-wire { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
 .overview-wire.ready { stroke: var(--accent); stroke-dasharray: none; }
@@ -856,14 +843,17 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 @media (max-width: 640px) {
   .overview-pending { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
-/* 親子の線。押すと親子を外すボタンを出す。プロットの列のあとにも列が続くので、ボタンが列の幅で切れないよう、プロットの列は外へはみ出させる */
+/* 親子の線。押すと親子を外すボタンを出す。ボタンが欄の端で切れないよう、札の欄は外へはみ出させる */
 .overview-tree.timeline-track { overflow: visible; }
 .overview-links { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .overview-links path { fill: none; pointer-events: stroke; cursor: pointer; }
 .overview-link { stroke: color-mix(in srgb, var(--accent) 55%, var(--muted)); stroke-width: 1.5; }
 .overview-link-hit { stroke: transparent; stroke-width: 10; }
 /* 札を置いた親でない、ほかの親への線 */
-.overview-links g.other .overview-link { stroke-dasharray: 5 4; }
+.overview-links g.other .overview-link { stroke-dasharray: 5 4; opacity: 0.6; }
+/* 札に乗せている・開いているあいだは、その札の線を太く濃くし、ほかの線を薄くする */
+.overview-links.has-lit .overview-link { opacity: 0.35; }
+.overview-links .lit .overview-link, .overview-links .overview-link.lit { opacity: 1; stroke: var(--accent); stroke-width: 2.5; }
 .overview-links g:hover .overview-link, .overview-links g.picked .overview-link { stroke: var(--danger); stroke-width: 2.5; }
 .overview-link-menu {
   position: absolute; z-index: 4; display: flex; gap: 0.4rem; align-items: center; padding: 0.3rem 0.5rem; transform: translate(8px, 8px);
@@ -874,16 +864,13 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .timeline-item.overview-plot.unposted { background: color-mix(in srgb, var(--written) 28%, var(--panel)); border-color: var(--written); }
 .timeline-item.overview-plot.posted { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
 .timeline-item.overview-plot.changed { border-color: var(--danger); }
-/* プロットの名前は省かずに折り返す(札の高さは画面が行の数だけ取る) */
-.overview-tree .overview-plot .timeline-text { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-/* プロットから作った話の番号を、プロットの行の下に並べる(札の列に貼り付けず、札の中に置く) */
 .timeline-item.overview-other-plot { opacity: 0.6; }
 .timeline-item.overview-event { background: color-mix(in srgb, var(--muted) 14%, var(--panel)); border-color: var(--muted); color: var(--muted); }
 .overview .timeline-item { color: inherit; text-decoration: none; }
-/* 札の列。押したプロット・出来事の詳細はモーダルで出す */
+/* 札の欄と右の枠。押したプロットは右の枠、出来事はモーダルで出す */
 .overview-split { flex: 1; min-height: 0; display: flex; }
 .overview-split > .timeline { flex: 1; min-width: 0; border-width: 1px 0 0; border-radius: 0; }
-/* 押したプロットを直す右の枠(components/PlotPanel)。画面の 1/3 ほどを取り、見取り図の札の列・プロットの一覧は開いたまま動かせる */
+/* 押したプロットを直す右の枠(components/PlotPanel)。画面の 1/3 ほどを取り、見取り図の札の欄・プロットの一覧は開いたまま動かせる */
 .side-panel { width: max(360px, 33vw); flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .side-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); flex-shrink: 0; }
 .side-panel-head h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
@@ -899,42 +886,16 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
 .list-split-main { flex: 1; min-width: 0; overflow: auto; padding: 10px; }
 .list-split-main > :first-child { padding-left: 90px; min-height: 38px; }
 .list-split > .side-panel { border-top: 0; }
-/* 狭い画面では、札の列・一覧の上に全面で重ねる */
+/* 狭い画面では、札の欄・一覧の上に全面で重ねる */
 @media (max-width: 900px) {
   .side-panel { position: fixed; inset: 0; z-index: 50; width: auto; border: 0; }
   .side-panel-stamps { grid-template-columns: 1fr; }
 }
+/* 足すプロットの仮の札。まだ保存していないので破線にする */
+.timeline-item.overview-plot.overview-draft { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); z-index: 3; }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
-.overview .timeline-item.linked { box-shadow: 0 0 0 2px var(--accent); outline: 2px dashed var(--accent); outline-offset: 2px; z-index: 2; }
-/* 長期の列(始まりも終わりも画面の外にあるプロット・出来事の一覧)。空でも同じ幅で置き、札の列の左で、画面の高さに貼り付き、札とは別にスクロールする */
-.timeline.overview { --overview-long: 340px; }
-/* 横のスクロールバーをいつも出しておき、札の列の幅が変わっても見える高さ(縮尺)が変わらないようにする */
-.timeline.overview .timeline-scroll { overflow-x: scroll; }
-.overview-long-list {
-  width: var(--overview-long); position: sticky; top: var(--timeline-head); z-index: 3; box-sizing: border-box;
-  overflow-y: auto; overscroll-behavior: contain; background: var(--panel);
-}
-.overview-long-list ol { margin: 0; padding: 6px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-.overview-long-row {
-  padding: 2px 6px; border: 1px solid var(--muted); border-radius: 4px; cursor: pointer; font-size: 0.8rem; line-height: 1.4;
-  background: color-mix(in srgb, var(--muted) 14%, var(--panel)); color: var(--muted);
-}
-.overview-long-row.plot { background: color-mix(in srgb, var(--plot) 24%, var(--panel)); border-color: var(--plot); color: inherit; }
-.overview-long-row.plot.unposted { background: color-mix(in srgb, var(--written) 28%, var(--panel)); border-color: var(--written); }
-.overview-long-row.plot.posted { background: color-mix(in srgb, var(--episode) 22%, var(--panel)); border-color: var(--episode); }
-.overview-long-row.other { opacity: 0.6; }
-.overview-long-row.changed { border-color: var(--danger); }
-.overview-long-row.selected { box-shadow: 0 0 0 2px var(--accent); }
-.overview-long-row:hover { filter: brightness(0.95); }
-/* プロットの行は札と同じく掴んで別のプロットに重ね、親子を結ぶ。スマホでは縦に動かすと列のスクロールになり、横へ引くと掴む */
-.overview-long-row.plot { position: relative; cursor: grab; user-select: none; touch-action: pan-y; }
-/* 行の丸点は、行の上下の真ん中に置く。列の左右の余白(6px)に収まるので、列のスクロールで切れない */
-.overview-long-row .overview-port { top: 50%; margin-top: -5px; touch-action: none; }
-.overview-long-row.dragging { opacity: 0.7; }
-.overview-long-row.drop-target { outline: 2px solid var(--accent); outline-offset: 1px; }
-.overview-long-name { overflow-wrap: anywhere; }
-.overview-long-meta { font-family: var(--mono); font-size: 0.85em; color: var(--muted); overflow-wrap: anywhere; }
-@media (max-width: 640px) { .timeline.overview { --overview-long: 240px; } }
+/* 縦のスクロールバーをいつも出しておき、行の数が変わっても見える幅(縮尺)が変わらないようにする */
+.timeline.overview .timeline-scroll { overflow-y: scroll; }
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }
 .episode-sheet-character { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
 .episode-sheet-relations { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -1000,7 +961,7 @@ summary .knowledge-item { display: inline-block; }
 
 .toolbar select.compact { width: auto; flex: 0 0 auto; }
 /* 札の頭に出す pl / ep / ev の id。名前より控えめにし、合図(「ep61」「ev121」)にそのまま写せる形にする */
-.overview-id { margin-right: 0.35em; font-family: var(--mono); font-size: 0.85em; font-weight: 400; color: var(--muted); }
+.overview-id { margin-right: 0.35em; font-family: var(--mono); font-size: 0.85em; font-weight: 400; color: color-mix(in srgb, var(--ink) 65%, transparent); }
 
 /* 群れの木(/groups)。左の段にツールバーと木、人物を押すと右半分に人物の欄をページの上から下まで出す */
 .page-fill.groups-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }

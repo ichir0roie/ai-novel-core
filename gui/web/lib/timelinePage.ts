@@ -16,23 +16,29 @@ export function useWarnBeforeUnload(dirty: boolean) {
 }
 
 /**
- * スクロールする欄(`.timeline-scroll`)の大きさ。viewport は見出し(`.timeline-head`)を除いた見える高さ、head は見出しの高さ。
+ * スクロールする欄(`.timeline-scroll`)の大きさ。height は軸(`.timeline-axis`)を除いた見える高さ。
+ * viewport は縮尺を決める幅で、横の枠を開いても変わらないよう、欄と枠を並べた外枠(`frame` に合う祖先。無ければ欄)の幅を取る。
+ * 枠を開くたびに縮尺が変わると、札がみな組み直されて動いてしまう。
  * 欄の大きさが変わるたびに測り直す。scrollBoxRef を欄の ref に渡す
  */
-export function useScrollBox() {
-  const [box, setBox] = useState({ viewport: 0, head: 0 });
+export function useScrollBox(frame?: string) {
+  const [box, setBox] = useState({ viewport: 0, height: 0 });
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollBoxRef = useCallback((element: HTMLDivElement | null) => {
     scrollRef.current = element;
     if (!element) return;
+    const outer = (frame && element.closest<HTMLElement>(frame)) || element;
     const measure = () => {
-      const head = element.querySelector<HTMLElement>(".timeline-head")?.offsetHeight ?? 0;
-      setBox({ viewport: Math.max(0, element.clientHeight - head), head });
+      const axis = element.querySelector<HTMLElement>(".timeline-axis")?.offsetHeight ?? 0;
+      // 縦のスクロールバーの幅は、外枠の幅からも引く
+      const bar = element.offsetWidth - element.clientWidth;
+      setBox({ viewport: Math.max(0, outer.clientWidth - bar), height: Math.max(0, element.clientHeight - axis) });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    if (outer !== element) observer.observe(outer);
     return () => observer.disconnect();
-  }, []);
+  }, [frame]);
   return { box, setBox, scrollRef, scrollBoxRef };
 }
 
