@@ -265,11 +265,6 @@ def active_calendar() -> Calendar | None:
     return _calendar.get()
 
 
-def set_calendar(calendar: Calendar | None) -> None:
-    """今の文脈に暦を立てたままにする(`db/story_scope.py` の `adopt`)。"""
-    _calendar.set(calendar)
-
-
 @contextmanager
 def using_calendar(calendar: Calendar | None) -> Iterator[Calendar | None]:
     token = _calendar.set(calendar)

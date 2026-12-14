@@ -26,7 +26,6 @@ export const T = {
   no: "No",
   zoom: "Zoom",
   invalidJson: (error: string) => `Invalid JSON: ${error}`,
-  cannotReachApi: (error: string) => `Cannot reach API: ${error} (check that uvicorn is running)`,
   signInRequired: "Sign in required.",
   span,
   openRecordOf: (table: string, id: number) => `Open ${table} #${id}`,
@@ -52,7 +51,6 @@ export const T = {
     title: "Home",
     views: "Views",
     tables: "Tables",
-    overviewOf: (story: string) => `Overview of ${story}`,
     view: {
       overview: "Plots, episodes and events of one chapter on one time axis",
       maps: "Places on planet maps, and a story's route",
@@ -96,7 +94,6 @@ export const T = {
   record: {
     clickToEdit: "Click to edit",
     saved: (keys: string[]) => `Saved (${join(keys)})`,
-    changed: (keys: string[]) => `Changed: ${join(keys)}`,
     noChanges: "No changes",
     revert: "Revert",
     saveAndBack: "Save and back",
@@ -293,10 +290,6 @@ export const T = {
     moveFailed: (error: string) => `Could not move: ${error}`,
     delete: "Delete",
     deleteFailed: (error: string) => `Could not delete: ${error}`,
-    previousEpisode: "◀ Prev",
-    nextEpisode: "Next ▶",
-    noPreviousEpisode: "No earlier episode in this story",
-    noNextEpisode: "No later episode in this story",
   },
 
   // プロットから話を作る・プロットの話を開く(プロットの画面と見取り図のプロットの枠)
@@ -435,19 +428,13 @@ export const T = {
   },
 
   timeline: {
-    center: "Center",
     scale: "Scale",
     zoom: ({ unit, count }: { unit: string; count: number }) =>
       unit === "day" ? "hour" : unit === "row" ? "1day" : `${count} ${unit}${count === 1 ? "" : "s"}`,
     zoomIn: "Show a shorter period down the screen (zoom in)",
     zoomOut: "Show a longer period down the screen (zoom out)",
     squeeze: "Squeeze empty stretches",
-    earlier: "▲ Earlier",
-    later: "Later ▼",
-    edit: "Edit",
-    apply: (n: number) => `Apply (${n})`,
     applyFailed: (error: string) => `Could not apply: ${error}`,
-    discard: "Cancel",
     confirmDiscard: (n: number) => `Discard ${n} unsaved changes?`,
     // 暦の作品では、一年・一月を暦の日数(yearDays・monthDays)で数える
     skipped: (days: number, yearDays = 365.2, monthDays = 30.4) =>
@@ -456,17 +443,13 @@ export const T = {
         : days >= 2 * monthDays
           ? `${Math.round(days / monthDays)}mo`
           : `${Math.round(days)}d`,
-    openForm: "Open the full form",
     start: "Start",
     end: "End (empty for a point in time)",
-    newEpisodeTitle: "title",
-    newEpisodePlot: "plot_text",
     saved: (label: string) => `Saved ${label}`,
   },
 
   overview: {
     title: "Overview",
-    of: (story: string) => `Overview of ${story}`,
     story: "Chapter",
     pickStory: "Pick a chapter to see the plots and events around it.",
     origin: "Origin",

@@ -22,14 +22,6 @@ def expansions_select(limit: int, status: str | None, mode: str | None, actor_id
     return query
 
 
-def open_arcs_select(character_id: int) -> Select:
-    """人物がまだ追っている企て。人物モードが足した、親の無い・終わりの空いた出来事で、人物が当事者のもの。"""
-    return (select(Event)
-            .where(Event.origin == Origin.AI, Event.parent_event_id.is_(None), Event.end.is_(None),
-                   Event.event_characters.any(EventCharacter.character_id == character_id))
-            .order_by(Event.time))
-
-
 def latest_written_episode(s: Session, character_id: int | None = None,
                            story_ids: list[int] | None = None) -> Episode | None:
     """本文のある話のうち、時刻(終わりがあれば終わり)が一番遅いもの。`character_id` を渡せば、その人物が登場した(名前だけでない)話に絞る。

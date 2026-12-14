@@ -27,9 +27,6 @@ const FINE_ZOOMS: Zoom[] = [
 export const DAY_ROW_PX = 200;
 // 札の最低の高さ(px)。名前が一行入る
 export const ITEM_HEIGHT = 22;
-export const ITEM_GAP = 4;
-// スクロールが止まってから中心の時刻を URL に書くまでの間(ms)
-export const SCROLL_SETTLE_MS = 200;
 // ドラッグとクリックを分けるしきい値(px)
 export const DRAG_THRESHOLD = 4;
 // 札の無い区間を詰めた帯の高さ(px)。これより広く空く区間だけ詰める
@@ -157,25 +154,12 @@ export function dragSteps({ unit }: Zoom, calendar: Calendar | null = null): num
   return unit === "day" || unit === "row" ? hoursPerDay(calendar) : 1;
 }
 
-/** 日数を 1 時間の刻みに丸める。時間の刻みの移しを足し合わせたときの浮動小数の誤差を消す */
-export function roundHours(days: number, calendar: Calendar | null = null): number {
-  const hours = hoursPerDay(calendar);
-  return Math.round(days * hours) / hours;
-}
-
 /** 押した所の時刻を目盛りの細かさに丸める。時の目盛りを置く縮尺では時に、それより粗ければ日に丸める */
 export function snapDay(day: number, pxPerDay: number, calendar: Calendar | null = null): number {
   const hours = hoursPerDay(calendar);
   return levelsOf(pxPerDay, calendar).hourStep
     ? Math.floor(day * hours) / hours
     : Math.floor(day);
-}
-
-/** 札の名前の幅。枠と余白に 22px、全角は 14px、半角は 8px ほどで見積もる */
-export function labelWidth(label: string): number {
-  let width = 22;
-  for (const c of label) width += c.charCodeAt(0) > 0xff ? 14 : 8;
-  return width;
 }
 
 /**

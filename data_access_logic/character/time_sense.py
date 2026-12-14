@@ -54,10 +54,6 @@ class TimeSense:
     def days_per_week(self) -> int:
         return 7 if self.calendar is None else self.calendar.days_per_week
 
-    @property
-    def months_per_year(self) -> int:
-        return _WESTERN_MONTHS if self.calendar is None else len(self.calendar.month_days)
-
     def _digits(self, stamp: Stamp) -> Digits:
         western = stamp.western_digits
         return western if self.calendar is None else self.calendar.to_local(western)

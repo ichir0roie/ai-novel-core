@@ -52,11 +52,6 @@ def _recent_events_select(character: Character, time: Stamp) -> Select[Event]:
     return common_query.events_of_character_select(character.id, until=time, limit=constants.EPISODE_CHARACTER_EVENT_LIMIT)
 
 
-def cast_event_ids(s: Session, characters: list[Character], time: Stamp) -> list[int]:
-    """`cast_of` が要約で渡す出来事(要約を揃えておく出来事)。"""
-    return [event.id for character in characters for event in s.scalars(_recent_events_select(character, time)).all()]
-
-
 def cast_of(s: Session, characters: list[Character], time: Stamp) -> list[CastSerialized]:
     """出来事の要約はそのときのまま読む(作り直さない)。"""
     return [

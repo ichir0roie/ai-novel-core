@@ -65,11 +65,6 @@ def revise_episode(s: Session, form: EpisodeReviseForm) -> EpisodeRecord:
 
 
 @db_step
-def episode_record(s: Session, form: RowId) -> EpisodeRecord:
-    return record_of(s, EpisodeRecord, s.get_one(Episode, form.id))
-
-
-@db_step
 def reflect_material(s: Session, form: RowId) -> ReflectMaterial | None:
     return outcomes.reflect_material(s, form.id)
 

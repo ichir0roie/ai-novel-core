@@ -277,13 +277,3 @@ def args_scope(args: Mapping[str, Any], fallback_story_id: int | None = None,
         scope = args_scope_in(s, args, fallback_story_id, history_model)
     with story_scope.scoped(scope):
         yield scope
-
-
-@contextmanager
-def row_scope(model: type[Base], row_id: int, fallback_story_id: int | None = None) -> Iterator[Scope]:
-    with get_env_session() as s:
-        story_id = story_of_row(s, model, row_id)
-        scope = scope_of(s, story_id if story_id is not None else fallback_story_id,
-                         custom_stamp_of_row(s, model, row_id))
-    with story_scope.scoped(scope):
-        yield scope

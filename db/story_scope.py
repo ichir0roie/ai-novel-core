@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from db.stamp import Calendar, set_calendar, using_calendar
+from db.stamp import Calendar, using_calendar
 
 STORY_HEADER = "x-novel-story"
 CUSTOM_STAMP_HEADER = "x-novel-custom-stamp"
@@ -50,12 +50,6 @@ def scoped(scope: Scope) -> Iterator[Scope]:
             yield scope
     finally:
         _scope.reset(token)
-
-
-def adopt(scope: Scope) -> None:
-    """今の文脈に作品を立てたままにする(web のセッションが、API から受けた作品と暦をこの先の流れに使う)。"""
-    _scope.set(scope)
-    set_calendar(scope.calendar)
 
 
 def headers() -> dict[str, str]:
