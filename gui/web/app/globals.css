@@ -97,10 +97,10 @@ code { font-family: var(--mono); font-size: 0.9em; }
 main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 10px; }
 /* 左上に浮かべたメニューボタン(nav-fab)・更新ボタン(refresh-fab)と重なるのは各画面の一番上の行(見出しの行)だけなので、その行だけ
    ボタンの分を左に空け、ボタンの高さを確保する。2 行目から下は左端から使う。
-   記録の画面は枠(.panel.fill)の中の見出しの行を空ける(枠ごと空けると、左の欄が全部狭くなる) */
+   記録の画面は枠(.panel.fill)の中のパンくずの行を空ける(枠ごと空けると、列が全部狭くなる) */
 main > :first-child:not(.page-fill),
-.page-fill > :first-child:not(.panel),
-.page-fill > .panel.fill:first-child .record-header > .title-line { padding-left: 90px; min-height: 38px; }
+.page-fill > :first-child:not(.panel) { padding-left: 90px; min-height: 38px; }
+.page-fill > .panel.fill:first-child .doc-topbar { padding-left: 90px; }
 
 /* 記録の画面(編集・追加・レビュー)。main を全部使い、main 自体はスクロールしない */
 .page-fill { display: flex; flex-direction: column; height: 100%; min-height: 0; width: 100%; }
@@ -215,10 +215,67 @@ a.button-link:hover { border-color: var(--accent); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
 .panel h2 { margin-top: 0; }
 
-/* 記録のフォーム。本文(section)は右半分、他の欄と関連は左半分。左の欄と右の本文欄それぞれが独立にスクロールする。
+/* 記録の左右二段(人物のモーダル CharacterSheetModal)。左の欄と右の本文欄それぞれが独立にスクロールする。
    狭い画面(960px 以下)では縦に積み、全体をひとつのスクロールにする */
 .record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; flex: 1; min-height: 0; height: 100%; }
 .record.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* 記録のフォーム(RecordForm)。文書のページの形: 中央の列に見出し・プロパティ・関連・本文を縦に積み、ページ全体をひとつのスクロールにする。
+   列の幅は読みやすい幅で止め、.wide で画面いっぱいに広げる */
+.record.doc { display: flex; flex-direction: column; overflow: auto; gap: 0; }
+.doc-page { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0.25rem 1.5rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.record.doc.wide .doc-page { max-width: none; }
+.doc-page > * { flex: none; min-width: 0; }
+.doc-topbar { display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; min-height: 2.2rem; font-size: 0.85rem; color: var(--muted); }
+.doc-crumbs { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.doc-crumbs .episode-step { display: inline-flex; gap: 0.3rem; margin-left: 0.4rem; }
+.doc-crumbs .episode-step button { padding: 0.1rem 0.5rem; font-size: 0.8rem; }
+.doc-tools { margin-left: auto; display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.doc-tools button, .doc-tools summary { padding: 0.25rem 0.6rem; font-size: 0.85rem; color: var(--muted); border-color: transparent; border-radius: 6px; }
+.doc-tools button:hover:not(:disabled), .doc-tools summary:hover { background: var(--chip); color: var(--ink); border-color: transparent; }
+.doc-more { position: relative; }
+.doc-more > summary { list-style: none; cursor: pointer; border: 1px solid transparent; letter-spacing: 0.1em; }
+.doc-more > summary::-webkit-details-marker { display: none; }
+.doc-more-menu {
+  position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 5; min-width: 10rem; padding: 0.35rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 14%, transparent);
+  display: flex; flex-direction: column;
+}
+.doc-more-menu button { text-align: left; }
+.doc-more-menu button.danger { background: transparent; color: var(--danger); border-color: transparent; }
+.doc-more-menu button.danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--panel)); }
+.record.doc .record-header { margin-bottom: 0; }
+.record.doc .record-header h1, .record.doc .record-header .title-input { font-size: 2rem; line-height: 1.25; font-weight: 700; }
+.record.doc .record-header .title-line { align-items: center; }
+/* プロパティ: 「名前 | 値」の行を縦に並べる。名前は細い灰色、値は残りの幅 */
+.doc-props-toggle { align-self: flex-start; padding: 0.15rem 0.5rem; margin-bottom: -0.75rem; font-size: 0.82rem; color: var(--muted); border-color: transparent; }
+.doc-props-toggle:hover { background: var(--chip); border-color: transparent; }
+.props { display: flex; flex-direction: column; }
+.props > .field { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.75rem; align-items: center; padding: 0.3rem 0.4rem; border-radius: 6px; }
+.props > .field:hover { background: color-mix(in srgb, var(--chip) 55%, transparent); }
+.props > .field > label { font-size: 0.85rem; }
+.props > .field .readonly { padding: 0.2rem 0; }
+/* 値の入力欄は枠を消して文字だけを見せ、行に触れたときに枠を出す */
+.props :is(input[type="text"], input[type="number"], select, .picker-toggle) { border-color: transparent; background: transparent; }
+.props > .field:hover :is(input[type="text"], input[type="number"], select, .picker-toggle),
+.props :is(input[type="text"], input[type="number"], select, .picker-toggle):focus { border-color: var(--line); background: var(--panel); }
+/* 関連・子リスト・本文は、上に細い線を引いた節として全幅で続ける */
+.doc-page > .related, .doc-page > .plot-cards, .doc-page > .story-episodes, .doc-page > .doc-section, .doc-page > .record-text {
+  border-top: 1px solid var(--line); padding-top: 1.25rem; margin: 0;
+}
+.doc-page > .plot-cards { flex: none; min-height: 0; overflow: visible; }
+.doc-page > .related { background: transparent; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; padding-left: 0; padding-right: 0; padding-bottom: 0; }
+.doc-page > .related + .related { border-top: 0; padding-top: 0; }
+.doc-page > .doc-section > label { font-size: 0.85rem; }
+.record.doc .record-text { overflow: visible; gap: 1.5rem; }
+/* 本文は枠を消し、行数ぶん伸びる地の文として読む。触れたときだけ枠を出す */
+.record.doc .doc-body textarea.section, .record.doc .doc-body .markdown-preview {
+  min-height: 16rem; border-color: transparent; background: transparent; padding: 0.5rem 0.25rem; font-size: 1.02rem; line-height: 1.95;
+}
+.record.doc .doc-body textarea.section:hover, .record.doc .doc-body .markdown-preview:hover { border-color: var(--line); }
+.record.doc .doc-body textarea.section:focus { border-color: var(--accent); outline: none; }
+/* 保存の帯: 直した所があるときだけ、下端の中央に浮かべる */
+.doc-savebar { position: sticky; bottom: 1rem; z-index: 6; align-self: center; width: min(52rem, calc(100% - 2rem)); margin-top: -4.5rem; }
+.doc-savebar .actionbar { margin: 0; box-shadow: 0 8px 28px color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 12px; }
 .record-side { min-width: 0; min-height: 0; overflow: auto; padding-right: 0.25rem; display: flex; flex-direction: column; }
 .record-side .related { margin-bottom: 0; }
 /* 左の欄の一番上の見出し(記録の名前・id・保存の結果)。本文の欄を枠の上端から使えるよう、枠の外ではなくここに置く */
@@ -234,8 +291,6 @@ a.button-link:hover { border-color: var(--accent); }
 .record-header .title-input { flex: 1; min-width: 12rem; font-size: 1.25rem; font-weight: 700; padding: 0.1rem 0.4rem; }
 .record-header .status { margin: 0; }
 .record-text { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 1rem; overflow: auto; }
-/* 本文を左に回したときの右半分(作品の話の一覧) */
-.record-aside { min-width: 0; min-height: 0; overflow: auto; }
 .story-episodes h2 { margin: 0 0 0.5rem; font-size: 1rem; }
 .record-text .field.section { flex: 1; min-height: 0; }
 .record-text textarea.section, .record-text .markdown-preview { height: 100%; min-height: 8rem; resize: none; overflow: auto; }
@@ -258,14 +313,6 @@ a.button-link:hover { border-color: var(--accent); }
   mask-image: linear-gradient(to bottom, #000 55%, transparent); -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 .markdown-collapsible .markdown-edit { position: absolute; top: 0.3rem; right: 0.3rem; padding: 0.15rem 0.6rem; font-size: 0.8rem; background: var(--panel); }
-/* 左側に置く section 欄(話のキーテキストなど)。本文とは並べないが、残った高さいっぱいまで使う。
-   左の欄が画面に収まりきるよう、足りなければこの欄だけを縮めて中でスクロールする
-   (保存ボタンを見るのに左の欄ごとスクロールしなくてよい)。登場人物の関係を開いても、プロットを書ける高さは残す
-   (足りなければ左の欄ごとスクロールする) */
-.record-side .field.section.side { flex: 1 1 28rem; min-height: 18rem; }
-.record-side .field.section.side textarea.section, .record-side .field.section.side .markdown-preview {
-  flex: 1; height: auto; min-height: 0; resize: none; overflow: auto;
-}
 /* 話のプロット・本文を画面全体に広げて直すボタン。狭い画面(下の max-width: 960px)でだけ、その場の欄(.section-inline)と入れ替える */
 .section-inline { display: contents; }
 .section-open {
@@ -288,19 +335,18 @@ a.button-link:hover { border-color: var(--accent); }
   .record.split { grid-template-columns: minmax(0, 1fr); }
   .record { overflow: auto; display: flex; flex-direction: column; }
   .record-side { overflow: visible; flex-shrink: 0; }
-  .record-text, .record-aside { flex-shrink: 0; }
+  .record-text { flex-shrink: 0; }
+  .doc-page { padding: 0.25rem 0.25rem 2rem; }
+  .props > .field { grid-template-columns: 8rem minmax(0, 1fr); }
   .record-text textarea.section, .record-text .markdown-preview { height: auto; min-height: 40rem; resize: vertical; }
-  .record-side .field.section.side { flex: none; }
-  .record-side .field.section.side textarea.section, .record-side .field.section.side .markdown-preview { height: auto; min-height: 28rem; resize: vertical; }
   /* 話のプロット・本文は、その場の欄の代わりに、押すと画面全体に広げて直す(FullscreenText)ボタンを出す */
   .section-inline { display: none; }
   .section-open { display: flex; }
   .section-full { display: none; }
-  .record-side .field.section.side:has(> .section-open) { min-height: 0; }
   .plot-cards { flex: none; overflow: visible; }
 }
 
-/* 保存系のボタンを、左の欄の一番下に置く(フロートさせず、通常の流れの末尾) */
+/* 保存系のボタン。記録のフォームでは見出しの右に置く(幅が足りなければ見出しの下に折り返す) */
 .record-actions { margin-top: 1rem; display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
 /* 帯は中のボタンを折り返して縮める(縮めないと、左の欄より広いとき右へはみ出す) */
 .record-actions > .actionbar { flex: 0 1 auto; min-width: 0; margin-top: 0; }
@@ -473,7 +519,7 @@ a.button-link:hover { border-color: var(--accent); }
 :is(.episode-characters-summary, .episode-sheet-character) button.character-open { padding: 0; border: none; background: none; color: var(--accent); font: inherit; }
 :is(.episode-characters-summary, .episode-sheet-character) button.character-open:hover { text-decoration: underline; }
 
-/* 人物のモーダル(CharacterSheetModal)。人物詳細と同じ .record.split で、左に欄とパラメータ、右に本文と期間ごとの説明。
+/* 人物のモーダル(CharacterSheetModal)。.record.split で、左に欄とパラメータ、右に本文と期間ごとの説明。
    モーダルの高さを決めて本体はスクロールさせず、左右(.record-side / .record-text)がそれぞれスクロールする */
 .modal.wide:has(.character-sheet) { height: 90dvh; }
 .modal-body:has(> .character-sheet) { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -647,8 +693,8 @@ a.button-link:hover { border-color: var(--accent); }
   /* 下端は、右下に浮かべたメニューボタンの分だけ空け、保存ボタンなどがボタンの下に隠れないようにする */
   main { padding-left: 8px; padding-right: 8px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   main > :first-child:not(.page-fill),
-  .page-fill > :first-child:not(.panel),
-  .page-fill > .panel.fill:first-child .record-header > .title-line { padding-left: 0; min-height: 0; }
+  .page-fill > :first-child:not(.panel) { padding-left: 0; min-height: 0; }
+  .page-fill > .panel.fill:first-child .doc-topbar { padding-left: 0; }
   h1 { font-size: 1.2rem; }
 
   /* メニュー: ボタンは親指の届く右下に置き、メニューはその上に下から開く。群れを縦に積み、群れの中のリンクは横に流す */

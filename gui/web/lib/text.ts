@@ -103,6 +103,7 @@ export const T = {
     save: "Save",
     emptySection: "(empty — click to edit)",
     emptyText: "(empty)",
+    emptyValue: "Empty",
     back: "Back",
     saveAndClose: "Save",
     done: "Done",
@@ -115,6 +116,12 @@ export const T = {
     edit: "Edit",
     expand: "Click to show all",
     collapse: "Click to fold",
+    hideFields: "▾ Properties",
+    showFields: (count: number) => `▸ ${count} properties`,
+    fullWidth: "Full width",
+    narrowWidth: "Narrow width",
+    more: "More actions",
+    unsaved: (keys: string[]) => `Unsaved changes: ${join(keys)}`,
     ageAt: "Age",
     ageInYear: (age: number) => `(age ${age})`,
     delete: "Delete",
@@ -666,12 +673,12 @@ export const T = {
     },
 
     record: {
-      intro: "表の一行。左に欄、右に長い文(プロット・本文・来歴など)を出す。見出しの名前を押すと名前を直せる。",
+      intro: "表の一行を一枚のページとして出す。見出しの下に欄(プロパティ)、その下に関連と長い文(プロット・本文・来歴など)が続く。見出しの名前を押すと名前を直せる。Properties で欄を畳め、Full width で列を画面いっぱいに広げられる。",
       sections: [
         {
           heading: "直す・保存する",
           points: [
-            "欄を押すと直せる。Save(か Ctrl+S)を押すまで保存しない。下のバーに直した欄が出る。",
+            "欄を押すと直せる。Save(か Ctrl+S)を押すまで保存しない。直すと下に保存の帯が出て、直した欄が並ぶ。",
             "Revert は保存していない直しを捨てる。Save and back は保存して一覧へ戻る。",
             "Delete は話・アイデア・スキル・モチベーションにだけある。ほかの行は多くの行から指されるので消さずに残す。",
           ],

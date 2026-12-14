@@ -326,54 +326,67 @@ export default function RecordPage() {
                 <StoryEpisodes storyId={id} links={(loaded.related?.episodes as EpisodeLink[] | undefined) ?? []} />
               ) : undefined
             }
+            tools={
+              <>
+                {hasInstruction && (
+                  <button className="ghost" onClick={() => setInstructing(true)} disabled={busy}>
+                    {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
+                  </button>
+                )}
+                {table === "plot" && loaded.record.episode_id == null && (
+                  // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る。話とプロットは一対一
+                  <button
+                    className="ghost"
+                    onClick={() => void createEpisode()}
+                    disabled={busy || dirty}
+                    title={dirty ? T.plotEpisode.saveFirst : undefined}
+                  >
+                    {T.plotEpisode.create}
+                  </button>
+                )}
+                {table === "plot" && loaded.record.episode_id != null && (
+                  <button className="ghost" onClick={(e) => openPage(`/tables/episode/${loaded.record.episode_id}`, e)}>
+                    {T.plotEpisode.open}
+                  </button>
+                )}
+                {table === "character" && (
+                  // 自分の芯・来歴の知る相手も直すので、画面の編集中の値と食い違わないよう保存してから開く
+                  <button className="ghost" onClick={() => setOrganizing(true)} disabled={busy || dirty}
+                    title={dirty ? T.knowledge.openDisabled : undefined}>
+                    {T.knowledge.open}
+                  </button>
+                )}
+                {(table === "episode" || table === "idea" || table === "character_skill" ||
+                  table === "character_motivation") && (
+                  <details className="doc-more">
+                    <summary className="ghost" title={T.record.more} aria-label={T.record.more}>•••</summary>
+                    <div className="doc-more-menu">
+                      <button className="danger" onClick={() => void remove()} disabled={busy}>
+                        {T.record.delete}
+                      </button>
+                    </div>
+                  </details>
+                )}
+              </>
+            }
             actions={
-              <div className="actionbar">
-                <div className="inner">
-                  <button onClick={() => void revert()} disabled={busy}>
-                    {T.record.revert}
-                  </button>
-                  <button onClick={() => save(true)} disabled={busy || !dirty}>
-                    {T.record.saveAndBack}
-                  </button>
-                  <button className="primary" onClick={() => save(false)} disabled={busy || !dirty}>
-                    {T.record.save}
-                  </button>
-                  {hasInstruction && (
-                    <button onClick={() => setInstructing(true)} disabled={busy}>
-                      {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
+              dirty || busy ? (
+                <div className="actionbar">
+                  <div className="inner">
+                    <span className="meta">{T.record.unsaved(Object.keys(changes))}</span>
+                    <span className="spacer" />
+                    <button onClick={() => void revert()} disabled={busy}>
+                      {T.record.revert}
                     </button>
-                  )}
-                  {table === "plot" && loaded.record.episode_id == null && (
-                    // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る。話とプロットは一対一
-                    <button
-                      onClick={() => void createEpisode()}
-                      disabled={busy || dirty}
-                      title={dirty ? T.plotEpisode.saveFirst : undefined}
-                    >
-                      {T.plotEpisode.create}
+                    <button onClick={() => save(true)} disabled={busy || !dirty}>
+                      {T.record.saveAndBack}
                     </button>
-                  )}
-                  {table === "plot" && loaded.record.episode_id != null && (
-                    <button onClick={(e) => openPage(`/tables/episode/${loaded.record.episode_id}`, e)}>
-                      {T.plotEpisode.open}
+                    <button className="primary" onClick={() => save(false)} disabled={busy || !dirty}>
+                      {T.record.save}
                     </button>
-                  )}
-                  {table === "character" && (
-                    // 自分の芯・来歴の知る相手も直すので、画面の編集中の値と食い違わないよう保存してから開く
-                    <button onClick={() => setOrganizing(true)} disabled={busy || dirty} title={dirty ? T.knowledge.openDisabled : undefined}>
-                      {T.knowledge.open}
-                    </button>
-                  )}
-                  <span className="spacer" />
-                  <span className="meta">{dirty ? T.record.changed(Object.keys(changes)) : T.record.noChanges}</span>
-                  {(table === "episode" || table === "idea" || table === "character_skill" ||
-                    table === "character_motivation") && (
-                    <button className="danger" onClick={() => void remove()} disabled={busy}>
-                      {T.record.delete}
-                    </button>
-                  )}
+                  </div>
                 </div>
-              </div>
+              ) : undefined
             }
           />
           {instructing && (
