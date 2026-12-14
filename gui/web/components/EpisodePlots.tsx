@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { markdownPlugins } from "@/lib/markdown";
 import EpisodeCharacterRelations from "@/components/EpisodeCharacterRelations";
 import NameId from "@/components/NameId";
 import { useOptions } from "@/components/ReferenceSelect";
@@ -105,7 +105,7 @@ function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
         )}
       </dl>
       <div className="plot-card-text markdown-preview">
-        {text === "" ? <span className="hint">{T.record.emptySection}</span> : <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>}
+        {text === "" ? <span className="hint">{T.record.emptySection}</span> : <ReactMarkdown remarkPlugins={markdownPlugins}>{text}</ReactMarkdown>}
       </div>
     </div>
   );

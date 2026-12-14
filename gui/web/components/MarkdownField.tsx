@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { markdownPlugins } from "@/lib/markdown";
 import { AutoGrowTextarea } from "./FieldInput";
 import { T } from "@/lib/text";
 
@@ -16,7 +16,7 @@ type Props = {
 };
 
 function MarkdownPreview({ text }: { text: string }) {
-  return <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>;
+  return <ReactMarkdown remarkPlugins={markdownPlugins}>{text}</ReactMarkdown>;
 }
 
 /** 本文の欄。表示中はマークダウンのプレビュー、クリックすると編集(textarea)に切り替わり、

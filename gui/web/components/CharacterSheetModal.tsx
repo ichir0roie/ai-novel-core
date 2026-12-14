@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { markdownPlugins } from "@/lib/markdown";
 import { Spec } from "@/components/Hint";
 import Modal from "@/components/Modal";
 import { readEntrance, type ColumnMeta, type RunResult } from "@/lib/api";
@@ -146,7 +146,7 @@ export function CharacterSheetBody({ sheet, at, side = false }: { sheet: Charact
         <div className="field section auto">
           <label>text</label>
           <div className="section markdown-preview auto sheet-text">
-            {sheet.text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{sheet.text}</ReactMarkdown> : <span className="hint">{T.characterSheet.noText}</span>}
+            {sheet.text ? <ReactMarkdown remarkPlugins={markdownPlugins}>{sheet.text}</ReactMarkdown> : <span className="hint">{T.characterSheet.noText}</span>}
           </div>
         </div>
         <div className="field wide">
