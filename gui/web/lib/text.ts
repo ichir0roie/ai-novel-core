@@ -118,8 +118,6 @@ export const T = {
     collapse: "Click to fold",
     hideFields: "▾ Properties",
     showFields: (count: number) => `▸ ${count} properties`,
-    fullWidth: "Full width",
-    narrowWidth: "Narrow width",
     more: "More actions",
     unsaved: (keys: string[]) => `Unsaved changes: ${join(keys)}`,
     ageAt: "Age",
@@ -673,7 +671,7 @@ export const T = {
     },
 
     record: {
-      intro: "表の一行を一枚のページとして出す。見出しの下に欄(プロパティ)、その下に関連と長い文(プロット・本文・来歴など)が続く。見出しの名前を押すと名前を直せる。Properties で欄を畳め、Full width で列を画面いっぱいに広げられる。",
+      intro: "表の一行を一枚のページとして出す。見出しの下に欄(プロパティ)、その下に関連と長い文(プロット・本文・来歴など)が続く。見出しの名前を押すと名前を直せる。Properties で欄を畳める。",
       sections: [
         {
           heading: "直す・保存する",

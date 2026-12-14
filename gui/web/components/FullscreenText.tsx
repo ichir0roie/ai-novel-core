@@ -24,9 +24,11 @@ type Props = {
 /** 本文の欄を画面全体に広げて読み書きする。左上にどの行の文か(label)と欄の名前、右上に読み直し・戻る・保存のアイコン。Escape で戻る。
  * 狭い画面では、入力中(キーボードが開いている間)はその一行を隠して全部を文に使う(隠すのは CSS)。
  * 広い画面では見出しの一行は隠さない(キーボードが無く、隠すと戻る口が見えなくなる)。
- * ↻ や画面の更新ボタンで読み直して替わった中身は、そのまま映す。 */
+ * ↻ や画面の更新ボタンで読み直して替わった中身は、そのまま映す。
+ * 文の欄は中でスクロールせず中身の行数ぶん伸び、読む位置は画面全体のスクロールで動かす(見出しの一行は上に貼り付ける)。 */
 export default function FullscreenText({ title, label, value, onChange, onBack, onSave, onRefresh }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
   const [typing, setTyping] = useState(false);
   // キーボードが開くと見えている高さ(visualViewport)だけが縮み、fixed の 100dvh のままでは下がキーボードに隠れる
   const [view, setView] = useState<{ top: number; height: number } | null>(null);
@@ -43,20 +45,27 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
     }
   };
 
-  // 読み直しで中身が替わると、textarea はカーソルを末尾へ飛ばしてそこまでスクロールする。
-  // 読んでいた位置とカーソルを覚えておき、画面で打った以外の変化のあとに戻す
+  // 欄の高さを中身に合わせる。一度 auto に戻すと画面が縮んでスクロールが上へ飛ぶので、測る間の位置を戻す。
+  // 読み直しで中身が替わると、カーソルが末尾へ飛んでそこまでスクロールするので、読んでいた位置とカーソルも
+  // 覚えておき、画面で打った以外の変化のあとに戻す
   const typed = useRef(value);
   const scrollTop = useRef(0);
   const selection = useRef<[number, number]>([0, 0]);
   useLayoutEffect(() => {
     const area = ref.current;
-    if (!area || value === typed.current) return;
+    const box = pane.current;
+    if (!area || !box) return;
+    const top = box.scrollTop;
+    area.style.height = "auto";
+    area.style.height = `${area.scrollHeight}px`;
+    box.scrollTop = top;
+    if (value === typed.current) return;
     typed.current = value;
-    area.scrollTop = scrollTop.current;
+    box.scrollTop = scrollTop.current;
     if (document.activeElement === area) {
       const [start, end] = selection.current;
       area.setSelectionRange(Math.min(start, value.length), Math.min(end, value.length));
-      area.scrollTop = scrollTop.current;
+      box.scrollTop = scrollTop.current;
     }
   }, [value]);
 
@@ -81,6 +90,7 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
 
   return createPortal(
     <div
+      ref={pane}
       className={`fullscreen-text ${typing ? "typing" : ""}`}
       style={view ? { top: view.top, height: view.height } : undefined}
       onKeyDown={(e) => {
@@ -88,6 +98,9 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
         // 下にあるモーダル(Modal は window で Escape を受ける)まで閉じないよう、ここで止める
         e.stopPropagation();
         onBack();
+      }}
+      onScroll={(e) => {
+        scrollTop.current = e.currentTarget.scrollTop;
       }}
     >
       <div className="fullscreen-text-head">
@@ -129,9 +142,6 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
         onChange={(e) => {
           typed.current = e.target.value;
           onChange(e.target.value);
-        }}
-        onScroll={(e) => {
-          scrollTop.current = e.currentTarget.scrollTop;
         }}
         onSelect={(e) => {
           selection.current = [e.currentTarget.selectionStart, e.currentTarget.selectionEnd];

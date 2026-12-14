@@ -84,7 +84,7 @@ export default function StampInput({ value, onChange, disabled, calendar: given 
   };
 
   return (
-    <div style={{ display: "flex", gap: "0.3rem" }}>
+    <div className="stamp-input">
       <input
         type="text"
         placeholder="1579/03/02 10:00:00"
