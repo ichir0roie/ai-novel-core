@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
 } from "react";
@@ -57,16 +58,21 @@ import { cardUnder, useReplaceQuery, useScrollBox, useWarnBeforeUnload } from "@
 
 // 縮尺と詰め方・絞り込みを覚えておく localStorage のキー。話のタイムラインとは別に覚える
 const VIEW_STORAGE_KEY = "overview-view";
-// 長期の列に入った札を札の列へ戻すまでの遊び(px)。横のスクロールバーの太さより広くとる
-const LONG_SLACK = 40;
 const FILTER_STORAGE_KEY = "overview-filter";
-// 札の列の筋の幅と、筋の左右の余白(px)。札は筋の幅から余白を引いた幅で、余白に親子を結ぶ線を通す
-const TREE_LANE_WIDTH = 150;
-const TREE_LANE_PAD = 8;
-// 根を左から並べる順の重み。プロットを左に寄せ、単独の出来事は重視度(1〜10)の順に右へ置く
+// 札の行の高さと、行の上下の余白(px)。札は行の高さから余白を引いた太さ(ITEM_HEIGHT)で、余白に親子を結ぶ線を通す
+const TREE_LANE_PAD = 6;
+const LANE_PX = ITEM_HEIGHT + 2 * TREE_LANE_PAD;
+// 根を上から並べる順の重み。プロットを上に寄せ、単独の出来事は重視度(1〜10)の順に下へ置く
 const ROOT_RANK = 100;
-// 札を描くとき上下に空ける幅(px)。続けて置いた札どうしが接して見えないようにし、その間に親子の線を通せるようにする
+// 札を描くとき左右に空ける幅(px)。続けて置いた札どうしが接して見えないようにする
 const TREE_MARGIN = 2;
+// 親子の線が札に付く所の、札の左端からの長さ(px)。上下の丸点もここに置く
+const LINK_AT = ITEM_HEIGHT / 2;
+// 札の名前が取る長さの上限(px)。これより長い名前は省いて、吹き出しで全部を出す。出来事は数が多いので短くする
+const PLOT_LABEL_MAX = 260;
+const EVENT_LABEL_MAX = 140;
+// 札の帯の最低の長さ(px。左右の TREE_MARGIN を含む)。期間の無い一点の札・ごく短い札もこの長さで描く
+const BAR_MIN_PX = 2 * TREE_MARGIN + 10;
 
 // groupId(その群れを結んだプロットだけ)はプロットを、minSize は出来事を絞る。
 // groupId は章ごとに選び直すので覚えない(別の章で開くと、何も出ないまま絞られて見える)
@@ -88,17 +94,15 @@ function savedFilter(): Filter {
 type TimeRange = { start: string; end: string | null };
 // 軸に並べる期間(日)。章の話・プロットの期間で、溜めた変更で章の話・プロットをその外へ動かしたら、そこまで広げる
 type Bounds = { from: number; to: number };
-// 掴んだ札。mode は、move が札ごと動かす、start・end が上端・下端を動かして期間を変える。
-// out・in はプロットの札の右・左の丸点から線を引く(out は落とした先を子に、in は落とした先を親にする。札は動かさない)。
+// 掴んだ札。mode は、move が札ごと動かす、start・end が左端・右端を動かして期間を変える。
+// out・in はプロットの札の下・上の丸点から線を引く(out は落とした先を子に、in は落とした先を親にする。札は動かさない)。
 // over は重ねた先のプロット、blocked は重ねても結べないプロット(結ぶと親子が輪になる)。
-// long は長期の列の行を掴んだとき。行は時刻を動かさず、重ねた先と結ぶだけにする。
 // from・to は丸点から引く線の両端(画面の座標)。to は重ねた先の、結んだときに線が付く側の丸点(重ねていなければ null)
 type DragMode = "move" | "start" | "end" | "out" | "in";
 type Point = { x: number; y: number };
 type Drag = {
   id: number;
   mode: DragMode;
-  long: boolean;
   startX: number;
   startY: number;
   dx: number;
@@ -115,7 +119,11 @@ const centerOf = (el: Element | null | undefined): Point | null => {
 const isWire = (mode: DragMode) => mode === "out" || mode === "in";
 // 丸点から空いた所へ引いた線で足すプロットの親子。as が child なら足すプロットを plot の子に、parent なら plot の親にする
 type NewLink = { plot: number; as: "child" | "parent" };
-type OverviewPlotEdit = PlotEdit & { link?: NewLink };
+// 足すプロットの枠は、押した行(lane)に仮の札を出す。仮の札を動かすと枠の時刻も変わる
+type OverviewPlotEdit = PlotEdit & { link?: NewLink; lane?: number };
+// 仮の札を掴んだ所。mode は札ごと(move)か左端(start)・右端(end)か、range は掴んだときの時刻
+type EditMode = "move" | "start" | "end";
+type DraftDrag = { mode: EditMode; startX: number; dx: number; range: TimeRange };
 // 押した親子の線と、押した所(プロットの列の中の位置)
 type PickedLink = { parent: number; child: number; x: number; y: number };
 // 溜めた変更。札を動かす・親子を結ぶ・外すたびには書かず、ここに溜めて保存のボタンでまとめて書く。
@@ -142,15 +150,11 @@ function toStoryCalendar(form: Rec, storyId: number, calendar: Calendar | null):
   return convertForWrite(form, ["start", "end"], calendar, { story_id: storyId });
 }
 
-// 札。プロット(話の付いたプロットは、本文があれば黄、投稿していれば青)と出来事を一つの列に、親の右に子を置いて並べる。key は種類と id(`pl12`・`ev9`)
+// 札。プロット(話の付いたプロットは、本文があれば黄、投稿していれば青)と出来事を一つの欄に、親の下の行に子を置いて並べる。key は種類と id(`pl12`・`ev9`)
 type Card = { key: string; start: string; end: string | null };
 type Node = (Card & { kind: "plot"; item: OverviewPlot }) | (Card & { kind: "event"; item: OverviewEvent });
 const plotKey = (id: number) => `pl${id}`;
 const eventKey = (id: number) => `ev${id}`;
-// プロットの札の文字の行の高さ(px。`.overview-tree .timeline-item` の line-height)と、文字を置ける幅(札の幅から左右の余白と枠を引く)
-const LINE_PX = 16;
-const TEXT_WIDTH = TREE_LANE_WIDTH - 2 * TREE_LANE_PAD - 2 * 6 - 2;
-
 let measuring: CanvasRenderingContext2D | null = null;
 /** 札の文字の幅(px)。`mono` は id の字(`.overview-id`)。画面の外(サーバーで組むとき)は字数から見積もる */
 function textWidth(text: string, mono: boolean): number {
@@ -162,38 +166,47 @@ function textWidth(text: string, mono: boolean): number {
   return measuring.measureText(text).width;
 }
 
+// 札の左右の余白と枠と、名前の後ろの遊び(px。`.timeline-item` の padding・border)
+const CARD_CHROME = 2 * 6 + 2 + 4;
+
 /**
- * 札の最低の高さ(px)。プロットの名前は省かずに折り返すので、id と名前が占める行の数だけ高くする。
- * 話とプロットは一対一で、話の題はプロットの名前なので、話の付いたプロットも札の色を変えるだけで話の行は足さない
+ * 札が行に取る最低の長さ(px)。名前を一行で出せる長さで、max より長い名前は省く。
+ * 帯は期間の長さで描き、期間がこれより短い札は名前を帯の右へはみ出して出すので、行はこの長さだけ取っておく。
+ * 話とプロットは一対一で、話の題はプロットの名前なので、話の付いたプロットも札の色を変えるだけで話の字は足さない
  */
-function minHeightOf(plot: OverviewPlot): number {
-  const lines = Math.max(1, Math.ceil((textWidth(`pl${plot.id} `, true) + textWidth(plot.name, false)) / TEXT_WIDTH));
-  // 二行目からは、一点の札の太い上の枠の分も空ける
-  return lines === 1 ? ITEM_HEIGHT : ITEM_HEIGHT + (lines - 1) * LINE_PX + 4;
+function labelLength(id: string, name: string | null | undefined, max: number): number {
+  return Math.min(max, Math.ceil(textWidth(`${id} `, true) + textWidth(name ?? "", false)) + CARD_CHROME) + 2 * TREE_MARGIN;
 }
-const nodeMinHeight = (node: Node) => (node.kind === "plot" ? minHeightOf(node.item) : ITEM_HEIGHT);
-type PlacedCard<T extends Card> = { item: T; y: number; height: number; lane: number };
-// 札が取る上端・下端(px)。終わりと次の始まりが同じ時刻の札は、同じ筋に隙間なく続けて置く(描くときに上下を TREE_MARGIN ずつ空ける)
-type Cell<T extends Card> = { item: T; lane: number; top: number; bottom: number };
+const plotMinLength = (plot: OverviewPlot) => labelLength(plotKey(plot.id), plot.name, PLOT_LABEL_MAX);
+const nodeMinLength = (node: Node) =>
+  node.kind === "plot" ? plotMinLength(node.item) : labelLength(eventKey(node.item.id), node.item.name, EVENT_LABEL_MAX);
+// 札の置き場所。at は軸に沿った左端(px)、bar は描く帯の長さ(期間)、length は名前のはみ出しも含めて行に取る長さ、lane は上から数えた行
+type PlacedCard<T extends Card> = { item: T; at: number; bar: number; length: number; lane: number };
+/**
+ * 名前が帯に収まらない札が行に取る長さ(px)。名前は帯のすぐ右(LABEL_GAP 空けて)から出す。label は {@link labelLength} の長さ
+ */
+const LABEL_GAP = 4;
+const reachOf = (bar: number, label: number) => (bar >= label ? bar : bar + LABEL_GAP + label - CARD_CHROME);
+/** 期間 start〜end(日)の帯の長さ(px)。終わりが無い・ごく短い札は {@link BAR_MIN_PX} */
+const barOf = (scale: Scale, start: number, end: number | null) =>
+  Math.max(BAR_MIN_PX, end === null ? 0 : scale.toX(end) - scale.toX(start));
+// 札が取る左端・右端(px)。終わりと次の始まりが同じ時刻の札は、同じ行に隙間なく続けて置く(描くときに左右を TREE_MARGIN ずつ空ける)
+type Extent = { from: number; to: number };
 type Tree<T extends Card> = { placed: PlacedCard<T>[]; lanes: number };
-
-type Slot = { lane: number; top: number; bottom: number };
-const collides = (a: Slot[], b: Slot[]) =>
-  a.some((x) => b.some((y) => x.lane === y.lane && x.top < y.bottom && y.top < x.bottom));
-const shiftCells = <C extends Slot>(cells: C[], by: number) => cells.map((cell) => ({ ...cell, lane: cell.lane + by }));
+// 親から子へ縦に下りる線。at は軸に沿った位置、top・bottom は親と子の行(この間の行の at に札を置くと線を隠す)
+type Joint = { at: number; top: number; bottom: number };
 
 /**
- * 札を筋に振り分ける。親子のある札は家族(根と子孫)を一かたまりで組み、子は親のすぐ右の筋に置く。
- * 子の筋がすでに埋まっていれば、子の下の家族ごと右へずらし、親子が必ず隣り合うようにする。
- * 家族と親子の無い札(札一枚の家族)を、根の rank の大きい順(同じなら時刻の早い順)に、空いた一番左の筋から置く。
- * 家族の中の子も同じ順に組むので、rank の大きい札ほど左に寄る。家族の札が並んでいるあいだは、
- * その左端から右端までの筋を家族のものとし、ほかの家族・札を間に挟まない。時期が重ならなければ左端の筋に戻る
+ * 札を行に振り分ける。札を一枚ずつ、親子の木をたどる順(根は rank の大きい順、同じなら時刻の早い順。子も同じ順)に、
+ * 置ける一番上の行へ置く。子は親より下の行に置く。置ける行は、その札の期間にほかの札が無く、すでに引いた親子の縦の線を隠さない行。
+ * 札ごとに置くので、ほかの時期にだけ札のある行も使え、行が空いたまま残らない。
+ * 置き場所は時刻だけで決まり、スクロールしても変わらない
  */
 function packTree<T extends Card>(
   items: T[],
   parentOf: (item: T) => string | null,
   rank: (item: T) => number,
-  minHeight: (item: T) => number,
+  minLength: (item: T) => number,
   scale: Scale,
   bounds: Bounds,
   calendar: Calendar | null,
@@ -212,51 +225,44 @@ function packTree<T extends Card>(
     const parent = parentOf(item);
     return parent == null || !ids.has(parent);
   };
+  const byLane: Extent[][] = [];
+  const joints: Joint[] = [];
+  const placed: PlacedCard<T>[] = [];
   const seen = new Set<string>();
-  /** 根を筋 0 に置いた家族の札。子の家族は、組み終えた札と重ならない一番左(親の右の筋から)へずらして足す */
-  const family = (item: T): Cell<T>[] => {
+  const free = (lane: number, { from, to }: Extent) => !(byLane[lane] ?? []).some((other) => other.from < to && from < other.to);
+  /** 札を minLane から下で置ける一番上の行に置き、その札の子孫も置く。返すのは札の置き場所 */
+  const put = (item: T, minLane: number): PlacedCard<T> => {
     seen.add(item.key);
     const { start, end } = clipped(item.start, item.end, bounds, calendar);
-    const top = scale.toY(start);
-    const height = Math.max(minHeight(item), end === null ? 0 : scale.toY(end) - top);
-    const cells: Cell<T>[] = [{ item, lane: 0, top, bottom: top + height }];
+    const from = scale.toX(start);
+    const bar = barOf(scale, start, end);
+    const length = reachOf(bar, minLength(item));
+    const span = { from, to: from + length };
+    const crossing = joints.filter((joint) => from <= joint.at && joint.at <= span.to);
+    let lane = minLane;
+    while (!free(lane, span) || crossing.some((joint) => joint.top < lane && lane < joint.bottom)) lane++;
+    (byLane[lane] ??= []).push(span);
+    const card = { item, lane, at: from, bar, length };
+    placed.push(card);
     for (const child of children.get(item.key) ?? []) {
       if (seen.has(child.key)) continue;
-      const sub = family(child);
-      let by = 1;
-      while (collides(shiftCells(sub, by), cells)) by++;
-      cells.push(...shiftCells(sub, by));
+      const sub = put(child, lane + 1);
+      joints.push({ at: sub.at + LINK_AT, top: lane, bottom: sub.lane });
     }
-    return cells;
+    return card;
   };
-  /** 札が、その時期に並んでいる家族の札の左端から右端までの筋に入るか(同じ筋で重なるときも入る) */
-  const inside = (cell: Slot, group: Slot[]) => {
-    const lanes = group.filter((other) => other.top < cell.bottom && cell.top < other.bottom).map((other) => other.lane);
-    return lanes.length > 0 && Math.min(...lanes) <= cell.lane && cell.lane <= Math.max(...lanes);
-  };
-  const clash = (a: Slot[], b: Slot[]) => a.some((cell) => inside(cell, b)) || b.some((cell) => inside(cell, a));
-  // 置いた家族(親子の無い札は札一枚の家族)
-  const groups: Cell<T>[][] = [];
-  const put = (item: T) => {
-    const cells = family(item);
-    // 時期の重なる家族だけと比べる(札どうしの比べ合いは、札が多いと重くなる)
-    const top = Math.min(...cells.map((cell) => cell.top));
-    const bottom = Math.max(...cells.map((cell) => cell.bottom));
-    const near = groups.filter((group) => group.some((cell) => cell.top < bottom && top < cell.bottom));
-    let by = 0;
-    while (near.some((group) => clash(shiftCells(cells, by), group))) by++;
-    groups.push(shiftCells(cells, by));
-  };
-  for (const item of timed) if (isRoot(item)) put(item);
+  for (const item of timed) if (isRoot(item)) put(item, 0);
   // 親をたどると輪になる札は根から届かないので、残りを根として置く
-  for (const item of timed) if (!seen.has(item.key)) put(item);
-  const placed = groups.flat().map(({ item, lane, top, bottom }) => ({ item, lane, y: top, height: bottom - top }));
+  for (const item of timed) if (!seen.has(item.key)) put(item, 0);
   return { placed, lanes: Math.max(1, ...placed.map((one) => one.lane + 1)) };
 }
 
-/** プロットの札・長期の行の左右の丸点。右(out)から引いた線を落とした先を子に、左(in)からなら親にする。top を省くと上下の真ん中(CSS) */
-function Ports({ top }: { top?: number }) {
-  const style = top === undefined ? undefined : { top };
+/**
+ * プロットの札の上下の丸点。下(out)から引いた線を落とした先を子に、上(in)からなら親にする。
+ * 親子の線が付く所(札の左端から LINK_AT)に置く。丸点は札の名前の前の貼り付く枠(`.overview-port-anchor`。札の枠 1px と余白 6px の内側)に置く
+ */
+function Ports() {
+  const style = { left: LINK_AT - TREE_MARGIN - 5 - 7 };
   return (
     <>
       <span className="overview-port in" data-port="in" style={style} />
@@ -265,12 +271,15 @@ function Ports({ top }: { top?: number }) {
   );
 }
 
-const laneLeft = (lane: number) => lane * TREE_LANE_WIDTH + TREE_LANE_PAD;
-const laneRight = (lane: number) => (lane + 1) * TREE_LANE_WIDTH - TREE_LANE_PAD;
+const laneTop = (lane: number) => lane * LANE_PX + TREE_LANE_PAD;
+const laneBottom = (lane: number) => (lane + 1) * LANE_PX - TREE_LANE_PAD;
+/** 軸に沿った位置 along と行の向きの位置 across の点を順に結ぶ、SVG の線 */
+const pathOf = (points: [along: number, across: number][]) =>
+  points.map(([along, across], i) => `${i === 0 ? "M" : "L"} ${along} ${across}`).join(" ");
 
 /**
- * 親の札の右から子の札の左へ、筋の間の余白で折れる線(出来事のタイムラインと同じ)。
- * 子が隣より右の筋にあれば、横の線は間の筋が空いた高さに通す。その高さが親の期間の外なら、親のすぐ右の余白で縦に折ってから渡る
+ * 親の札の下から子の札の上へ、行の間の余白で折れる線。
+ * 子がすぐ下より下の行にあれば、縦の線は間の行が空いた所に通す。そこが親の期間の外なら、親のすぐ下の余白で横に折ってから渡る
  */
 function treeLinks<T extends Card>(
   placed: PlacedCard<T>[],
@@ -278,43 +287,44 @@ function treeLinks<T extends Card>(
   otherParentsOf: (item: T) => string[],
 ) {
   const byId = new Map(placed.map((one) => [one.item.key, one]));
-  // 筋ごとの札の上端・下端。親子の線が、間の筋の札を横切らない高さを探すのに使う
+  // 行ごとの札の左端・右端。親子の線が、間の行の札を横切らない所を探すのに使う
   const byLane = new Map<number, PlacedCard<T>[]>();
   for (const one of placed) byLane.set(one.lane, [...(byLane.get(one.lane) ?? []), one]);
-  const clear = (from: number, to: number, y: number) => {
+  const clear = (from: number, to: number, at: number) => {
     for (let lane = from; lane < to; lane++)
-      if ((byLane.get(lane) ?? []).some((one) => one.y + TREE_MARGIN <= y && y <= one.y + one.height - TREE_MARGIN))
+      if ((byLane.get(lane) ?? []).some((one) => one.at + TREE_MARGIN <= at && at <= one.at + one.length - TREE_MARGIN))
         return false;
     return true;
   };
-  /** 札を置いた親(一つ目の親)への線。子は親のすぐ右の筋より右にある */
+  /** 札を置いた親(一つ目の親)への線。子は親のすぐ下の行より下にある */
   const placedLink = (parent: PlacedCard<T>, child: PlacedCard<T>) => {
-    const y2 = child.y + ITEM_HEIGHT / 2;
-    const [low, high] = [parent.y + 4, parent.y + parent.height - 4];
-    const near = Math.min(Math.max(y2, parent.y + ITEM_HEIGHT / 2), high);
+    const a2 = child.at + LINK_AT;
+    // 親から下りる線は、親の帯の下から出す(はみ出した名前の下からは出さない)
+    const [low, high] = [parent.at + Math.min(4, parent.bar / 2), parent.at + Math.max(parent.bar - 4, parent.bar / 2)];
+    const near = Math.min(Math.max(a2, parent.at + LINK_AT), high);
     const between = [...Array(Math.max(0, child.lane - parent.lane - 1)).keys()].flatMap(
       (i) => byLane.get(parent.lane + 1 + i) ?? [],
     );
     const across =
-      [near, ...between.flatMap((one) => [one.y, one.y + one.height])]
-        .sort((a, b) => Number(b >= low && b <= high) - Number(a >= low && a <= high) || Math.abs(a - y2) - Math.abs(b - y2))
-        .find((y) => clear(parent.lane + 1, child.lane, y)) ?? near;
-    const [x1, x2] = [laneRight(parent.lane), laneLeft(child.lane)];
-    const xm = x2 - TREE_LANE_PAD;
+      [near, ...between.flatMap((one) => [one.at, one.at + one.length])]
+        .sort((a, b) => Number(b >= low && b <= high) - Number(a >= low && a <= high) || Math.abs(a - a2) - Math.abs(b - a2))
+        .find((at) => clear(parent.lane + 1, child.lane, at)) ?? near;
+    const [c1, c2] = [laneBottom(parent.lane), laneTop(child.lane)];
+    const cm = c2 - TREE_LANE_PAD;
     const out = Math.min(Math.max(across, low), high);
     const d =
       out === across
-        ? `M ${x1} ${across} H ${xm} V ${y2} H ${x2}`
-        : `M ${x1} ${out} H ${x1 + TREE_LANE_PAD} V ${across} H ${xm} V ${y2} H ${x2}`;
+        ? pathOf([[across, c1], [across, cm], [a2, cm], [a2, c2]])
+        : pathOf([[out, c1], [out, c1 + TREE_LANE_PAD], [across, c1 + TREE_LANE_PAD], [across, cm], [a2, cm], [a2, c2]]);
     return { key: `${parent.item.key}-${child.item.key}`, parent: parent.item.key, child: child.item.key, d, other: false };
   };
-  /** ほかの親への線(点線)。親が子より右・同じ筋にあれば、親の左から子の左の余白へ回り込む */
+  /** ほかの親への線(点線)。親が子より下・同じ行にあれば、親の上から子の上の余白へ回り込む */
   const otherLink = (parent: PlacedCard<T>, child: PlacedCard<T>) => {
     if (parent.lane < child.lane) return { ...placedLink(parent, child), other: true };
-    const [y1, y2] = [parent.y + ITEM_HEIGHT / 2, child.y + ITEM_HEIGHT / 2];
-    const [x1, x2] = [laneLeft(parent.lane), laneLeft(child.lane)];
-    const xm = x2 - TREE_LANE_PAD;
-    const d = `M ${x1} ${y1} H ${xm} V ${y2} H ${x2}`;
+    const [a1, a2] = [parent.at + LINK_AT, child.at + LINK_AT];
+    const [c1, c2] = [laneTop(parent.lane), laneTop(child.lane)];
+    const cm = c2 - TREE_LANE_PAD;
+    const d = pathOf([[a1, c1], [a1, cm], [a2, cm], [a2, c2]]);
     return { key: `${parent.item.key}-${child.item.key}`, parent: parent.item.key, child: child.item.key, d, other: true };
   };
   return placed.flatMap((child) => {
@@ -340,10 +350,9 @@ export default function OverviewPage() {
     setView(savedView(VIEW_STORAGE_KEY));
     setFilter(savedFilter());
   }, []);
-  // viewport は見える高さ
-  const { box, scrollRef, scrollBoxRef } = useScrollBox();
+  // viewport は縮尺を決める幅(右の枠を開いても変わらない)、height は札の欄の見える高さ
+  const { box, scrollRef, scrollBoxRef } = useScrollBox(".overview-split");
   const [screen, setScreen] = useState(0);
-  const [scrollTop, setScrollTop] = useState(0);
   // 押した出来事のモーダル(読むだけ)
   const [selected, setSelected] = useState<OverviewEvent | null>(null);
   // 押した・足すプロットの右の枠
@@ -356,11 +365,12 @@ export default function OverviewPage() {
   const [applying, setApplying] = useState(false);
   const pendingCount = pending.size;
   const [link, setLink] = useState<PickedLink | null>(null);
-  // 乗せている長期の列のプロット。札の列にある親子の札を縁取る(長期の列とは線を引かないので)
-  const [hoverLong, setHoverLong] = useState<number | null>(null);
+  const [draftDrag, setDraftDrag] = useState<DraftDrag | null>(null);
+  // マウスを乗せている札(key)。その札の親子の線を目立たせる
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
   const openPage = useOpenPage();
   const scrolledFor = useRef<number | null>(null);
-  // 軸を組み直す前に画面の上端にあった時刻。組み直しても、同じ時刻を上端に置き直す
+  // 軸を組み直す前に画面の左端にあった時刻。組み直しても、同じ時刻を左端に置き直す
   const keepDay = useRef<number | null>(null);
   const { tip, show, hide } = useTooltip();
   const zoomIn = zoomed(view, -1);
@@ -484,7 +494,7 @@ export default function OverviewPage() {
     () => new Set((data?.events ?? []).map((event) => event.parent_event_id).filter((id) => id != null)),
     [data],
   );
-  // 札の列に並べる札。出来事は結んだ話(`episode_event` の早い方)のプロットの子、話に結んでいなければ親の出来事の子。
+  // 札の欄に並べる札。出来事は結んだ話(`episode_event` の早い方)のプロットの子、話に結んでいなければ親の出来事の子。
   // 親が期間の外・絞り込みの外なら根に置く
   const nodes: Node[] = useMemo(
     () => [
@@ -552,84 +562,57 @@ export default function OverviewPage() {
     () => scaleOf(spans, null, view, box.viewport, calendar),
     [spans, view, box.viewport, calendar],
   );
-  // 画面より長い札(始まりが画面の上、終わりが画面の下の外)。札にすると画面を埋めるので、長期の列に一覧で出す。
-  // スクロールのたびに札を置き直さないよう、どれが長いかが変わったときだけ組み直す。
-  // 札を列から出し入れすると列の幅が変わり、見える高さ(横のスクロールバー)と縮尺が揺れて、境目の札が二つの列を行き来し続ける。
-  // それを止めるため、長期の列にある札は LONG_SLACK px 内側に入るまでそのままにする
-  const [longKey, setLongKey] = useState("");
-  const nextLongKey = (() => {
-    if (!scale || box.viewport === 0) return "";
-    const before = new Set(longKey.split(","));
-    const [from, to] = [scale.fromY(scrollTop), scale.fromY(scrollTop + box.viewport)];
-    const [keepFrom, keepTo] = [scale.fromY(scrollTop + LONG_SLACK), scale.fromY(scrollTop + box.viewport - LONG_SLACK)];
-    return nodes
-      .filter((node) => {
-        const start = dayOf(node.start, calendar);
-        const end = dayOf(node.end, calendar);
-        if (start === null || end === null) return false;
-        return before.has(node.key) ? start < keepFrom && end > keepTo : start < from && end > to;
-      })
-      .map((node) => node.key)
-      .join(",");
-  })();
-  if (nextLongKey !== longKey) setLongKey(nextLongKey);
-  const longNodes = useMemo(() => {
-    const keys = new Set(longKey.split(",").filter(Boolean));
-    return nodes
-      .filter((node) => keys.has(node.key))
-      .sort(
-        (a, b) =>
-          Number(b.kind === "plot") - Number(a.kind === "plot") ||
-          (dayOf(a.start, calendar) ?? 0) - (dayOf(b.start, calendar) ?? 0) ||
-          a.key.localeCompare(b.key),
-      );
-  }, [nodes, longKey, calendar]);
   const tree: Tree<Node> = useMemo(() => {
     if (!scale || !bounds) return { placed: [], lanes: 1 };
     const rank = (node: Node) => (node.kind === "event" ? node.item.importance : ROOT_RANK);
-    const long = new Set(longNodes.map((node) => node.key));
-    return packTree(
-      nodes.filter((node) => !long.has(node.key)),
-      parentKeys,
-      rank,
-      nodeMinHeight,
-      scale,
-      bounds,
-      calendar,
-    );
-  }, [nodes, longNodes, parentKeys, scale, bounds, calendar]);
+    return packTree(nodes, parentKeys, rank, nodeMinLength, scale, bounds, calendar);
+  }, [nodes, parentKeys, scale, bounds, calendar]);
   const ticks = useMemo(
     () => (scale ? axisTicksOf(scale, spans, view.squeeze, screen, box.viewport, calendar) : []),
     [scale, spans, view.squeeze, screen, box.viewport, calendar],
   );
-  // 読み込んだら、章の最初の話(無ければ最初のプロット)が画面の上の方に来るようにスクロールする
+  // 読み込んだら、章の最初の話(無ければ最初のプロット)が画面の左の方に来るようにスクロールする
   useLayoutEffect(() => {
     const element = scrollRef.current;
     const first = data?.episodes.find((episode) => episode.in_story) ?? data?.plots.find((plot) => plot.in_story);
     if (!element || !scale || !first || storyId === null || scrolledFor.current === storyId) return;
     scrolledFor.current = storyId;
-    element.scrollTop = Math.max(0, scale.toY(dayOf(first.start, calendar) ?? 0) - box.viewport / 4);
+    element.scrollLeft = Math.max(0, scale.toX(dayOf(first.start, calendar) ?? 0) - box.viewport / 4);
   }, [data, scale, storyId, box.viewport, calendar, scrollRef]);
 
-  // 画面の高さが変わって縮尺の px が変わったら(知らせの行が出入りしたときなど)、前の縮尺で上端にあった時刻を上端に置き直す
+  // 画面の幅が変わって縮尺の px が変わったら(右の枠を開いたときなど)、前の縮尺で左端にあった時刻を左端に置き直す
   const scaleRef = useRef(scale);
   useLayoutEffect(() => {
     const previous = scaleRef.current;
     scaleRef.current = scale;
     const element = scrollRef.current;
     if (!element || !scale) return;
-    if (keepDay.current === null && previous && previous.pxPerDay !== scale.pxPerDay && previous.height > 0)
-      keepDay.current = previous.fromY(element.scrollTop);
+    if (keepDay.current === null && previous && previous.pxPerDay !== scale.pxPerDay && previous.width > 0)
+      keepDay.current = previous.fromX(element.scrollLeft);
     if (keepDay.current === null) return;
-    element.scrollTop = scale.toY(keepDay.current);
+    element.scrollLeft = scale.toX(keepDay.current);
     keepDay.current = null;
   }, [scale, scrollRef]);
+
+  // 時間の軸の上か、札の欄が縦にスクロールしないあいだは、ホイールの縦の回しで横へ送る(Shift を押さずに時間を進められる)
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.shiftKey || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      const onAxis = e.target instanceof Element && e.target.closest(".timeline-axis");
+      if (!onAxis && element.scrollHeight > element.clientHeight) return;
+      e.preventDefault();
+      element.scrollLeft += e.deltaY;
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, [scrollRef, data]);
 
   const onScroll = () => {
     const element = scrollRef.current;
     if (!element || box.viewport === 0) return;
-    setScreen(Math.floor(element.scrollTop / box.viewport));
-    setScrollTop(element.scrollTop);
+    setScreen(Math.floor(element.scrollLeft / box.viewport));
   };
 
   const plotDirty = !!plotEdit && plotFormDirty(plotEdit);
@@ -644,9 +627,11 @@ export default function OverviewPage() {
     return true;
   };
 
-  /** プロットの枠を閉じる。書きかけがあれば捨ててよいかを尋ね、捨てないなら false */
+  /** プロットの枠を閉じる。書きかけがあれば捨ててよいかを尋ね、捨てないなら false。
+   * 名前も本文もまだ無い足すプロットは、仮の札を動かしただけなので尋ねない */
   const closePlot = () => {
-    if (plotDirty && !window.confirm(T.overview.confirmDiscardPlot)) return false;
+    const blankDraft = plotEdit?.id === null && !plotEdit.form.name.trim() && !plotEdit.form.text.trim();
+    if (plotDirty && !blankDraft && !window.confirm(T.overview.confirmDiscardPlot)) return false;
     setPlotEdit(null);
     setPlotError(null);
     return true;
@@ -661,21 +646,26 @@ export default function OverviewPage() {
     setPlotEdit({ id: plot.id, episodeId: plot.episode_id, saved: form, form });
   };
 
-  /** プロットの列の空いた所を押したら、その時刻に話の付かないプロットを足す枠を出す */
+  /** 札の欄の空いた所を押したら、その時刻に話の付かないプロットを足す枠を出す */
   const onPlotTrackClick = (e: MouseEvent<HTMLDivElement>) => {
     // 線のボタンを出しているときは、空いた所を押したらボタンを閉じるだけにする
     if (link) return setLink(null);
-    addPlotAt(e.clientY, e.currentTarget);
+    addPlotAt(e.clientX, e.clientY, e.currentTarget);
   };
 
-  /** 札の列(track)の画面の高さ clientY の時刻に、話の付かないプロットを足す枠を出す。newLink があれば、保存するときにその親子も結ぶ */
-  const addPlotAt = (clientY: number, track: HTMLElement, newLink?: NewLink) => {
+  /**
+   * 札の欄(track)の画面の位置 (clientX, clientY) に、話の付かないプロットを足す枠と仮の札を出す。時刻は横の位置、仮の札の行は縦の位置。
+   * newLink があれば、保存するときにその親子も結ぶ
+   */
+  const addPlotAt = (clientX: number, clientY: number, track: HTMLElement, newLink?: NewLink) => {
     if (!scale || storyId === null || !closePlot()) return;
     hide();
     setMessage(null);
-    const day = snapDay(scale.fromY(clientY - track.getBoundingClientRect().top), scale.pxPerDay, calendar);
+    const box = track.getBoundingClientRect();
+    const day = snapDay(scale.fromX(clientX - box.left), scale.pxPerDay, calendar);
+    const lane = Math.max(0, Math.floor((clientY - box.top) / LANE_PX));
     const form = { name: "", text: "", start: formatStamp(fromDayNumber(day, calendar)), end: null };
-    setPlotEdit({ id: null, episodeId: null, saved: form, form, link: newLink });
+    setPlotEdit({ id: null, episodeId: null, saved: form, form, link: newLink, lane });
   };
 
   /** 別のページへ移る(Ctrl(⌘)を押しながらなら別タブで開き、書きかけは残る) */
@@ -744,7 +734,7 @@ export default function OverviewPage() {
       const label = T.nameId(form.name, id);
       if (id === null) {
         setPlotEdit(null);
-        // 軸は画面の高さまで伸びるので、章の期間の外も押せる。外に足したプロットは読み直しても出ないので、そう知らせる
+        // 軸は画面の幅まで伸びるので、章の期間の外も押せる。外に足したプロットは読み直しても出ないので、そう知らせる
         const day = dayOf(start, calendar) ?? 0;
         const outside = day < (dayOf(fresh.since, calendar) ?? -Infinity) || day > (dayOf(fresh.until, calendar) ?? Infinity);
         setMessage(outside ? T.overview.addedPlotOutside(fresh.since, fresh.until) : T.overview.added(form.name));
@@ -881,33 +871,57 @@ export default function OverviewPage() {
     } else if (!selected && pendingCount > 0) void applyPending();
   });
 
-  /** 縦に dy px 動かしたら、時刻 stamp が何日ずれるか(話のタイムラインと同じ刻みに丸める)。詰めた帯の上では一気に日が進む */
-  const daysAt = (stamp: string, dy: number) => {
+  /** 横に dx px 動かしたら、時刻 stamp が何日ずれるか(刻みに丸める)。詰めた帯の上では一気に日が進む */
+  const daysAt = (stamp: string, dx: number) => {
     const at = dayOf(stamp, calendar);
     if (!scale || scale.pxPerDay === 0 || at === null) return 0;
     const steps = dragSteps(view, calendar);
-    return Math.round((scale.fromY(scale.toY(at) + dy) - at) * steps) / steps;
+    return Math.round((scale.fromX(scale.toX(at) + dx) - at) * steps) / steps;
   };
 
-  /** 掴んで動かしている札の、動かしたあとの時刻。動かしていない・別のプロットに重ねているなら null */
-  const draggedRange = (range: TimeRange, d: Drag | null): TimeRange | null => {
-    if (!d || d.long || isWire(d.mode) || d.over !== null || Math.abs(d.dy) <= DRAG_THRESHOLD) return null;
+  /** 札を mode の所で掴んで横に dx px 動かしたあとの時刻。動かしていない(しきい値の内)・時刻が変わらないなら null */
+  const shiftedRange = (range: TimeRange, mode: EditMode, dx: number): TimeRange | null => {
+    if (Math.abs(dx) <= DRAG_THRESHOLD) return null;
     const at = (stamp: string) => dayOf(stamp, calendar) ?? 0;
     const shift = (stamp: string, days: number) => shiftDays(stamp, days, calendar) ?? stamp;
-    if (d.mode === "move") {
-      const days = daysAt(range.start, d.dy);
+    if (mode === "move") {
+      const days = daysAt(range.start, dx);
       return days === 0 ? null : { start: shift(range.start, days), end: range.end && shift(range.end, days) };
     }
-    if (d.mode === "start") {
+    if (mode === "start") {
       // 始まりは終わりを越えない。越えたら終わりの時刻の一点にする
       const end = range.end ?? range.start;
-      const start = shift(range.start, daysAt(range.start, d.dy));
+      const start = shift(range.start, daysAt(range.start, dx));
       return at(start) >= at(end) ? { start: end, end: null } : { start, end };
     }
     // 終わりは始まりより前にしない。始まりまで縮めたら一点にする
     const base = range.end ?? range.start;
-    const end = shift(base, daysAt(base, d.dy));
+    const end = shift(base, daysAt(base, dx));
     return at(end) <= at(range.start) ? { start: range.start, end: null } : { start: range.start, end };
+  };
+
+  /** 掴んで動かしている札の、動かしたあとの時刻。動かしていない・別のプロットに重ねている・線を引いているなら null */
+  const draggedRange = (range: TimeRange, d: Drag | null): TimeRange | null =>
+    !d || d.mode === "out" || d.mode === "in" || d.over !== null ? null : shiftedRange(range, d.mode, d.dx);
+
+  /** 仮の札を掴む。左端・右端の帯(data-edge)なら期間を、それ以外は札ごと時刻を動かす */
+  const onDraftDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || !plotEdit || plotEdit.id !== null) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    hide();
+    setLink(null);
+    const { edge } = (e.target as HTMLElement).dataset;
+    const mode: EditMode = edge === "start" || edge === "end" ? edge : "move";
+    setDraftDrag({ mode, startX: e.clientX, dx: 0, range: { start: plotEdit.form.start, end: plotEdit.form.end } });
+  };
+
+  /** 仮の札を離したら、動かした時刻を枠の始まり・終わりに入れる(保存は枠の Save) */
+  const onDraftUp = (e: PointerEvent<HTMLElement>) => {
+    if (!draftDrag) return;
+    const range = shiftedRange(draftDrag.range, draftDrag.mode, e.clientX - draftDrag.startX);
+    setDraftDrag(null);
+    if (range) setPlotEdit((p) => (p && p.id === null ? { ...p, form: { ...p.form, start: range.start, end: range.end } } : p));
   };
 
   /** id から next(子か親)をたどって届くプロット(読んである分。id は入れない) */
@@ -926,31 +940,29 @@ export default function OverviewPage() {
   const descendantsOf = (id: number) => reach(id, (at) => childIds.get(at) ?? []);
   const ancestorsOf = (id: number) => reach(id, parentsOf);
 
-  /** 指の下のプロットの札か、長期の列のプロットの行。blocked(結ぶと親子が輪になるプロット)は除く */
+  /** 指の下のプロットの札。blocked(結ぶと親子が輪になるプロット)は除く */
   const plotUnder = (x: number, y: number, blocked: Set<number>) =>
-    cardUnder(x, y, ".overview-tree .overview-plot[data-id], .overview-long-row.plot[data-id]", blocked);
+    cardUnder(x, y, ".overview-tree .overview-plot[data-id]", blocked);
 
-  /** 指の下が札の列の空いた所(札・長期の列の上でない)なら、札の列 */
+  /** 指の下が札の欄の空いた所(札の上でない)なら、札の欄 */
   const emptyTrackUnder = (x: number, y: number) => {
     const under = document.elementsFromPoint(x, y);
     const track = under.find((el) => el.matches(".overview-tree"));
-    return track instanceof HTMLElement && !under.some((el) => el.closest(".timeline-item, .overview-long-list")) ? track : null;
+    return track instanceof HTMLElement && !under.some((el) => el.closest(".timeline-item")) ? track : null;
   };
 
   /**
-   * プロットの札を掴む。上端・下端の帯(data-edge)を掴んだら期間を、左右の丸点(data-port)を掴んだら親子の線を、
-   * それ以外は札ごと時刻を動かす。長期の列の行(long)も左右の丸点から線を引け、行そのものは重ねた先の子にするためだけに掴む(時刻は動かさない)。
-   * 子にするプロットに、その子孫は親として結べない
+   * プロットの札を掴む。左端・右端の帯(data-edge)を掴んだら期間を、上下の丸点(data-port)を掴んだら親子の線を、
+   * それ以外は札ごと時刻を動かす。子にするプロットに、その子孫は親として結べない
    */
-  const onItemDown = (e: PointerEvent<HTMLElement>, id: number, long = false) => {
+  const onItemDown = (e: PointerEvent<HTMLElement>, id: number) => {
     if (e.button !== 0 || applying) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     hide();
     setLink(null);
     const { edge, port } = (e.target as HTMLElement).dataset;
-    const mode: DragMode =
-      port === "out" || port === "in" ? port : !long && (edge === "start" || edge === "end") ? edge : "move";
+    const mode: DragMode = port === "out" || port === "in" ? port : edge === "start" || edge === "end" ? edge : "move";
     const blocked =
       mode === "move" || mode === "in"
         ? new Set([id, ...descendantsOf(id)])
@@ -961,7 +973,6 @@ export default function OverviewPage() {
     setDrag({
       id,
       mode,
-      long,
       startX: e.clientX,
       startY: e.clientY,
       dx: 0,
@@ -989,7 +1000,6 @@ export default function OverviewPage() {
   /**
    * プロットの札を離す。動かさずに離したら開き、プロットの札に重ねたらその子にし(時刻は動かさない)、それ以外は動かした時刻にする。
    * 丸点から引いた線は、プロットの札の上で離したときだけ結ぶ。話の付いたプロットを動かすと、話の時刻も変わる。
-   * 重ねる先・線を落とす先には、長期の列のプロットの行も使える(札の列に無い長いプロットとも結べる)。
    * どれも溜めるだけで、書くのは保存のボタンを押したとき
    */
   const onItemUp = (e: PointerEvent<HTMLElement>) => {
@@ -1000,34 +1010,32 @@ export default function OverviewPage() {
     if (!plot) return;
     if (isWire(d.mode)) {
       if (d.over !== null) return stageWire(plot, d.mode, d.over);
-      // 札の列の空いた所で離したら、そこにプロットを足す枠を出す(保存すると、線を引いた向きに親子を結ぶ)
+      // 札の欄の空いた所で離したら、そこにプロットを足す枠を出す(保存すると、線を引いた向きに親子を結ぶ)
       const track = emptyTrackUnder(e.clientX, e.clientY);
-      if (track) addPlotAt(e.clientY, track, { plot: plot.id, as: d.mode === "out" ? "child" : "parent" });
+      if (track) addPlotAt(e.clientX, e.clientY, track, { plot: plot.id, as: d.mode === "out" ? "child" : "parent" });
       return;
     }
     // Ctrl(⌘)を押しながらなら、行のページを別タブで開く
     if (Math.abs(d.dx) <= DRAG_THRESHOLD && Math.abs(d.dy) <= DRAG_THRESHOLD) return openPlot(plot, e);
     // 重ねた札を一つ目の親にして、その下に置く。ほかの親はそのまま残す
     if (d.over !== null) return stagePlot(plot.id, { parents: [d.over, ...plot.parent_plot_ids.filter((id) => id !== d.over)] });
-    if (d.long) return;
     const range = draggedRange({ start: plot.start, end: plot.end }, d);
     if (range && !sameRange(range, plot)) stagePlot(plot.id, { range });
   };
 
-  /** 札を掴んでいるあいだ、札を動かしたあとの時刻の所に描く。返すのは上端・高さと、動かしたあとの時刻 */
-  const dragPreview = (id: number, range: TimeRange, minHeight: number) => {
+  /** 札を掴んでいるあいだ、札を動かしたあとの時刻の所に描く。返すのは左端・帯の長さと、動かしたあとの時刻 */
+  const dragPreview = (id: number, range: TimeRange) => {
     if (!scale || drag?.id !== id) return null;
     const moved = draggedRange(range, drag);
     if (!moved) return null;
-    const y = scale.toY(dayOf(moved.start, calendar) ?? 0);
-    const end = dayOf(moved.end, calendar);
-    return { y, height: Math.max(minHeight, end === null ? 0 : scale.toY(end) - y), range: moved };
+    const start = dayOf(moved.start, calendar) ?? 0;
+    return { at: scale.toX(start), bar: barOf(scale, start, dayOf(moved.end, calendar)), range: moved };
   };
 
   // 丸点から線を引いているあいだの掴み
   const wiring = drag && isWire(drag.mode) ? drag : null;
   const plotName = (id: number) => plotById.get(id)?.name || `#${id}`;
-  /** 掴んでいる札・行を別のプロットに重ねているとき、離すとどう結ぶか */
+  /** 掴んでいる札を別のプロットに重ねているとき、離すとどう結ぶか */
   const dropHint = (id: number) =>
     drag?.id === id &&
     drag.over !== null && (
@@ -1037,9 +1045,9 @@ export default function OverviewPage() {
       </span>
     );
 
-  /** プロットの札・長期の行を掴んで動かす口。long は長期の行 */
-  const grabPlot = (id: number, long = false) => ({
-    onPointerDown: (e: PointerEvent<HTMLElement>) => onItemDown(e, id, long),
+  /** プロットの札を掴んで動かす口 */
+  const grabPlot = (id: number) => ({
+    onPointerDown: (e: PointerEvent<HTMLElement>) => onItemDown(e, id),
     onPointerMove: onItemMove,
     onPointerUp: onItemUp,
     onPointerCancel: () => setDrag(null),
@@ -1052,7 +1060,7 @@ export default function OverviewPage() {
     else setSelected(event);
   };
 
-  /** 札の上端・下端の掴む所 */
+  /** 札の左端・右端の掴む所 */
   const edges = (
     <>
       <span className="overview-edge start" data-edge="start" />
@@ -1075,35 +1083,56 @@ export default function OverviewPage() {
     plot.location_name ?? "",
     plot.character_ids.map((id) => names.get(id)).join(", "),
   ];
-  /** 札の置き場所(筋と上端・高さ)。上下を TREE_MARGIN ずつ空ける */
-  const cardStyle = (lane: number, y: number, height: number): CSSProperties => ({
-    left: laneLeft(lane),
-    top: y + TREE_MARGIN,
-    width: TREE_LANE_WIDTH - 2 * TREE_LANE_PAD,
-    height: height - 2 * TREE_MARGIN,
+  /** 札の置き場所(行と左端・帯の長さ)。左右を TREE_MARGIN ずつ空ける */
+  const cardStyle = (lane: number, at: number, bar: number): CSSProperties => ({
+    left: at + TREE_MARGIN,
+    top: laneTop(lane),
+    width: bar - 2 * TREE_MARGIN,
+    height: ITEM_HEIGHT,
   });
+  /** 札の名前の幅の上限(px)。帯が長ければ帯の中、名前が帯に収まらなければ帯の右に max まで */
+  const textStyle = (bar: number, max: number): CSSProperties => ({
+    maxWidth: Math.max(bar - 2 * TREE_MARGIN - CARD_CHROME, max - CARD_CHROME),
+  });
+  /** 名前が帯に収まらない札か。名前を帯の外の右に出す(`.outside`) */
+  const labelOutside = (bar: number, label: number) => bar < label;
 
   /**
-   * 札の列。プロット(緑。話の付いたプロットは、本文があれば黄、投稿していれば青)の右に子のプロット、話の右に結んだ出来事(灰)を置き、親子の線を引く。
-   * プロットは札ごと・上端・下端を動かして時刻を変え(話の付いたプロットなら話の時刻も)、左右の丸点から線を引いて親子を結び、
-   * プロットどうしの線を押して外す。話の付かないプロットを押すと名前と本文を直すモーダル、話の付いたプロットを押すと右の枠に話を、
-   * 出来事を押すと読むだけのモーダルを開く。空いた所を押すとプロットを足す
+   * 札の欄。プロット(緑。話の付いたプロットは、本文があれば黄、投稿していれば青)の下の行に子のプロット、話の下の行に結んだ出来事(灰)を置き、親子の線を引く。
+   * プロットは札ごと・左端・右端を動かして時刻を変え(話の付いたプロットなら話の時刻も)、上下の丸点から線を引いて親子を結び、
+   * プロットどうしの線を押して外す。プロットを押すと右の枠、出来事を押すと読むだけのモーダルを開く。空いた所を押すとプロットを足す
    */
   const renderTree = () => {
     const { placed, lanes } = tree;
-    const linkedIds = new Set(hoverLong === null ? [] : [...parentsOf(hoverLong), ...(childIds.get(hoverLong) ?? [])]);
     const links = treeLinks(placed, parentKeys, otherParentKeys);
-    // 札の丸点は、札の上から ITEM_HEIGHT / 2 の高さ(親子の線が付く高さ)に置く
-    const ports = <Ports top={ITEM_HEIGHT / 2 - TREE_MARGIN - 1} />;
+    // 線を目立たせる札。乗せている札、無ければ開いている札
+    const lit = hoverKey ?? (plotEdit?.id != null ? plotKey(plotEdit.id) : selected ? eventKey(selected.id) : null);
+    const isLit = (one: { parent: string; child: string }) => lit !== null && (one.parent === lit || one.child === lit);
+    /** 札をキーボードで選んで開く口(Tab で移り、Enter・Space で開く) */
+    const keyOpen = (label: string, open: (e: OpenModifiers) => void) => ({
+      tabIndex: 0,
+      role: "button",
+      "aria-label": label,
+      onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        open(e);
+      },
+    });
     const isPlotKey = (key: string) => key.startsWith("pl");
     const plotIdOf = (key: string) => Number(key.slice(2));
+    const width = scale?.width ?? 0;
+    // 行が少なくても見える高さいっぱいに広げ、下の空いた所も押してプロットを足せるようにする
+    const draftLane = plotEdit?.id === null ? (plotEdit.lane ?? 0) : -1;
+    const height = Math.max(Math.max(lanes, draftLane + 1) * LANE_PX + TREE_LANE_PAD, box.height);
     const target = (range: TimeRange) => (
       <span className="timeline-target"> → {T.span(range.start, range.end) || range.start}</span>
     );
 
-    const renderPlot = (plot: OverviewPlot, y: number, height: number, lane: number) => {
-      const preview = dragPreview(plot.id, plot, minHeightOf(plot));
+    const renderPlot = (plot: OverviewPlot, at: number, bar: number, lane: number) => {
+      const preview = dragPreview(plot.id, plot);
       const dragging = drag?.id === plot.id;
+      const [shownAt, shownBar] = preview ? [preview.at, preview.bar] : [at, bar];
       return (
         <div
           key={plotKey(plot.id)}
@@ -1113,24 +1142,32 @@ export default function OverviewPage() {
             "overview-plot",
             plot.episode_posted ? "posted" : plot.episode_written ? "unposted" : "",
             plot.end ? "" : "point",
+            labelOutside(shownBar, plotMinLength(plot)) ? "outside" : "",
             plot.in_story ? "" : "overview-other-plot",
             plotEdit?.id === plot.id ? "selected" : "",
-            linkedIds.has(plot.id) ? "linked" : "",
             dragging ? "dragging" : "",
             drag?.over === plot.id ? "drop-target" : "",
             pending.has(plot.id) ? "changed" : "",
             applying && pending.has(plot.id) ? "saving" : "",
           ].join(" ")}
-          style={cardStyle(lane, preview?.y ?? y, preview?.height ?? height)}
+          style={cardStyle(lane, shownAt, shownBar)}
           {...grabPlot(plot.id)}
-          // 下の列へ届くと、プロットを足すモーダルが出てしまう
+          {...keyOpen(T.nameId(plot.name, plot.id), (e) => openPlot(plot, e))}
+          // 下の欄へ届くと、プロットを足すモーダルが出てしまう
           onClick={(e) => e.stopPropagation()}
+          onMouseEnter={() => setHoverKey(plotKey(plot.id))}
           onMouseMove={(e) => !drag && show(e, plotTip(plot))}
-          onMouseLeave={hide}
+          onMouseLeave={() => {
+            hide();
+            setHoverKey(null);
+          }}
         >
           {edges}
-          {ports}
-          <span className="timeline-text">
+          {/* 丸点は名前と一緒に画面の左端に残し、始まりが左に隠れた札からも線を引けるようにする */}
+          <span className="overview-port-anchor">
+            <Ports />
+          </span>
+          <span className="timeline-text" style={textStyle(shownBar, PLOT_LABEL_MAX)}>
             <span className="overview-id">pl{plot.id}</span>
             {plot.name}
             {preview && target(preview.range)}
@@ -1140,43 +1177,89 @@ export default function OverviewPage() {
       );
     };
 
-    const renderEvent = (event: OverviewEvent, y: number, height: number, lane: number) => (
+    const renderEvent = (event: OverviewEvent, at: number, bar: number, lane: number) => (
       <div
         key={eventKey(event.id)}
         className={[
           "timeline-item",
           "overview-event",
           event.end ? "" : "point",
+          labelOutside(bar, labelLength(eventKey(event.id), event.name, EVENT_LABEL_MAX)) ? "outside" : "",
           selected?.id === event.id ? "selected" : "",
         ].join(" ")}
-        style={cardStyle(lane, y, height)}
+        style={cardStyle(lane, at, bar)}
+        {...keyOpen(T.nameId(event.name, event.id), (e) => openEvent(event, e))}
         onClick={(e) => {
           e.stopPropagation();
           openEvent(event, e);
         }}
+        onMouseEnter={() => setHoverKey(eventKey(event.id))}
         onMouseMove={(e) => show(e, eventTip(event))}
-        onMouseLeave={hide}
+        onMouseLeave={() => {
+          hide();
+          setHoverKey(null);
+        }}
       >
-        <span className="timeline-text">
+        <span className="timeline-text" style={textStyle(bar, EVENT_LABEL_MAX)}>
           <span className="overview-id">ev{event.id}</span>
           {event.name}
         </span>
       </div>
     );
 
+    /**
+     * 足すプロットの仮の札。枠の始まり・終わりの所に、押した行に置く。掴んで横に動かすと時刻、左端・右端を掴むと期間が変わり、枠の時刻にも入る。
+     * 枠で時刻を直せば仮の札も動く
+     */
+    const renderDraft = () => {
+      if (!plotEdit || plotEdit.id !== null || !scale) return null;
+      const base = { start: plotEdit.form.start, end: plotEdit.form.end };
+      const range = (draftDrag && shiftedRange(draftDrag.range, draftDrag.mode, draftDrag.dx)) || base;
+      const start = dayOf(range.start, calendar);
+      if (start === null) return null;
+      const at = scale.toX(start);
+      const bar = barOf(scale, start, dayOf(range.end, calendar));
+      const name = plotEdit.form.name.trim();
+      return (
+        <div
+          className={[
+            "timeline-item",
+            "overview-plot",
+            "overview-draft",
+            range.end ? "" : "point",
+            labelOutside(bar, labelLength("", name || T.overview.newPlot, PLOT_LABEL_MAX)) ? "outside" : "",
+            draftDrag ? "dragging" : "",
+          ].join(" ")}
+          style={cardStyle(draftLane, at, bar)}
+          title={T.overview.draftHint}
+          onPointerDown={onDraftDown}
+          onPointerMove={(e) => draftDrag && setDraftDrag({ ...draftDrag, dx: e.clientX - draftDrag.startX })}
+          onPointerUp={onDraftUp}
+          onPointerCancel={() => setDraftDrag(null)}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {edges}
+          <span className="timeline-text" style={textStyle(bar, PLOT_LABEL_MAX)}>
+            {name || T.overview.newPlot}
+            {draftDrag && target(range)}
+          </span>
+        </div>
+      );
+    };
+
     return (
-      <div
-        className="timeline-track overview-tree"
-        style={{ width: lanes * TREE_LANE_WIDTH, height: scale?.height }}
-        onClick={onPlotTrackClick}
-      >
+      <div className="timeline-track overview-tree" style={{ width, height }} onClick={onPlotTrackClick}>
         {/* プロットどうしの線を押すと、親子を外すボタンを出す。細い線でも押せるよう、透明の太い線を重ねる。話・出来事への線は引くだけ */}
-        <svg className="overview-links" width={lanes * TREE_LANE_WIDTH} height={scale?.height ?? 0}>
+        <svg className={`overview-links ${lit ? "has-lit" : ""}`} width={width} height={height} aria-hidden="true">
           {links.map((one) =>
             isPlotKey(one.parent) && isPlotKey(one.child) ? (
               <g
                 key={one.key}
-                className={[one.other ? "other" : "", link?.parent === plotIdOf(one.parent) && link.child === plotIdOf(one.child) ? "picked" : ""].join(" ")}
+                className={[
+                  one.other ? "other" : "",
+                  isLit(one) ? "lit" : "",
+                  link?.parent === plotIdOf(one.parent) && link.child === plotIdOf(one.child) ? "picked" : "",
+                ].join(" ")}
                 onClick={(e) => {
                   e.stopPropagation();
                   hide();
@@ -1194,7 +1277,7 @@ export default function OverviewPage() {
                 <path className="overview-link" d={one.d} />
               </g>
             ) : (
-              <path key={one.key} className="overview-link fixed" d={one.d} />
+              <path key={one.key} className={`overview-link fixed ${isLit(one) ? "lit" : ""}`} d={one.d} />
             ),
           )}
         </svg>
@@ -1216,70 +1299,13 @@ export default function OverviewPage() {
             </button>
           </div>
         )}
-        {placed.map(({ item: node, y, height, lane }) =>
-          node.kind === "plot" ? renderPlot(node.item, y, height, lane) : renderEvent(node.item, y, height, lane),
+        {placed.map(({ item: node, at, bar, lane }) =>
+          node.kind === "plot" ? renderPlot(node.item, at, bar, lane) : renderEvent(node.item, at, bar, lane),
         )}
+        {renderDraft()}
       </div>
     );
   };
-
-  /**
-   * 長期の列。始まりも終わりも画面の外にあるプロット(上に)と出来事を、時刻の順に一覧にする。
-   * 時刻は日付だけを出す(時・分まで出すとスマホの細い列で行が何行にも折れる)。
-   * 押すと札と同じモーダルを開く。画面の高さに貼り付き、札とは別にスクロールする。
-   * プロットの行は札と同じく掴んで別のプロットに重ねるとその子にでき、札や行を重ねる先・線を落とす先にもなる
-   */
-  const renderLongList = () => (
-    <div className="overview-long-list" style={{ height: box.viewport }}>
-      <ol>
-        {longNodes.map((node) => {
-          const plot = node.kind === "plot" ? node.item : null;
-          const event = node.kind === "event" ? node.item : null;
-          const id = node.item.id;
-          return (
-            <li
-              key={node.key}
-              data-id={plot ? id : undefined}
-              className={[
-                "overview-long-row",
-                plot ? "plot" : "event",
-                plot?.episode_posted ? "posted" : plot?.episode_written ? "unposted" : "",
-                plot && !plot.in_story ? "other" : "",
-                plot && pending.has(plot.id) ? "changed" : "",
-                (plot ? plotEdit?.id === id : selected?.id === id) ? "selected" : "",
-                plot && drag?.id === id ? "dragging" : "",
-                plot && drag?.over === id ? "drop-target" : "",
-              ].join(" ")}
-              // プロットの行を押して開くのは onItemUp(動かさずに離したとき)
-              {...(plot ? grabPlot(id, true) : { onClick: (e: MouseEvent<HTMLElement>) => event && openEvent(event, e) })}
-              onMouseEnter={() => plot && setHoverLong(id)}
-              onMouseMove={(e) => !drag && show(e, plot ? plotTip(plot) : event ? eventTip(event) : [])}
-              onMouseLeave={() => {
-                hide();
-                setHoverLong(null);
-              }}
-            >
-              {plot && <Ports />}
-              <div className="overview-long-name">
-                <span className="overview-id">{plot ? `pl${id}` : `ev${id}`}</span>
-                {node.item.name}
-                {plot && dropHint(id)}
-              </div>
-              <div className="overview-long-meta">
-                {[node.start, node.end].filter(Boolean).map((stamp) => String(stamp).split(" ")[0]).join(" – ")}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-
-  const columns = [
-    "var(--timeline-axis)",
-    "var(--overview-long)",
-    `${tree.lanes * TREE_LANE_WIDTH}px`,
-  ];
 
   /** 押した出来事のモーダル。出来事は人物モードが作るので、この画面では読むだけ */
   const renderEvent = (event: OverviewEvent) => (
@@ -1421,6 +1447,7 @@ export default function OverviewPage() {
             title={T.overview.groupHint}
           />
         </div>
+        {data && <span className="hint">{T.overview.counts(plots.length, events.length)}</span>}
       </div>
       {error && <div className="status error">{error}</div>}
       {message && !error && <div className="status ok">{message}</div>}
@@ -1438,17 +1465,9 @@ export default function OverviewPage() {
         !error && <div className="status info">{T.loading}</div>
       ) : (
         <div className="overview-split">
-          <div className={`timeline overview ${wiring ? "wiring" : ""}`} style={{ "--timeline-head": `${box.head}px` } as CSSProperties}>
+          <div className={`timeline overview ${wiring ? "wiring" : ""}`}>
             <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
-              <div className="timeline-head" style={{ gridTemplateColumns: columns.join(" ") }}>
-                <div className="timeline-corner" />
-                <div className="timeline-label">{T.overview.longTerm(longNodes.length)}</div>
-                <div className="timeline-label" title={T.overview.counts(plots.length, events.length)}>
-                  {T.overview.tree}
-                </div>
-              </div>
-              <div className="timeline-body">
-                <TimelineLines scale={scale} ticks={ticks} />
+              <div className="timeline-body" style={{ width: scale?.width }}>
                 <TimelineAxis
                   scale={scale}
                   ticks={ticks}
@@ -1457,8 +1476,10 @@ export default function OverviewPage() {
                   showTip={show}
                   hideTip={hide}
                 />
-                <div className="timeline-col">{renderLongList()}</div>
-                <div className="timeline-col">{renderTree()}</div>
+                <div className="timeline-field">
+                  <TimelineLines scale={scale} ticks={ticks} />
+                  {renderTree()}
+                </div>
               </div>
             </div>
           </div>
@@ -1477,7 +1498,7 @@ export default function OverviewPage() {
           </button>
         </div>
       )}
-      {/* 丸点から引いている線。札の列と長期の列をまたいで引けるよう、画面の座標で全体に重ねて描く */}
+      {/* 丸点から引いている線。札の欄のスクロールに切られないよう、画面の座標で全体に重ねて描く */}
       {wiring && Math.hypot(wiring.dx, wiring.dy) > DRAG_THRESHOLD && (
         <svg className="overview-wire-layer">
           <path

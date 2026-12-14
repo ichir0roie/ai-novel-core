@@ -1,4 +1,4 @@
-// 見取り図(/overview)などが使う、時刻の縦の軸。
+// 見取り図(/overview)が使う、時刻の横の軸。
 // 作品が暦を持てば、軸の日・目盛りの年・月・日・時はその暦で数える(`lib/stamp.ts` の `dayNumber`)
 import {
   dayNumber,
@@ -11,7 +11,7 @@ import {
   type Calendar,
 } from "@/lib/stamp";
 
-// 画面の高さに見せる期間(縮尺)。全期間はこの縮尺で縦に並べ、スクロールで見て回る
+// 画面の幅に見せる期間(縮尺)。全期間はこの縮尺で横に並べ、スクロールで見て回る
 const DAYS_PER_YEAR = 365.2425;
 const MONTHS_PER_YEAR = 12;
 const HOURS_PER_DAY = 24;
@@ -23,25 +23,27 @@ const FINE_ZOOMS: Zoom[] = [
   { unit: "month", count: 3 },
   { unit: "month", count: 6 },
 ];
-// 縮尺 row の一日の行の高さ(px)。画面の高さによらず、この高さで一日を一行にする
+// 縮尺 row の一日の幅(px)。画面の幅によらず、この幅で一日を一列にする
 export const DAY_ROW_PX = 200;
-// 札の最低の高さ(px)。名前が一行入る
-export const ITEM_HEIGHT = 22;
+// 札の太さ(px)。名前が一行入る
+export const ITEM_HEIGHT = 28;
+// 札の頭(名前)が軸に沿って占める長さの見積もり(px)。札の無い区間を探すときに使う
+const CARD_HEAD_PX = 160;
 // ドラッグとクリックを分けるしきい値(px)
 export const DRAG_THRESHOLD = 4;
-// 札の無い区間を詰めた帯の高さ(px)。これより広く空く区間だけ詰める
+// 札の無い区間を詰めた帯の幅(px)。これより広く空く区間だけ詰める
 export const GAP_PX = 40;
 const MIN_GAP_PX = 2 * GAP_PX;
 // 札の前後に空けておく余白(px)。札のすぐ脇から帯にならないようにする
 const OCCUPY_MARGIN_PX = 24;
-// 帯の直前・帯の上端の目盛りは、文字が帯に掛かるので文字を出さない
-const TICK_LABEL_PX = 24;
-// 目盛りの文字の高さ(px)
-const TICK_TEXT_PX = 20;
-// 等間隔の軸で、年の目盛りの間・月の目盛りの間・日と時の目盛りの間に取る最小の高さ(px)
-const YEAR_TICK_PX = 28;
-const MONTH_TICK_PX = 20;
-const FINE_TICK_PX = 24;
+// 帯の直前・帯の左端の目盛りは、文字が帯に掛かるので文字を出さない
+const TICK_LABEL_PX = 60;
+// 目盛りの文字の幅(px。「2026/03」が入る)
+const TICK_TEXT_PX = 60;
+// 等間隔の軸で、年の目盛りの間・月の目盛りの間・日と時の目盛りの間に取る最小の幅(px)
+const YEAR_TICK_PX = 48;
+const MONTH_TICK_PX = 32;
+const FINE_TICK_PX = 44;
 // 日・時の目盛りの刻み。日の刻みは月の始めから数える
 const DAY_STEPS = [1, 2, 5, 10];
 const HOUR_STEPS = [1, 2, 3, 6, 12];
@@ -50,20 +52,20 @@ export const FULL_STAMP = /^\d+\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/;
 // 軸に置く札の期間。start・end は時刻の端数を含む通算日
 export type Span = { start: number; end: number | null };
 export type Tick = { at: number; label: string; major: boolean };
-export type Gap = { from: number; to: number; y: number };
-// since〜until が軸の全体で、height はその縦の長さ(px)
+export type Gap = { from: number; to: number; x: number };
+// since〜until が軸の全体で、width はその横の長さ(px)
 export type Scale = {
   since: number;
   until: number;
-  height: number;
+  width: number;
   pxPerDay: number;
-  // 一日を一行に見せる縮尺(row)か。時の目盛りを置かない
+  // 一日を一列に見せる縮尺(row)か。時の目盛りを置かない
   dayRows: boolean;
   gaps: Gap[];
-  toY: (day: number) => number;
-  fromY: (y: number) => number;
+  toX: (day: number) => number;
+  fromX: (x: number) => number;
 };
-// 画面の高さに見せる期間。count 個の unit。row だけは画面の高さによらず、一日を高さ {@link DAY_ROW_PX} の一行にする
+// 画面の幅に見せる期間。count 個の unit。row だけは画面の幅によらず、一日を幅 {@link DAY_ROW_PX} の一列にする
 export type Zoom = { unit: "day" | "row" | "month" | "year"; count: number };
 // squeeze は札の無い広い区間を帯に詰めるか
 export type View = Zoom & { squeeze: boolean };
@@ -109,7 +111,7 @@ export function skipUnits(calendar: Calendar | null = null): [number, number] | 
   return calendar ? [calendar.yearDays, calendar.yearDays / calendar.monthDays.length] : [];
 }
 
-/** 画面の高さに見せる日数。月は 1 年の月の数で割ってならす。row は画面の高さ `viewport` に入る行の数(測れていなければ 1 日) */
+/** 画面の幅に見せる日数。月は 1 年の月の数で割ってならす。row は画面の幅 `viewport` に入る列の数(測れていなければ 1 日) */
 export function spanDays({ unit, count }: Zoom, calendar: Calendar | null = null, viewport = 0): number {
   if (unit === "day") return count;
   if (unit === "row") return viewport > 0 ? viewport / DAY_ROW_PX : 1;
@@ -149,7 +151,7 @@ function levelsOf(pxPerDay: number, calendar: Calendar | null) {
   return { yearStep, months, dayStep, hourStep, finest };
 }
 
-/** 縦のドラッグで時刻を送る刻みの、1 日あたりの数。hour・1day の縮尺では 1 時間、ほかの縮尺では 1 日 */
+/** 横のドラッグで時刻を送る刻みの、1 日あたりの数。hour・1day の縮尺では 1 時間、ほかの縮尺では 1 日 */
 export function dragSteps({ unit }: Zoom, calendar: Calendar | null = null): number {
   return unit === "day" || unit === "row" ? hoursPerDay(calendar) : 1;
 }
@@ -163,7 +165,7 @@ export function snapDay(day: number, pxPerDay: number, calendar: Calendar | null
 }
 
 /**
- * 縮尺 `pxPerDay` で札が占めない区間(日の単位)。札は少なくともその日いっぱいを占め、札の高さは px なので縮尺が上がるほど占める日数は減る。
+ * 縮尺 `pxPerDay` で札が占めない区間(日の単位)。札は少なくともその日いっぱいを占め、札の頭の長さは px なので縮尺が上がるほど占める日数は減る。
  * 期間の帯は頭(名前の札)と終わりの日だけを占めるとみなす。何年も続く帯が間を全部埋めると、全期間の軸がどこも詰められず長くなりすぎる
  */
 function emptiesAt(
@@ -177,7 +179,7 @@ function emptiesAt(
     .flatMap((item) => {
       const head = Math.max(
         item.start + 1,
-        item.start + ITEM_HEIGHT / pxPerDay,
+        item.start + CARD_HEAD_PX / pxPerDay,
       );
       return item.end === null || item.end <= head
         ? [[item.start, Math.max(head, item.end ?? head)]]
@@ -210,8 +212,8 @@ function emptiesAt(
 }
 
 /**
- * 時刻と縦の位置の対応。縮尺は `pxPerDay` に決めておく。`squeeze` なら、lo〜hi の中で札の無い広い区間だけを幅 {@link GAP_PX} の帯に詰める。
- * lo〜hi の外(前後の余白)は詰めない。画面の高さより短ければ、後ろへ延ばして画面を埋める。
+ * 時刻と横の位置の対応。縮尺は `pxPerDay` に決めておく。`squeeze` なら、lo〜hi の中で札の無い広い区間だけを幅 {@link GAP_PX} の帯に詰める。
+ * lo〜hi の外(前後の余白)は詰めない。画面の幅より短ければ、後ろへ延ばして画面を埋める。
  */
 function compress(
   since: number,
@@ -231,22 +233,22 @@ function compress(
     : [];
   const gaps: Gap[] = [];
   const knots: [number, number][] = [[since, 0]];
-  let y = 0;
+  let x = 0;
   let day = since;
   for (const g of empties) {
-    y += (g.from - day) * pxPerDay;
-    gaps.push({ ...g, y });
-    knots.push([g.from, y]);
-    y += GAP_PX;
-    knots.push([g.to, y]);
+    x += (g.from - day) * pxPerDay;
+    gaps.push({ ...g, x });
+    knots.push([g.from, x]);
+    x += GAP_PX;
+    knots.push([g.to, x]);
     day = g.to;
   }
-  let height = y + (until - day) * pxPerDay;
-  if (height < viewport) {
-    until += (viewport - height) / pxPerDay;
-    height = viewport;
+  let width = x + (until - day) * pxPerDay;
+  if (width < viewport) {
+    until += (viewport - width) / pxPerDay;
+    width = viewport;
   }
-  knots.push([until, height]);
+  knots.push([until, width]);
 
   // knots の from 列の値を to 列へ。端より外は詰めない縮尺で延ばす
   const along = (value: number, from: 0 | 1): number => {
@@ -264,18 +266,18 @@ function compress(
   return {
     since,
     until,
-    height,
+    width,
     pxPerDay,
     dayRows,
     gaps,
-    toY: (d) => along(d, 0),
-    fromY: (px) => along(px, 1),
+    toX: (d) => along(d, 0),
+    fromX: (px) => along(px, 1),
   };
 }
 
 /**
  * 全部の札(と飛ばした先の中心 `anchor`)を含む軸。前後に画面の半分ずつ余白を取り、端の札も画面の中ほどまで持ってこられる。
- * 画面の高さが測れていない・札も中心も無ければ null
+ * 画面の幅が測れていない・札も中心も無ければ null
  */
 export function scaleOf(
   items: Span[],
@@ -405,7 +407,7 @@ function calendarTicks(
 
 /**
  * 軸の目盛り。詰めた軸は、札の開始に目盛りを置く(暦の境目は帯に飲まれる)。等間隔の軸は、暦の境目に置く。
- * 等間隔の軸の目盛りは、全期間に置くと数が増えすぎるので、今見ている画面(軸を画面の高さで区切った `screen` 番目)の前後にだけ置く。
+ * 等間隔の軸の目盛りは、全期間に置くと数が増えすぎるので、今見ている画面(軸を画面の幅で区切った `screen` 番目)の前後にだけ置く。
  * 詰めた軸の文字は、まだ出していなければ出す。前の文字・詰めた帯に掛かるときは、同じ文字の次の目盛りに回す
  */
 export function axisTicksOf(
@@ -422,21 +424,21 @@ export function axisTicksOf(
     ? startTicks(items, scale.pxPerDay, calendar)
     : calendarTicks(
         scale,
-        scale.fromY((screen - 1) * viewport),
-        scale.fromY((screen + 2) * viewport),
+        scale.fromX((screen - 1) * viewport),
+        scale.fromX((screen + 2) * viewport),
         calendar,
       );
   return ticks.map((tick) => {
-    const y = scale.toY(tick.at);
+    const x = scale.toX(tick.at);
     if (
       (squeeze && tick.label === shownLabel) ||
-      y < labelEnd ||
-      scale.gaps.some((g) => y > g.y - TICK_LABEL_PX && y < g.y + GAP_PX)
+      x < labelEnd ||
+      scale.gaps.some((g) => x > g.x - TICK_LABEL_PX && x < g.x + GAP_PX)
     ) {
       return { ...tick, label: "" };
     }
     shownLabel = tick.label;
-    labelEnd = y + TICK_TEXT_PX;
+    labelEnd = x + TICK_TEXT_PX;
     return tick;
   });
 }
