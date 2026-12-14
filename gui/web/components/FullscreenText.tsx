@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
+import { fitHeight } from "./FieldInput";
 import { RefreshIcon } from "./RefreshButton";
 
 type Props = {
@@ -57,7 +58,7 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
     if (!area || !box) return;
     const top = box.scrollTop;
     area.style.height = "auto";
-    area.style.height = `${area.scrollHeight}px`;
+    area.style.height = `${fitHeight(area)}px`;
     box.scrollTop = top;
     if (value === typed.current) return;
     typed.current = value;
