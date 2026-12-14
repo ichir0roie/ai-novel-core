@@ -158,8 +158,9 @@ input[type="text"], input[type="search"], input[type="number"], select, textarea
 textarea { min-height: 12rem; resize: vertical; line-height: 1.7; }
 textarea.section { min-height: 28rem; flex: 1; }
 textarea.mono { font-family: var(--mono); font-size: 0.85rem; }
-/* 中身の行数ぶんだけ JS で高さを付ける textarea(AutoGrowTextarea)。手でのリサイズ・スクロールは持たない */
-textarea.auto-grow { min-height: 2.4rem; resize: none; overflow: hidden; }
+/* 中身の行数ぶんだけ JS で高さを付ける textarea(AutoGrowTextarea)。手でのリサイズ・スクロールは持たない。
+   本文の欄の overflow: auto(.record-text textarea.section など、より細かい指定)に負けて細いスクロールバーが出ないよう、important で止める */
+textarea.auto-grow { min-height: 2.4rem; resize: none; overflow: hidden !important; }
 input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 0; }
 
 /* 本文(section)欄のプレビュー表示。textarea.section と同じ箱で、クリックで編集(textarea)に切り替わる */

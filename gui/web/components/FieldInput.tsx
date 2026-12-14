@@ -18,6 +18,12 @@ const TREE_REFERENCE_TABLES = new Set(["location", "idea"]);
  * 「1 項目 1 行のまま出す」列として使うので、ここで共有する。 */
 export const CHILD_FREEFORM_TEXT_KEYS = new Set(["build", "tone", "dialect", "detail", "description"]);
 
+/** 中身がちょうど収まる textarea の高さ。scrollHeight は枠線を含まないので、box-sizing: border-box では
+ * 枠線の分を足さないと、その数 px だけ中にスクロールバーが出る。 */
+export function fitHeight(el: HTMLTextAreaElement): number {
+  return el.scrollHeight + el.offsetHeight - el.clientHeight;
+}
+
 /** 縦にスクロールする一番近い祖先。 */
 function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
@@ -47,7 +53,7 @@ export function AutoGrowTextarea({
     const scroller = scrollParent(el);
     const top = scroller?.scrollTop;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    el.style.height = `${fitHeight(el)}px`;
     if (scroller && top !== undefined) scroller.scrollTop = top;
   }, [value]);
   return (
