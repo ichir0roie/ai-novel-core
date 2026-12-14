@@ -221,11 +221,10 @@ a.button-link:hover { border-color: var(--accent); }
    狭い画面(960px 以下)では縦に積み、全体をひとつのスクロールにする */
 .record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; flex: 1; min-height: 0; height: 100%; }
 .record.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-/* 記録のフォーム(RecordForm)。文書のページの形: 中央の列に見出し・プロパティ・関連・本文を縦に積み、ページ全体をひとつのスクロールにする。
-   列の幅は読みやすい幅で止め、.wide で画面いっぱいに広げる */
+/* 記録のフォーム(RecordForm)。文書のページの形: 画面の幅いっぱいに見出し・プロパティ・関連・本文を縦に積み、ページ全体をひとつのスクロールにする。
+   横の余白は上と同じくらいの数ピクセルだけにする */
 .record.doc { display: flex; flex-direction: column; overflow: auto; gap: 0; }
-.doc-page { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0.25rem 1.5rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
-.record.doc.wide .doc-page { max-width: none; }
+.doc-page { width: 100%; padding: 0.25rem 0.25rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
 .doc-page > * { flex: none; min-width: 0; }
 .doc-topbar { display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; min-height: 2.2rem; font-size: 0.85rem; color: var(--muted); }
 .doc-crumbs { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
@@ -338,7 +337,6 @@ a.button-link:hover { border-color: var(--accent); }
   .record { overflow: auto; display: flex; flex-direction: column; }
   .record-side { overflow: visible; flex-shrink: 0; }
   .record-text { flex-shrink: 0; }
-  .doc-page { padding: 0.25rem 0.25rem 2rem; }
   .props > .field { grid-template-columns: 8rem minmax(0, 1fr); }
   .record-text textarea.section, .record-text .markdown-preview { height: auto; min-height: 40rem; resize: vertical; }
   /* 話のプロット・本文は、その場の欄の代わりに、押すと画面全体に広げて直す(FullscreenText)ボタンを出す */
@@ -659,6 +657,9 @@ a.button-link:hover { border-color: var(--accent); }
 
 /* プルダウンの代わりの選択(Picker)。ボタンに今の値を出し、押すとモーダルに選択肢を大きく並べる */
 .picker { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; min-width: 0; }
+.stamp-input { display: flex; gap: 0.3rem; }
+/* プロパティの行では、暦の入力と選ぶボタンを日時の長さに寄せる(全幅に伸ばすとボタンが右端へ離れる) */
+.props .stamp-input { max-width: 20rem; }
 .picker-toggle { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 10rem; max-width: 100%; text-align: left; }
 .picker-toggle.empty { color: var(--muted); }
 .picker-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

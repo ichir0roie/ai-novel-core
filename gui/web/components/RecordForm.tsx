@@ -104,7 +104,7 @@ function EditableTitle({ value, placeholder, onChange }: { value: string; placeh
   );
 }
 
-/** 表・行をまたいで覚える画面の切り替え(プロパティを畳む・全幅にする)。サーバーで描く初めの HTML と食い違わないよう、
+/** 表・行をまたいで覚える画面の切り替え(プロパティを畳む)。サーバーで描く初めの HTML と食い違わないよう、
  * localStorage は描いたあとで読む。 */
 function useStoredToggle(key: string): [boolean, () => void] {
   const [on, setOn] = useState(false);
@@ -129,9 +129,9 @@ function useStoredToggle(key: string): [boolean, () => void] {
 }
 
 /** スキーマの列の情報(`/api/tables`)から組み立てるフォーム。値は親が持つ。
- * 文書のページの形にする: 中央の列に、パンくずと操作、大きな見出し、「名前 | 値」のプロパティの一覧、子リスト・関連、
+ * 文書のページの形にする: 画面の幅いっぱいの列に、パンくずと操作、大きな見出し、「名前 | 値」のプロパティの一覧、子リスト・関連、
  * 本文(section の列)を縦に積み、ページ全体をひとつのスクロールにする。本文は中身の行数ぶん伸びる。
- * 保存のボタンは直した所があるときだけ下端に浮かべる。プロパティは畳め、列は全幅に広げられる。 */
+ * 保存のボタンは直した所があるときだけ下端に浮かべる。プロパティは畳める。 */
 export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, tools, header, side, actions, aside, hidden, onSave, onRefresh, sectionLabel }: Props) {
   const set = (key: string, v: unknown) => onChange({ ...value, [key]: v });
   const columns = meta.columns.filter((column) => (mode === "create" ? column.key !== "id" && !column.readonly : !column.create_only)
@@ -157,7 +157,6 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
   // 人物の本文は欄が多く長いので、初めは枠に収まる行数だけ出して畳む
   const collapsible = meta.name === "character";
   const [folded, toggleFolded] = useStoredToggle("record-props-folded");
-  const [wide, toggleWide] = useStoredToggle("record-full-width");
 
   const flowLists = (
     <>
@@ -179,15 +178,12 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
   );
 
   return (
-    <div className={`record doc ${wide ? "wide" : ""}`}>
+    <div className="record doc">
       <div className="doc-page">
         <div className="doc-topbar">
           <span className="doc-crumbs">{titleNote}</span>
           <span className="doc-tools">
             {tools}
-            <button className="ghost" onClick={toggleWide} aria-pressed={wide}>
-              {wide ? T.record.narrowWidth : T.record.fullWidth}
-            </button>
           </span>
         </div>
         <div className="record-header">
