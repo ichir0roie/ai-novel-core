@@ -23,7 +23,7 @@ def test_commit_list_update_delete(world):
     belief = _commit(character_id=character_id, kind="思い込み", text="人の親切には裏がある", start="1190/01/01")
     ended = _commit(character_id=character_id, situation="褒められたとき", text="黙って目を逸らす", end="1199/01/01")
 
-    assert (habit["kind"], habit["start"], habit["origin"]) == ("癖", None, "user")
+    assert (habit["kind"], habit["start"]) == ("癖", None)
     # 時刻を渡せば、その時刻に効いている行を、癖 → 思い込みの順に
     assert [row["id"] for row in ListCharacterNuances(character_id, time="1200/01/01").run()] \
         == [habit["id"], belief["id"]]

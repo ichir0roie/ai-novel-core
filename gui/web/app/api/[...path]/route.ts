@@ -22,8 +22,8 @@ const { runWithAmplifyServerContext } = createServerRunner({ config: amplifyConf
 
 // x-novel-story は画面が選んでいる作品(時刻をその作品の暦で出し入れする。`db/story_scope.py`)
 const REQUEST_HEADERS = ["content-type", "accept", "x-novel-story"];
-// web のセッションの流れが運ぶ書き手(`db/writer.py`)。画面からの書き込みは API がいつも作者として扱うので、web のときだけ流す
-const WRITER_HEADERS = ["x-novel-writer", "x-novel-expansion", "x-novel-generated"];
+// web のセッションの流れが運ぶ展開(`db/expansion_scope.py`)。画面からの書き込みには展開を立てないので、web のときだけ流す
+const EXPANSION_HEADERS = ["x-novel-expansion"];
 const RESPONSE_HEADERS = ["content-type", "cache-control", "location"];
 
 // Lambda の関数 URL は認証が AWS_IAM なので、Amplify の SSR のコンピュートロールで SigV4 の署名を付ける。手元の API には付けない
@@ -90,7 +90,7 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const target = new URL(`${apiUrl}/api/${path.map(encodeURIComponent).join("/")}`);
   target.search = encodeQuery(request.nextUrl.searchParams);
   const headers = new Headers();
-  for (const name of caller === "web" ? [...REQUEST_HEADERS, ...WRITER_HEADERS] : REQUEST_HEADERS) {
+  for (const name of caller === "web" ? [...REQUEST_HEADERS, ...EXPANSION_HEADERS] : REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

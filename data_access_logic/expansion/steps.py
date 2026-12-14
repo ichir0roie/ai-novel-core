@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """世界の展開の db の段(`data_access_logic/step.py`)。流れ(`data_access_logic/flows/act.py`)が、手元では自分のセッションで、
-web のセッションでは API 越しに呼ぶ。書き手(`db/writer.py`)は流れが立て、web ではヘッダで運ぶ。"""
+web のセッションでは API 越しに呼ぶ。展開(`db/expansion_scope.py`)は流れが立て、web ではヘッダで運ぶ。"""
 from __future__ import annotations
 
 from pydantic import BaseModel

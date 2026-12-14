@@ -138,7 +138,6 @@ def test_two_people_spend_a_day_hour_by_hour_and_meet_at_the_market(world):
         assert [action.kind for action in actions[:7]] == ["眠る"] * 7 and actions[7].kind != "眠る"
         assert actions[0].location_id == home_id
         assert {action.expansion_id for action in actions} == {acted.expansion_id}
-        assert {action.origin for action in actions} == {"ai"}
         # 起きた一時間は家で過ごし、そこで決めた次の場所(市場)へ移って、もう一人と居合わせる。台詞は残さない
         awake = [action for action in actions if action.kind != "眠る"]
         assert awake[0].location_id == home_id and all(action.location_id == market_id for action in awake[1:])
@@ -158,7 +157,7 @@ def test_two_people_spend_a_day_hour_by_hour_and_meet_at_the_market(world):
         assert acted.met_ids == [other_id]
         with get_env_session() as s:
             event = s.get_one(Event, acted.event.id)
-            assert (event.name, event.origin, event.location_id) == ("市場の一日", "ai", market_id)
+            assert (event.name, event.location_id) == ("市場の一日", market_id)
             assert event.time == awake[0].time and event.end == _stamp("1200/05/02")
             linked = s.scalars(select(EventCharacter.character_id).where(EventCharacter.event_id == event.id)).all()
             assert set(linked) == set(world.character_ids)
@@ -167,7 +166,7 @@ def test_two_people_spend_a_day_hour_by_hour_and_meet_at_the_market(world):
                                                                 CharacterHistory.character_id.in_(world.character_ids))).all()
             habits = s.scalars(select(CharacterNuance).where(CharacterNuance.start == event.time,
                                                              CharacterNuance.character_id.in_(world.character_ids))).all()
-            assert habits and {(habit.kind, habit.situation, habit.origin) for habit in habits} == {("癖", "朝の市場で", "ai")}
+            assert habits and {(habit.kind, habit.situation) for habit in habits} == {("癖", "朝の市場で")}
             assert all(habit.text == "誰より先に野菜を並べる" for habit in habits)
             expansion = s.get_one(Expansion, acted.expansion_id)
             assert (expansion.mode, expansion.status, expansion.actor_id) == ("character", "done", acted.character_id)
@@ -196,7 +195,7 @@ def test_two_people_spend_a_day_hour_by_hour_and_meet_at_the_market(world):
     assert "テスト市" in judged["動いた人物のこれまでの記録の名前(新しい順)"]
     with get_env_session() as s:
         called = s.scalars(select(IdeaHistory).where(IdeaHistory.name == "値札").order_by(IdeaHistory.id.desc())).first()
-        assert called is not None and called.origin == "ai"
+        assert called is not None
 
 
 def test_people_outside_detail_places_are_not_moved(world):
@@ -389,7 +388,7 @@ def test_a_week_of_short_sleep_makes_a_motivation_and_a_tired_one_rests(world):
     with get_env_session() as s:
         wanted = s.scalars(select(CharacterMotivation).where(
             CharacterMotivation.character_id == actor_id, CharacterMotivation.text == "ゆっくり眠りたい")).one()
-        assert (wanted.strength, wanted.start, wanted.origin) == (4, _stamp(_DAY), "ai")
+        assert (wanted.strength, wanted.start) == (4, _stamp(_DAY))
     # 前の日に 5 時間足りなかったので 3 時間を取り戻し、朝は 2 時間遅く 10 時に起きる(行動量に余裕が無いので早起きはしない)
     actions = _actions(actor_id)
     assert [action.kind for action in actions[:10]] == ["眠る"] * 10 and actions[10].kind != "眠る"
@@ -817,7 +816,7 @@ class RoutineAI(MockAIClient):
 
 def test_routines_are_drafted_for_residents_around_a_character_without_one(world):
     """名指しした人物と、`around_character_id` のエリアに住む人物のうち、決まった居場所の行の無い人物に、人物ごとに AI が
-    決めた行を足す(出自は ai)。時間帯(朝・昼・夜)を暦の時に割り直し、続く時間帯で場所としていることが同じなら一行にまとめる。
+    決めた行を足す。時間帯(朝・昼・夜)を暦の時に割り直し、続く時間帯で場所としていることが同じなら一行にまとめる。
     行ける場所の外の行・同じ時間帯の二つ目の行は外し、もう行のある人物は外してわけを返す。"""
     home_id, market_id = _detail_places(world)
     actor_id, resident_id = world.character_ids
@@ -836,8 +835,8 @@ def test_routines_are_drafted_for_residents_around_a_character_without_one(world
     assert {place["場所id"] for place in prompt["行ける場所"]} >= {home_id, market_id}
     with get_env_session() as s:
         rows = s.scalars(select(CharacterRoutine).where(CharacterRoutine.character_id == resident_id)).all()
-        assert [(row.location_id, row.hour_from, row.hour_to, row.text, row.origin) for row in rows] == [
-            (market_id, 6, 18, "野菜の屋台を開けている", "ai")]
+        assert [(row.location_id, row.hour_from, row.hour_to, row.text) for row in rows] == [
+            (market_id, 6, 18, "野菜の屋台を開けている")]
 
 
 def test_routine_periods_are_counted_in_the_calendar_and_the_night_crosses_midnight():

@@ -26,7 +26,6 @@ export const T = {
   no: "No",
   zoom: "Zoom",
   invalidJson: (error: string) => `Invalid JSON: ${error}`,
-  cannotReachApi: (error: string) => `Cannot reach API: ${error} (check that uvicorn is running)`,
   signInRequired: "Sign in required.",
   span,
   openRecordOf: (table: string, id: number) => `Open ${table} #${id}`,
@@ -52,7 +51,6 @@ export const T = {
     title: "Home",
     views: "Views",
     tables: "Tables",
-    overviewOf: (story: string) => `Overview of ${story}`,
     view: {
       overview: "Plots, episodes and events of one chapter on one time axis",
       maps: "Places on planet maps, and a story's route",
@@ -82,12 +80,6 @@ export const T = {
     select: "Select",
     deleteSelected: (count: number) => `Delete selected (${count})`,
     confirmDeleteSelected: (count: number) => `Delete ${count} selected rows? This cannot be undone.`,
-    aiBadge: "AI",
-    aiBadgeHint: "Added by AI without your review. Editing it makes it yours.",
-    origin: "Origin",
-    originAll: "All",
-    originUser: "Mine",
-    originAi: "AI",
     // 暦のある作品の話の一覧で、時刻の列に暦の名を添え、同じ時刻を西暦で並べる
     inCalendar: (column: string, calendar: string) => `${column} (${calendar})`,
     western: (column: string) => `${column} (Western)`,
@@ -96,7 +88,6 @@ export const T = {
   record: {
     clickToEdit: "Click to edit",
     saved: (keys: string[]) => `Saved (${join(keys)})`,
-    changed: (keys: string[]) => `Changed: ${join(keys)}`,
     noChanges: "No changes",
     revert: "Revert",
     saveAndBack: "Save and back",
@@ -293,10 +284,6 @@ export const T = {
     moveFailed: (error: string) => `Could not move: ${error}`,
     delete: "Delete",
     deleteFailed: (error: string) => `Could not delete: ${error}`,
-    previousEpisode: "◀ Prev",
-    nextEpisode: "Next ▶",
-    noPreviousEpisode: "No earlier episode in this story",
-    noNextEpisode: "No later episode in this story",
   },
 
   // プロットから話を作る・プロットの話を開く(プロットの画面と見取り図のプロットの枠)
@@ -435,19 +422,13 @@ export const T = {
   },
 
   timeline: {
-    center: "Center",
     scale: "Scale",
     zoom: ({ unit, count }: { unit: string; count: number }) =>
       unit === "day" ? "hour" : unit === "row" ? "1day" : `${count} ${unit}${count === 1 ? "" : "s"}`,
     zoomIn: "Show a shorter period down the screen (zoom in)",
     zoomOut: "Show a longer period down the screen (zoom out)",
     squeeze: "Squeeze empty stretches",
-    earlier: "▲ Earlier",
-    later: "Later ▼",
-    edit: "Edit",
-    apply: (n: number) => `Apply (${n})`,
     applyFailed: (error: string) => `Could not apply: ${error}`,
-    discard: "Cancel",
     confirmDiscard: (n: number) => `Discard ${n} unsaved changes?`,
     // 暦の作品では、一年・一月を暦の日数(yearDays・monthDays)で数える
     skipped: (days: number, yearDays = 365.2, monthDays = 30.4) =>
@@ -456,23 +437,15 @@ export const T = {
         : days >= 2 * monthDays
           ? `${Math.round(days / monthDays)}mo`
           : `${Math.round(days)}d`,
-    openForm: "Open the full form",
     start: "Start",
     end: "End (empty for a point in time)",
-    newEpisodeTitle: "title",
-    newEpisodePlot: "plot_text",
     saved: (label: string) => `Saved ${label}`,
   },
 
   overview: {
     title: "Overview",
-    of: (story: string) => `Overview of ${story}`,
     story: "Chapter",
     pickStory: "Pick a chapter to see the plots and events around it.",
-    origin: "Origin",
-    originAll: "All",
-    originAi: "AI",
-    originUser: "Author",
     minSize: "Min size",
     group: "Group",
     groupHint: "Show only the plots linked to this group",
@@ -603,7 +576,6 @@ export const T = {
         "保存できる画面では Ctrl+S(⌘S)で保存する。",
         "行・札・リンクを Ctrl+クリック(⌘クリック)すると別のタブで開く。この画面の書きかけは残る。",
         "点線の下線の付いた名前(列名・子の一覧)にかざすと、その意味が出る。文は db/schema.py のコメント。",
-        "出自(Origin): Mine(user)は自分が作った・直した行、AI は AI が確かめを経ずに足した行で、AI の札が付く。AI は自分の行を直さない・消さない。AI の行を直すと自分の行になる。",
       ],
     },
 
@@ -644,7 +616,6 @@ export const T = {
           heading: "行を探す",
           points: [
             "Search は名前と本文から探す。",
-            "Origin で、自分の行(Mine)か、AI が確かめを経ずに足した行(AI)だけに絞る。",
             "参照の列(作品・人物・親など)の値を押すと、その値の行だけに絞る。絞り込みは札(チップ)で出て、押すと外れる。",
             "列の見出しを押すとその列で並べ、もう一度押すと逆順にする。",
             "Prev / Next でページを移る。",
@@ -889,7 +860,6 @@ export const T = {
           heading: "絞り込み",
           points: [
             "Chapter: 見渡す章。章を付けずに開くと(Menu・トップの Views から)、Menu の Story で選んでいる作品を開く。作品の一覧(story)の各行の Overview、作品のページ・話のページの Overview からは、その作品を開いて来る。",
-            "Origin: AI が足したプロットだけ、か作者のプロットだけを出す。",
             "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数。",
             "Scale と Squeeze empty stretches は Timeline と同じ。",
           ],

@@ -17,7 +17,6 @@
 """
 from __future__ import annotations
 
-from warnings import deprecated
 import json
 import os
 from dataclasses import asdict, dataclass, field
@@ -270,12 +269,6 @@ class SessionStore:
     def motivation_changes(self) -> list[dict[str, Any]]:
         """人物役の書いたモチベーションの増減。登場人物の順。"""
         return [change for outcome in self._written_outcomes() for change in outcome.get("motivations") or []]
-
-    @deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
-    def speeches(self) -> list[dict[str, Any]]:
-        """登場人物が手番で言ったセリフ。手番の順。"""
-        return [{"character_id": record.character_id, "text": record.speech} for record in self.load().records
-                if record.character_id is not None and record.speech and record.speech.strip()]
 
     def _outcome_path(self, character_id: int) -> Path:
         return self.dir / "outcomes" / f"{character_id}.json"

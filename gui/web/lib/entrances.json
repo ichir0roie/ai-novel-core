@@ -905,27 +905,6 @@
       "writes": true
     },
     {
-      "id": "character.update_speech.UpdateCharacterSpeech",
-      "area": "character",
-      "name": "UpdateCharacterSpeech",
-      "doc": "人物が話で言ったセリフの行を一つ、id で指して直す。渡した欄(原文・鮮明・あやふや)だけを直す。",
-      "params": [
-        {
-          "name": "character_speech_id",
-          "required": true,
-          "default": null,
-          "annotation": "int"
-        },
-        {
-          "name": "speech",
-          "required": true,
-          "default": null,
-          "annotation": "CharacterSpeechChange"
-        }
-      ],
-      "writes": true
-    },
-    {
       "id": "custom_stamp.commit_custom_stamp.CommitCustomStamp",
       "area": "custom_stamp",
       "name": "CommitCustomStamp",
@@ -959,7 +938,7 @@
       "id": "episode.apply_outcomes.ApplyOutcomes",
       "area": "episode",
       "name": "ApplyOutcomes",
-      "doc": "本文を確定した話に、登場人物ごとの差分とセリフを AI を挟まずに入れる(`data_access_logic/episode/outcomes.py`)。",
+      "doc": "本文を確定した話に、登場人物ごとの差分を AI を挟まずに入れる(`data_access_logic/episode/outcomes.py`)。",
       "params": [
         {
           "name": "episode_id",
@@ -972,12 +951,6 @@
           "required": true,
           "default": null,
           "annotation": "list[CharacterOutcome]"
-        },
-        {
-          "name": "speeches",
-          "required": false,
-          "default": null,
-          "annotation": "list[SessionSpeech] | None"
         },
         {
           "name": "motivations",
@@ -1500,7 +1473,7 @@
       "id": "expansion.start_expansion.StartExpansion",
       "area": "expansion",
       "name": "StartExpansion",
-      "doc": "世界の展開を一回始める(`.docs/world-expansion.md`)。返った id を書き手と一緒に立てて(`db.writer.writing`)、",
+      "doc": "世界の展開を一回始める(`.docs/world-expansion.md`)。返った id を立てて(`db.expansion_scope.expanding`)、",
       "params": [
         {
           "name": "expansion",

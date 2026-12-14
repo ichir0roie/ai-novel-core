@@ -145,7 +145,7 @@ export default function CharacterTree() {
   const filters = (
     <div className="toolbar">
       <select
-        className="origin"
+        className="compact"
         title={T.characterTree.story}
         value={shownStoryId === null ? "" : String(shownStoryId)}
         onChange={(e) => setFilter("story_id", e.target.value || null)}

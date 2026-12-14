@@ -998,11 +998,7 @@ summary .knowledge-item { display: inline-block; }
 .style-editor-body textarea.section { min-height: calc(100vh - 14rem); }
 @media (max-width: 800px) { .style-editor { grid-template-columns: 1fr; } .style-editor-body { position: static; } }
 
-/* 出自 ai の行の印(AI が作者の確かめを経ずに足した行) */
-.badge { display: inline-block; font-size: 0.7rem; line-height: 1.2; padding: 0.05rem 0.35rem; border-radius: 4px; margin-right: 0.35rem; vertical-align: 0.1em; }
-.badge.ai { color: var(--warn); border: 1px solid var(--warn); }
-
-.toolbar select.origin { width: auto; flex: 0 0 auto; }
+.toolbar select.compact { width: auto; flex: 0 0 auto; }
 /* 札の頭に出す pl / ep / ev の id。名前より控えめにし、合図(「ep61」「ev121」)にそのまま写せる形にする */
 .overview-id { margin-right: 0.35em; font-family: var(--mono); font-size: 0.85em; font-weight: 400; color: var(--muted); }
 

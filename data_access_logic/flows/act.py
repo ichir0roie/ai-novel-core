@@ -13,7 +13,7 @@
 - 動けるのは、人物のいるエリア(詳細の場所の一番近い、詳細でない上の場所)の詳細の場所のあいだだけ。詳細の場所にいない人物は動かさない
 - 一日の終わりに、欲の満ち足り方と行動量を人物の一日の記録(`character_day`)に足す。次の日の欲の強さ・眠り・休みがちさと、
   欲を満たしたいモチベーションは、この記録から決まる
-- 人物ごとに展開(`expansion`、mode=character)を一つ立て、書き手 `ai_append` で書く。一日の出来事には、その展開が結ばれる
+- 人物ごとに展開(`expansion`、mode=character)を一つ立てて書く。一日の出来事には、その展開が結ばれる
 
 db の段は `data_access_logic/expansion/steps.py`、AI の段は `data_access_logic/expansion/actor.py`。
 """
@@ -53,7 +53,7 @@ from db import story_scope
 from db.schema import ExpansionMode
 from db.stamp import Stamp
 from db.story_scope import Scope
-from db.writer import Writer, writing
+from db.expansion_scope import expanding
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +65,7 @@ _REST = "休む"
 
 
 def _parallel[In, Out](work: Callable[[In], Out], items: Sequence[In]) -> list[Out]:
-    """人物ごとの手を並べて回す。流れの文脈(db の段の口・作品と暦・書き手)を、手ごとに写して渡す。"""
+    """人物ごとの手を並べて回す。流れの文脈(db の段の口・作品と暦・展開)を、手ごとに写して渡す。"""
     if not items:
         return []
     with ThreadPoolExecutor(max_workers=len(items)) as pool:
@@ -524,7 +524,7 @@ def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Respon
             desire=walker.needs.desire, load=load, fixed_event_id=choice.fixed_event_id,
             fixed_episode_id=choice.fixed_episode_id)
         assert walker.plan.expansion_id is not None
-        with writing(Writer.AI_APPEND, walker.plan.expansion_id):
+        with expanding(walker.plan.expansion_id):
             call(expansion_steps.save_actions, ActionsForm(expansion_id=walker.plan.expansion_id, actions=[action]))
         walker.actions += 1
 
@@ -574,7 +574,7 @@ def _record(ai: AIClient, rng: random.Random, walker: _Walker, plan: DayPlan, wa
     day_end = Stamp.parse(plan.day_end)
     assert date is not None and day_end is not None
     food, sleep, touch = _satisfied(walker)
-    with writing(Writer.AI_APPEND, expansion_id):
+    with expanding(expansion_id):
         call(expansion_steps.save_character_day, CharacterDayForm(
             character_id=walker.id, expansion_id=expansion_id, date=date, food=food, sleep=sleep, touch=touch,
             load=walker.load, bedtime=needs.bedtime(walker.sleeping, walker.plan.profile)))
@@ -598,7 +598,7 @@ def _record(ai: AIClient, rng: random.Random, walker: _Walker, plan: DayPlan, wa
     outcome = budget.clamp(outcome, material.frame, walker.id)
     time = walker.first_awake or date
     location_id = walker.awake_places.most_common(1)[0][0] if walker.awake_places else walker.plan.home_id
-    with writing(Writer.AI_APPEND, expansion_id):
+    with expanding(expansion_id):
         saved = call(expansion_steps.save_day, DaySaveForm(
             actor_id=walker.id, time=time, end=day_end, location_id=location_id, participant_ids=list(walker.met),
             destinations=material.destinations, outcome=outcome))
@@ -641,7 +641,7 @@ def _walkers(ai: AIClient, rng: random.Random, plan: DayPlan, nudge: str | None)
         expansion = call(expansion_steps.start_expansion, ExpansionCreateForm(
             mode=ExpansionMode.CHARACTER, actor_id=character.character_id, time=date, location_id=character.home_id))
         character.expansion_id = expansion.id
-        with writing(Writer.AI_APPEND, expansion.id):
+        with expanding(expansion.id):
             call(expansion_steps.need_motivations, NeedMotivationForm(
                 character_id=character.character_id, time=date, strengths=character.need_strengths))
         brief = call(expansion_steps.day_brief, DayBriefForm(

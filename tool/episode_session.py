@@ -8,7 +8,7 @@
 
     人物役: knowledge / style / ideas / played / turn / answer / close(演じ終えた話の自分の差分とモチベーションの増減)
     語り部: resolve-knowledge(話・プロットに出てきたアイデアの呼び名・場所の来歴を、知った登場人物の知る相手に足す)/ knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / wait / add-ideas / moves / read
-    本文を確定したあと: apply(人物役の差分・モチベーションの増減と手番のセリフを db に入れる)
+    本文を確定したあと: apply(人物役の差分・モチベーションの増減を db に入れる)
     演じ直す前・掛け合いを終えたとき: clear(--from で、その行から後だけ)
 
     .venv/bin/python -m tool.episode_session turn --episode 102 --character 1 --record 1290
@@ -28,7 +28,6 @@ from typing import Any
 
 from data_access_logic.episode_session.store import ANSWER_FIELDS, Record, SessionStore
 from data_access_logic.logs import configure_logging
-from db.writer import generated
 
 
 # 長い Bash の結果は Claude Code が頭だけを見せてファイルに逃がし、人物役は逃がされた先を読み落としたまま演じた
@@ -141,15 +140,12 @@ def stage(store: SessionStore) -> Any:
 
 
 def apply(store: SessionStore) -> Any:
-    """人物役の差分・モチベーションの増減と手番のセリフを、AI を挟まずに入れる。差分は人物役が確かめを経ずに書いたものなので、
-    AI の行として書く。"""
+    """人物役の差分・モチベーションの増減を、AI を挟まずに入れる。"""
     session = store.load()
     outcomes = store.outcomes()
     written = {outcome["character_id"] for outcome in outcomes}
-    with generated():
-        applied = call("episode.apply_outcomes.ApplyOutcomes", {
-            "episode_id": store.episode_id, "outcomes": outcomes, "speeches": store.speeches(),
-            "motivations": store.motivation_changes()})
+    applied = call("episode.apply_outcomes.ApplyOutcomes", {
+        "episode_id": store.episode_id, "outcomes": outcomes, "motivations": store.motivation_changes()})
     return {**applied, "差分の無い人物": [name for id_, name in session.cast.items() if id_ not in written]}
 
 
@@ -229,7 +225,7 @@ def main() -> None:
     close.add_argument("--outcome", required=True, help="差分の JSON の文字列")
 
     apply = commands.add_parser(
-        "apply", help="本文を確定したあと、人物役の差分と手番のセリフを db に入れる(AI を挟まない)")
+        "apply", help="本文を確定したあと、人物役の差分を db に入れる(AI を挟まない)")
     apply.add_argument("--episode", type=int, required=True)
 
     appearance = commands.add_parser("appearance", help="初対面の相手から見て分かること(名前なし)を読む")

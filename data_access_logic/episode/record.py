@@ -11,7 +11,6 @@ class EpisodeHead(Material):
     id: int
     # 話のプロット(一対一)。題・時刻・作品・暦・場所・プロットの文はプロットの口(`CommitPlot`)で直す
     plot_id: int
-    origin: str = "user"
     story_id: int
     # この行と子の行の時刻を数える暦
     custom_stamp_id: int | None = None
@@ -83,7 +82,6 @@ class EpisodeEventRecord(Material):
     """話と出来事の結び。どちらの側から引いても読めるよう、両方の頭を添える。"""
 
     id: int
-    origin: str
     use: str
     episode: LinkedEpisode
     event: LinkedEvent

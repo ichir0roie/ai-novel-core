@@ -9,7 +9,7 @@ from data_access_logic.episode_session.store import SessionStore
 from data_access_logic.step import run_json
 from db.schema import (
     Character, CharacterHistory, CharacterHistoryKnower, CharacterLocation, CharacterParameter, CharacterSkill, CharacterSkillHistory,
-    CharacterSpeech, Event, Location, Story, get_env_session,
+    Event, Location, Story, get_env_session,
 )
 from db.stamp import Calendar, Stamp, using_calendar
 from gui.api import interface
@@ -58,11 +58,9 @@ def long_day() -> Iterator[LongDay]:
                              knowers=[CharacterHistoryKnower(knower_id=character.id)])]
         s.add(CharacterSkill(character_id=character.id, name="外套", kind="装い", text="", histories=[
             CharacterSkillHistory(start="1591/03/15 26:00", description="灰色の外套")]))
-        previous = episode_with_plot(s, story.id, "前の夜", custom_stamp_id=record["id"], start="1592/02/10 10:00")
+        episode_with_plot(s, story.id, "前の夜", custom_stamp_id=record["id"], start="1592/02/10 10:00")
         episode = episode_with_plot(s, story.id, "長い夜", location_id=town.id, character_ids=[character.id],
                                     custom_stamp_id=record["id"], start="1592/03/15 26:00")
-        s.add(CharacterSpeech(episode_id=previous.id, character_id=character.id, position=0, verbatim="ここを通して",
-                              vivid="通してと頼んだ", vague="何か頼んだ", source_hash=""))
         s.add(Event(name="市の喧嘩", text="市で喧嘩があった", hidden=False, custom_stamp_id=record["id"], time="1592/03/15 25:00",
                     location_id=town.id))
         s.commit()

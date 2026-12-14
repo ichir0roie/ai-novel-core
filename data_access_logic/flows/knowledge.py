@@ -13,12 +13,10 @@ from data_access_logic.caller import call
 from data_access_logic.knowledge import judge
 from data_access_logic.knowledge import steps as knowledge_steps
 from data_access_logic.knowledge.models import KnowersForm, KnowledgeScope, ResolvedKnowledge
-from db.writer import generated
 
 logger = logging.getLogger(__name__)
 
 
-@generated()
 def resolve_knowledge(scope: KnowledgeScope, ai: AIClient = ai_client) -> ResolvedKnowledge:
     """`ResolveKnowledge` に当たる。"""
     targets = call(knowledge_steps.knowledge_targets, scope)

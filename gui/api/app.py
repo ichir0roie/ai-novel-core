@@ -28,7 +28,7 @@ from data_access_logic.logs import configure_logging
 from data_access_logic.map.story_route import StoryRoute
 from data_access_logic.social_group.chapter_groups import ChapterGroups
 from data_access_logic.social_group.group_timeline import GroupTimeline
-from db import story_scope, writer
+from db import expansion_scope, story_scope
 from db.schema import engine, get_env_session
 from gui.api import interface
 from gui.api.models import (
@@ -118,16 +118,14 @@ async def _require_api_key(request: Request, call_next):
     return await call_next(request)
 
 
-# 画面の鍵の名前。画面からの書き込みは、ヘッダに関わらずいつも作者の手で書く
+# 画面の鍵の名前。画面からの書き込みは、ヘッダに関わらず展開を立てない
 _GUI_CALLER = "gui"
 
 
-def _writing_of(request: Request) -> writer.Writing:
-    """書き込みの書き手(`db/writer.py`)。web のセッションは流れの書き手をヘッダで運ぶ。
-    合言葉を確かめない手元の API は、書き手のヘッダが無ければ画面からの書き込みとみなす(手元の Claude は API を通さず入口を直に呼ぶ)。"""
-    keyless_screen = not _API_KEYS and not writer.headers(writer.from_headers(request.headers))
-    return writer.from_headers(
-        request.headers, fixed_user=getattr(request.state, "caller", None) == _GUI_CALLER or keyless_screen)
+def _expansion_of(request: Request) -> int | None:
+    """書き込みの文脈に立てる展開(`db/expansion_scope.py`)。web のセッションは流れで立てた展開をヘッダで運ぶ。"""
+    return expansion_scope.from_headers(request.headers,
+                                        fixed_user=getattr(request.state, "caller", None) == _GUI_CALLER)
 
 
 def session_dep() -> Iterator[Session]:
@@ -259,7 +257,7 @@ def create_record(table: str, data: dict[str, Any], http: Request,
     spec = spec_of(table)
     # 足す行の作品(`story_id`・`episode_id` などの欄)の暦で、欄の時刻を読む
     with args_scope(data, story_scope.story_from_headers(http.headers)):
-        with writer.restored(_writing_of(http)), s.begin():
+        with expansion_scope.expanding(_expansion_of(http)), s.begin():
             record = records.create_record(s, spec, data)
         return records.response_of(s, spec, record)
 
@@ -279,7 +277,7 @@ def update_record(table: str, record_id: int, data: dict[str, Any], http: Reques
     from gui.api.tables import spec_of
 
     spec = spec_of(table)
-    with writer.restored(_writing_of(http)), s.begin():
+    with expansion_scope.expanding(_expansion_of(http)), s.begin():
         record = records.update_record(s, spec, record_id, data)
     return records.response_of(s, spec, record)
 
@@ -287,7 +285,7 @@ def update_record(table: str, record_id: int, data: dict[str, Any], http: Reques
 @app.post("/api/interface/{entrance_id}", response_model=RunResult)
 def run_entrance(entrance_id: str, request: RunRequest, http: Request) -> RunResult:
     """db だけの入口を呼ぶ(入口の一覧は、画面が `gui/web/lib/entrances.json` に持つ)"""
-    with writer.restored(_writing_of(http)):
+    with expansion_scope.expanding(_expansion_of(http)):
         return RunResult(entrance=entrance_id,
                          result=interface.call(interface.db_entrance_class(entrance_id), request.args,
                                                story_scope.story_from_headers(http.headers)))
@@ -299,7 +297,7 @@ def run_step(step_id: str, http: Request, body: Any = Body(None)) -> Any:
     流れと AI を自分で持ったまま db に触る所だけを頼む"""
     from data_access_logic import step
 
-    with writer.restored(_writing_of(http)):
+    with expansion_scope.expanding(_expansion_of(http)):
         return step.run_json(step_id, body, story_scope.story_from_headers(http.headers),
                              story_given=story_scope.scope_in_headers(http.headers),
                              custom_stamp_id=story_scope.custom_stamp_from_headers(http.headers))

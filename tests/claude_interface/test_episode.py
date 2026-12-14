@@ -9,15 +9,14 @@ from data_access_logic.episode.delete_episode import DeleteEpisode
 from data_access_logic.episode.read_episode_text_diffs import ReadEpisodeTextDiffs
 from data_access_logic.episode.read_episode_text_history import ReadEpisodeTextHistory
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
-from data_access_logic.episode.outcomes import CharacterOutcome, MetCharacter, OutcomesDraft, SessionSpeech, WornItem
+from data_access_logic.episode.outcomes import CharacterOutcome, MetCharacter, OutcomesDraft, WornItem
 from data_access_logic.episode.read_episodes import ReadEpisodes
 from data_access_logic.episode.reflect_episode import ReflectEpisode
 from data_access_logic.event.progress_models import NuanceChangeDraft
 from data_access_logic.episode.revise_episode import ReviseEpisode
 from db.schema import (
     CharacterHistory, CharacterLocation, CharacterNuance, CharacterRelation, CharacterSkill, CharacterSkillHistory,
-    CharacterSpeech,
-    Episode, EpisodeTextHistory, StyleScope, get_env_session, summary_source_hash,
+    Episode, EpisodeTextHistory, StyleScope, get_env_session,
 )
 from tool.test.mock_ai_client import MockAIClient
 
@@ -85,8 +84,7 @@ def test_apply_outcomes_without_ai(shown, world, mock_ai):
                          met=[MetCharacter(character_id=taro, relation="市で出会った人", history="市で名乗り合った")],
                          removed=["灰色の外套", "持っていない物"]),
         CharacterOutcome(character_id=0, histories=["話に出ない人の行"]),
-    ], speeches=[SessionSpeech(character_id=taro, text="やあ"), SessionSpeech(character_id=hanako, text="どうも"),
-                 SessionSpeech(character_id=0, text="話に出ない人のセリフ")]))
+    ]))
 
     assert not mock_ai.calls
     assert result["histories"] == 1
@@ -94,7 +92,6 @@ def test_apply_outcomes_without_ai(shown, world, mock_ai):
     assert result["worn"] == ["テスト太郎: 短剣"]
     assert result["removed"] == ["テスト花子: 灰色の外套"]
     assert result["moves"] == ["テスト太郎 → テスト村"]
-    assert result["speeches"] == 2
     assert len(result["skipped"]) == 2
     with get_env_session() as s:
         # 知ったことは知った本人だけが知る行にし、秘密を持つ人物(花子)の行には触れない
@@ -110,12 +107,6 @@ def test_apply_outcomes_without_ai(shown, world, mock_ai):
         assert s.scalars(select(CharacterLocation.location_id).where(
             CharacterLocation.character_id == taro, CharacterLocation.start == time)).all() == [world.neighbor_id]
         assert s.query(CharacterRelation).filter_by(character_1_id=taro, character_2_id=hanako).count() == 1
-        speeches = s.scalars(select(CharacterSpeech).where(CharacterSpeech.episode_id == world.episode_id)
-                             .order_by(CharacterSpeech.position)).all()
-        main_text = s.get_one(Episode, world.episode_id).main_text
-        assert [(speech.character_id, speech.verbatim, speech.vague) for speech in speeches] == [
-            (taro, "やあ", "やあ"), (hanako, "どうも", "どうも")]
-        assert {speech.source_hash for speech in speeches} == {summary_source_hash(main_text)}
 
 
 def test_reflect_episode_takes_nuances_from_the_prose(shown, world):
@@ -143,8 +134,7 @@ def test_reflect_episode_drafts_outcomes_once(shown, world):
     assert result["histories"] == 1
     reflect_calls = [call for call in ai.calls if "今の装い" in call["prompt"]]
     assert len(reflect_calls) == 1 and "市で二人が出会った。" in reflect_calls[0]["prompt"]
-    # 本文からセリフを拾わない(AI は差分の一度と、人物役が「居合わせた話」で読む話の要約の一度だけ)
-    assert result["speeches"] == 0
+    # AI は差分の一度と、人物役が「居合わせた話」で読む話の要約の一度だけ
     assert len(ai.calls) == 2 and ai.calls[1]["schema"]["title"] == "EventSummaryDraft"
 
 

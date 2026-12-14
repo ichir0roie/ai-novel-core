@@ -6,13 +6,10 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from data_access_logic import constants
-from data_access_logic.character.cast import cast_event_ids
-from data_access_logic.episode.mentions import cast_characters
 from data_access_logic.event.models import EventSerialized
 from data_access_logic.event.summary import events_of
 from data_access_logic.location.models import LocationMaterial
 from data_access_logic.query import common_query
-from data_access_logic.summary_targets import SummaryTargets
 from db.schema import Episode, Event, Location, Plot, PlotCharacter
 from db.stamp import Stamp
 
@@ -52,14 +49,3 @@ def location_events(s: Session, location_id: int | None, start: Stamp) -> list[E
     if location_id is None:
         return []
     return list(reversed(events_of(s, location_events_select(location_id, start))))
-
-
-def summary_targets_of(s: Session, episode: Episode, start: Stamp, with_location_events: bool = True) -> SummaryTargets:
-    """材料が要約で渡す出来事(登場人物の直近の出来事・場所の直近の出来事)。"""
-    location_id = episode.location_id
-    characters = cast_characters(episode)
-    location_events = (s.scalars(location_events_select(location_id, start)).all()
-                       if with_location_events and location_id is not None else [])
-    return SummaryTargets(
-        event_ids=[*cast_event_ids(s, characters, start), *(event.id for event in location_events)],
-    )

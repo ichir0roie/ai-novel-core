@@ -2,12 +2,11 @@ from pydantic import BaseModel
 
 
 class RowRef(BaseModel):
-    """行を表の名前と id と呼び名で指す。出自(user / ai)を添える(AI は user の行を直せない)。"""
+    """行を表の名前と id と呼び名で指す。"""
 
     table: str
     id: int
     label: str
-    origin: str | None = None
 
 
 class LinkedRow(RowRef):

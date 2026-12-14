@@ -9,7 +9,6 @@ from sqlalchemy import select
 from gui.api import interface
 from gui.api.app import app
 from data_access_logic.story import scope
-from db import writer
 from db.stamp import StampError
 from db.schema import (
     Character, CharacterHistory, CharacterSkill, CustomStamp, Episode, Event, EventCharacter, Idea, IdeaHistory, Location, Story,
@@ -79,7 +78,7 @@ def test_record_created_without_a_scope_takes_the_calendar_of_its_story(saga):
     from data_access_logic.plot.record import PlotRecord
     from gui.api import records, tables
 
-    with writer.writing("user"), get_env_session() as s, s.begin():
+    with get_env_session() as s, s.begin():
         plot = records.create_record(s, tables.spec_of("plot"), {
             "story_id": saga.chapter_id, "name": "文脈の無い話", "start": "1592/03/15 26:00:00"})
         assert isinstance(plot, PlotRecord)
@@ -208,26 +207,22 @@ def test_story_comes_from_the_row_written_before_nested_references(saga):
         assert scope.story_of_args(s, {"event": {"id": happening.id, "location_id": place.id}}) == saga.story_id
 
 
-def test_rewrites_keep_ai_rows_ai():
+def test_place_in_story_moves_rows_with_their_histories():
     with get_env_session() as s:
-        story = Story(name="テスト AI の行の物語", text="")
+        story = Story(name="テスト 置き直す物語", text="")
         s.add(story)
         s.flush()
-        with writer.generated():
-            idea = Idea(name="テスト AI の術", kind="技術", text="", histories=[IdeaHistory(start="1500", name="術")])
-            s.add(idea)
-            s.flush()
+        idea = Idea(name="テスト 置き直す術", kind="技術", text="", histories=[IdeaHistory(start="1500", name="術")])
+        s.add(idea)
         s.commit()
-        assert idea.origin == "ai"
         story_id, idea_id = story.id, idea.id
 
     _call("story.place_in_story.PlaceInStory", {"story_id": story_id, "table": "idea", "ids": [idea_id]})
 
     with get_env_session() as s:
         idea = s.get_one(Idea, idea_id)
-        # 中身を変えない書き直しなので、AI の行は AI の行のまま
-        assert (idea.story_id, idea.origin) == (story_id, "ai")
-        assert s.scalars(select(IdeaHistory).where(IdeaHistory.idea_id == idea_id)).one().origin == "ai"
+        assert idea.story_id == story_id
+        assert s.scalars(select(IdeaHistory).where(IdeaHistory.idea_id == idea_id)).one().name == "術"
 
 
 def test_batch_results_are_written_in_each_request_calendar(saga):

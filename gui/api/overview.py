@@ -81,7 +81,7 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
             episode_written=plot.episode is not None and bool(plot.episode.main_text),
             episode_posted=plot.episode is not None and plot.episode.id in posted,
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
-            location_name=None if plot.location is None else plot.location.name, origin=plot.origin, text=plot.text,
+            location_name=None if plot.location is None else plot.location.name, text=plot.text,
             character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned],
             social_group_ids=[link.social_group_id for link in plot.plot_social_groups]))
 
@@ -106,7 +106,7 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
             id_ for id_ in ids if id_ != expansion.actor_id and names.get(id_) in _invited_names(expansion.prompt)]
         overview_events.append(OverviewEvent(
             id=event.id, name=event.name, start=str(event.time), end=_text(event.end), parent_event_id=event.parent_event_id,
-            location_name=None if event.location is None else event.location.name, origin=event.origin,
+            location_name=None if event.location is None else event.location.name,
             hidden=bool(event.hidden), importance=event.importance, text=event.text or "", character_ids=ids,
             expansion_id=None if expansion is None else expansion.id,
             actor_id=None if expansion is None else expansion.actor_id, invited_ids=invited,

@@ -34,8 +34,7 @@ _LINKED_EVENT_COUNT = 5
 
 def _ref(row: Base, via: str) -> LinkedRow:
     model = type(row)
-    return LinkedRow(table=model.__tablename__, id=row.id, label=label_of(model, row),
-                     origin=getattr(row, "origin", None), via=via)
+    return LinkedRow(table=model.__tablename__, id=row.id, label=label_of(model, row), via=via)
 
 
 def _texts(table: SearchedTable, row: Base) -> list[str]:
@@ -121,6 +120,6 @@ class SearchWorld(SessionEntrypoint):
             for _, row, words, excerpts in found[:self.limit_per_table]:
                 model = type(row)
                 hits.append(WorldHit(table=model.__tablename__, id=row.id, label=label_of(model, row),
-                                     origin=getattr(row, "origin", None), words=words, excerpts=excerpts,
+                                     words=words, excerpts=excerpts,
                                      linked=_linked(s, row)))
         return WorldHits(hits=hits)

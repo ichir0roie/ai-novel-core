@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import inspect as sa_inspect
 
 from db.schema import (
-    MANAGED_COLUMNS, Base, Character, CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory,
+    TIMESTAMP_COLUMNS, Base, Character, CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory,
     SocialGroupHistory, SocialGroupMemberHistory,
 )
 
@@ -31,7 +31,7 @@ def child_columns(model: type, name: str) -> list[str]:
     relationship = sa_inspect(model).relationships[name]
     foreign_keys = {remote.key for _, remote in relationship.local_remote_pairs}
     return [column.key for column in relationship.mapper.class_.__table__.columns
-            if column.key != "id" and column.key not in foreign_keys and column.key not in MANAGED_COLUMNS]
+            if column.key != "id" and column.key not in foreign_keys and column.key not in TIMESTAMP_COLUMNS]
 
 
 def _write[Row](target: Row, row: BaseModel, skip: str | None = None) -> Row:

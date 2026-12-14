@@ -12,7 +12,6 @@ from data_access_logic.ai_client import AIClient
 from data_access_logic.fact_check import steps as fact_steps
 from data_access_logic.source_text import SourceRow, batches
 from data_access_logic.caller import call
-from db.writer import generated
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +31,5 @@ def check(ai: AIClient, table: str, ids: list[int] | None = None, limit: int | N
     return written
 
 
-@generated()
 def check_facts(ai: AIClient, table: str, ids: list[int] | None, limit: int | None) -> fact_checker.FactChecked:
     return fact_checker.FactChecked(checked=len(check(ai, table, ids, limit)))

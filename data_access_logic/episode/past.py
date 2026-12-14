@@ -34,10 +34,6 @@ def neighbor_starts(s: Session, episode: Episode) -> tuple[Stamp | None, Stamp |
     return before, after
 
 
-def latest_past_episode(s: Session, episode: Episode) -> Episode | None:
-    return s.scalars(_past(select(Episode).where(Episode.story_id == episode.story_id), episode).limit(1)).first()
-
-
 def recent_appearances(s: Session, episode: Episode, character_id: int) -> list[CharacterEpisodeText]:
     """人物がこの話より前に関わった話(作品を問わない)のうち、新しい `constants.EPISODE_RECENT_APPEARANCE_COUNT` 話を
     本文つきで。新しい順。プロットは読まない。"""

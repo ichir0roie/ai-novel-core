@@ -39,8 +39,3 @@ class CustomStampRecord(Material):
     @classmethod
     def _offset(cls, value: Any) -> Any:
         return _western(value)
-
-
-class DeletedCustomStamp(Material):
-    id: int
-    name: str

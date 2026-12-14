@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""決まった居場所(`character_routine`)の無い人物に、AI が毎日通う所と時間を決めて足す(出自は ai)。
+"""決まった居場所(`character_routine`)の無い人物に、AI が毎日通う所と時間を決めて足す。
 
     DraftRoutines(character_ids=None, around_character_id=None, time=None).show()
 

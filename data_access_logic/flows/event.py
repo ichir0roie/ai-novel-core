@@ -21,7 +21,6 @@ from data_access_logic.event_seed.extractor import draw_from
 from data_access_logic.step import RowId
 from data_access_logic.caller import call
 from data_access_logic.flows.summary import refresh
-from db.writer import generated
 
 
 def _write_text(ai: AIClient, event_id: int) -> GeneratedEvent:
@@ -55,7 +54,6 @@ def _progress(ai: AIClient, rng: random.Random, form: EventForm) -> GeneratedEve
     return GeneratedEvent.model_validate({**record.model_dump(), "moves": moved})
 
 
-@generated()
 def generate_event(event: EventForm | None = None, seed: int | None = None, ai: AIClient = ai_client) -> GeneratedEvent:
     """`GenerateEvent` に当たる。レスポンスの `moves` は、この出来事で居場所を移した人物の移動先。"""
     form = event or EventForm()

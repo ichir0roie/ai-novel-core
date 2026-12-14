@@ -118,7 +118,7 @@ class RunBatch(CommitEntrypoint):
         for index, (request, entrance, scope) in enumerate(zip(self.requests, entrances, scopes)):
             with _labelled(index, request), story_scope.scoped(scope):
                 results.append(entrance.execute(s))
-                # 書き手の守りは書き出すときに止めるので、どのリクエストで止まったかが分かるよう一件ずつ書き出す
+                # db の制約は書き出すときに止まるので、どのリクエストで止まったかが分かるよう一件ずつ書き出す
                 s.flush()
         for index, (request, entrance) in enumerate(zip(self.requests, entrances)):
             with _labelled(index, request):

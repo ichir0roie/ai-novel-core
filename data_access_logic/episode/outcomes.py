@@ -10,7 +10,6 @@ AI が本文から一度に書く(`outcomes_draft`、流れ `flows/episode.py` �
 """
 from __future__ import annotations
 
-from warnings import deprecated
 import logging
 from typing import Any
 
@@ -41,8 +40,8 @@ from data_access_logic.social_group.commit_social_group_view import CommitSocial
 from data_access_logic.social_group.form import SocialGroupViewCreateForm
 from db.child_lists import appended_history
 from db.schema import (
-    Character, CharacterHistory, CharacterMotivation, CharacterSkill, CharacterSkillHistory, CharacterSpeech, Episode,
-    Idea, IdeaHistory, IdeaHistoryKnower, Location, SocialGroup, SocialGroupView, StyleScope, summary_source_hash,
+    Character, CharacterHistory, CharacterMotivation, CharacterSkill, CharacterSkillHistory, Episode,
+    Idea, IdeaHistory, IdeaHistoryKnower, Location, SocialGroup, SocialGroupView, StyleScope,
 )
 from db.stamp import Stamp
 
@@ -107,16 +106,9 @@ class OutcomesDraft(BaseModel):
     outcomes: list[CharacterOutcome] = Field(description="登場人物ごとの差分。変わったことのある人物だけ")
 
 
-class SessionSpeech(BaseModel):
-    character_id: int
-    text: str
-
-
 class OutcomesForm(BaseModel):
     episode_id: int
     outcomes: list[CharacterOutcome]
-    # 話のセッションの行の、登場人物が言ったセリフ(手番の順)。None なら今の行をそのまま残す
-    speeches: list[SessionSpeech] | None = None
     # 人物役が書いた、本人のモチベーションの増減
     motivations: list[MotivationChange] = []
 
@@ -132,7 +124,6 @@ class AppliedOutcomes(Material):
     moves: list[str] = []
     # 「人物: 呼び名」。知る相手に入れたアイデアの呼び名
     learned: list[str] = []
-    speeches: int = 0
     # 「人物: 内容(強さ n)」。足した行
     motivations: list[str] = []
     # 「人物: 内容」。終えた行(強さが変わった行も含む)
@@ -293,8 +284,6 @@ def apply_outcomes(s: Session, form: OutcomesForm) -> AppliedOutcomes:
                        for row in apply_nuance_changes(s, changes, cast, time)]
     if form.motivations:
         _motivate(s, form.motivations, cast, time, applied)
-    if form.speeches is not None:
-        applied.speeches = _save_speeches(s, episode.id, episode.main_text, form.speeches, cast)
     s.flush()
     return applied
 
@@ -309,20 +298,6 @@ def _motivate(s: Session, changes: list[MotivationChange], cast: dict[int, Chara
     for row in s.scalars(select(CharacterMotivation).where(CharacterMotivation.id.in_(pointed))).all():
         if row.end == time:
             applied.ended_motivations.append(f"{cast[row.character_id].name}: {row.text}")
-
-
-@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
-def _save_speeches(s: Session, episode_id: int, main_text: str, speeches: list[SessionSpeech],
-                   cast: dict[int, Character]) -> int:
-    """話の行を置き換える。覚え(鮮明・あやふや)も言ったとおりにする(本文から AI で作り直さない損失は許す)。"""
-    for row in s.scalars(select(CharacterSpeech).where(CharacterSpeech.episode_id == episode_id)).all():
-        s.delete(row)
-    kept = [speech for speech in speeches if speech.character_id in cast and speech.text.strip()]
-    source_hash = summary_source_hash(main_text)
-    s.add_all(CharacterSpeech(episode_id=episode_id, character_id=speech.character_id, position=position,
-                              verbatim=speech.text, vivid=speech.text, vague=speech.text, source_hash=source_hash)
-              for position, speech in enumerate(kept))
-    return len(kept)
 
 
 class OutcomeMember(Material):

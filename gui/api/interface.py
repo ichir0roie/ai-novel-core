@@ -67,7 +67,6 @@ DB_ENTRANCES = frozenset({
     "character.update_relation_history.UpdateRelationHistory",
     "character.update_routine.UpdateCharacterRoutine",
     "character.update_skill_history.UpdateSkillHistory",
-    "character.update_speech.UpdateCharacterSpeech",
     "custom_stamp.commit_custom_stamp.CommitCustomStamp",
     "custom_stamp.update_custom_stamp.UpdateCustomStamp",
     "episode.apply_outcomes.ApplyOutcomes",
