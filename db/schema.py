@@ -124,27 +124,6 @@ class TextBase(ContentBase):
     text: Mapped[str] = mapped_column(String,  nullable=False, sort_order=10000)
 
 
-class Origin(enum.StrEnum):
-    USER = "user"
-    AI = "ai"
-
-
-class OriginMixin:
-    """行の出自。書き込むときに `db/origin.py` が書き手(`db/writer.py`)から入れるので、コードから書かない。
-
-    誰が書いたかの記録で、書き込みを止めることには使わない。作者が AI の行を直すと、その行は作者の行になる。
-    """
-
-    origin: Mapped[str] = mapped_column(
-        String, nullable=False, default=Origin.USER.value, server_default=Origin.USER.value, index=True,
-        comment="出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない",
-        sort_order=89990)
-
-
-# 画面・入口の欄で書かせない、書き込むときに入る列
-MANAGED_COLUMNS = TIMESTAMP_COLUMNS | {"origin"}
-
-
 # 西暦の暦の行(`custom_stamp` の名)。月を持たない暦の行は西暦で数える
 WESTERN_STAMP_NAME = "西暦"
 
@@ -155,7 +134,7 @@ def _calendar_column(sort_order: int) -> Any:
                          comment="この行と子の行の時刻を数える暦", sort_order=sort_order)
 
 
-class Location(OriginMixin, TextBase):
+class Location(TextBase):
 
     __tablename__ = "location"
 
@@ -220,7 +199,7 @@ class Location(OriginMixin, TextBase):
         "時刻が空の行は構想で、作者だけが読む")
 
 
-class LocationHistory(OriginMixin, Base):
+class LocationHistory(Base):
     """場所の来歴を、起きた出来事ごとの一行で持つ子テーブル。場所の芯(時期を限らない姿)は `Location.text` に持つ。
 
     関係の来歴(CharacterRelationHistory)と同じく、ある時刻の話・出来事には、その時刻までに始まった行だけを渡す
@@ -248,7 +227,7 @@ class LocationHistory(OriginMixin, Base):
         return self.start is not None and self.start <= time
 
 
-class Event(OriginMixin, TextBase):
+class Event(TextBase):
 
     __tablename__ = "event"
 
@@ -273,7 +252,7 @@ class Event(OriginMixin, TextBase):
     location: Mapped[Location | None] = relationship(lazy="noload")
     expansion_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("expansion.id", ondelete="SET NULL"), index=True,
-        comment="足した展開。展開の中で足すと `db/origin.py` が入れるので、コードから書かない", sort_order=250)
+        comment="足した展開。展開の中で足すと `db/expansion_link.py` が入れるので、コードから書かない", sort_order=250)
 
     # 行動もここに入る(人物の行動に別表は無い)。誰の行動かは
     # event_character(中間テーブル、多対多)が持つ。空なら
@@ -292,7 +271,7 @@ class Event(OriginMixin, TextBase):
     summary: Mapped["EventSummary | None"] = relationship(lazy="noload", viewonly=True)
 
 
-class EventCharacter(OriginMixin, Base):
+class EventCharacter(Base):
     __tablename__ = "event_character"
 
     event_id: Mapped[int] = mapped_column(Integer, ForeignKey("event.id"), index=True, sort_order=100)
@@ -329,7 +308,7 @@ class EpisodeSummary(Base):
     text: Mapped[str] = mapped_column(String, comment="要約。場面ごとに、居合わせた人物と、起きたこと・交わした言葉", sort_order=120)
 
 
-class EventSeed(OriginMixin, Base):
+class EventSeed(Base):
     __tablename__ = "event_seed"
 
     text: Mapped[str] = mapped_column(String, comment="種", sort_order=100)
@@ -349,7 +328,7 @@ class MemeCategory(enum.StrEnum):
 MEME_CATEGORIES = tuple(category.value for category in MemeCategory)
 
 
-class Meme(OriginMixin, TextBase):
+class Meme(TextBase):
     """ミームは移り変わり・伝染していくものなので、どの元から抜き出したか、どの人物が持つかは持たない。
     ミームどうしで持つのは、反転した対(アンチミーム)だけ。
     """
@@ -366,7 +345,7 @@ class Meme(OriginMixin, TextBase):
         sort_order=210)
 
 
-class Oracle(OriginMixin, TextBase):
+class Oracle(TextBase):
     """著者自身の創作・AI についての覚え書き。物語のデータではない。"""
 
     __tablename__ = "oracle"
@@ -509,7 +488,7 @@ def _knower_args(subject: str) -> tuple:
     return (UniqueConstraint(subject, "knower_id"),)
 
 
-class Character(OriginMixin, ContentBase):
+class Character(ContentBase):
     """人物に限らず、国・組織・集団・物も一行として持つ(`kind` で区別)。
 
     ミームは人物どうしで移り変わり・伝染していくものなので、`Meme` 側との FK は持たない。
@@ -596,7 +575,7 @@ class Character(OriginMixin, ContentBase):
     )
 
 
-class CharacterParameter(OriginMixin, Base):
+class CharacterParameter(Base):
     """人物の名字・体格・口調・性格を、変わった時ごとに一行で持つ。
 
     行は `start` から先ずっと効き、終わりを持たない(後に始まる行が上書きする)。空の列は「この行では決めない」。
@@ -686,7 +665,7 @@ class CharacterParameter(OriginMixin, Base):
         return self.start is None or self.start <= time
 
 
-class CharacterLocation(OriginMixin, Base):
+class CharacterLocation(Base):
 
     __tablename__ = "character_location"
 
@@ -703,7 +682,7 @@ class CharacterLocation(OriginMixin, Base):
     location: Mapped[Location] = relationship(lazy="noload")
 
 
-class CharacterRoutine(OriginMixin, Base):
+class CharacterRoutine(Base):
     """人物モード(`SimulateDay`)で動かしていない人物の、決まった居場所。動かしている人物がその場所・時間に来れば、そこにいる。
 
     行は start〜end の期間のあいだ、毎日 hour_from〜hour_to の時間に効く(時は人物の暦の一日の時の数。hour_to が hour_from 以下なら
@@ -732,7 +711,7 @@ class CharacterRoutine(OriginMixin, Base):
     location: Mapped[Location] = relationship(lazy="noload")
 
 
-class CharacterRelation(OriginMixin, TextBase):
+class CharacterRelation(TextBase):
     """`character_1_id` から見た `character_2_id` との関係を一行で持つ。
 
     `text` は時期を限らない関係の芯(どういう間柄か)。関係の中で起きたこと・変わったことは、人物の来歴と同じく
@@ -782,7 +761,7 @@ class CharacterRelation(OriginMixin, TextBase):
         "character_2 も、ここに入っていなければ character_1 からの見方を知らない")
 
 
-class CharacterRelationHistory(OriginMixin, Base):
+class CharacterRelationHistory(Base):
     """関係の来歴を、起きた出来事ごとの一行で持つ子テーブル。関係の芯は `CharacterRelation.text` に持つ。
 
     人物の来歴(CharacterHistory)と同じく、ある時刻の話・人物役には、その時刻までに始まった行だけを渡す
@@ -806,7 +785,7 @@ class CharacterRelationHistory(OriginMixin, Base):
         return self.start is not None and self.start <= time
 
 
-class CharacterRelationKnower(OriginMixin, KnowerMixin, Base):
+class CharacterRelationKnower(KnowerMixin, Base):
     """関係の行(芯と来歴)を知る相手。`character_1` 本人のほかは、この行に当たる人物だけが関係を知る
     (`data_access_logic/character/cast.py` の `relations_at`)。"""
 
@@ -820,7 +799,7 @@ class CharacterRelationKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class CharacterHistory(OriginMixin, Base):
+class CharacterHistory(Base):
     """人物の来歴を、起きた出来事ごとの一行で持つ子テーブル。人物の芯は `Character.text` に持つ。
 
     時が進むにつれて起きたこと・変わった立場・境遇などを、起きた時刻を `start` にした行として書き足す。
@@ -855,7 +834,7 @@ class CharacterHistory(OriginMixin, Base):
         return self.start is not None and self.start <= time and (self.end is None or time < self.end)
 
 
-class CharacterHistoryKnower(OriginMixin, KnowerMixin, Base):
+class CharacterHistoryKnower(KnowerMixin, Base):
     """人物の来歴の行を知る相手。この行に当たる人物だけが来歴を知る。"""
 
     __tablename__ = "character_history_knower"
@@ -868,7 +847,7 @@ class CharacterHistoryKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class CharacterSkill(OriginMixin, TextBase):
+class CharacterSkill(TextBase):
     """人物の持つスキル(技・術・技能)と装い(身に着けている物)を一行で持つ。
 
     本文(`text`)はスキルの本質(何ができるか・仕組み・限界)で、アイデアの本文と同じく作者(語り部と、話を書くセッションの Claude)
@@ -901,7 +880,7 @@ class CharacterSkill(OriginMixin, TextBase):
         "行は知る相手だけが知る")
 
 
-class CharacterSkillHistory(OriginMixin, Base):
+class CharacterSkillHistory(Base):
     """スキルの来歴を、起きた出来事ごとの一行で持つ子テーブル。スキルの本質は `CharacterSkill.text` に持つ。
 
     人物の来歴(CharacterHistory)と同じく、ある時刻の話・人物役には、その時刻までに始まり、まだ終わっていない行だけを渡すので、
@@ -932,7 +911,7 @@ class CharacterSkillHistory(OriginMixin, Base):
         return self.start is not None and self.start <= time and (self.end is None or time < self.end)
 
 
-class CharacterSkillHistoryKnower(OriginMixin, KnowerMixin, Base):
+class CharacterSkillHistoryKnower(KnowerMixin, Base):
     """スキルの来歴の行を知る相手。この行に当たる人物だけが来歴を知る。"""
 
     __tablename__ = "character_skill_history_knower"
@@ -945,7 +924,7 @@ class CharacterSkillHistoryKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class CharacterMotivation(OriginMixin, TextBase):
+class CharacterMotivation(TextBase):
     """人物がいま何をしたがっているか(モチベーション)を、一つの思いごとに一行で持つ。
 
     `start` から効き、`end` が空のあいだ効いている。果たした・消えたら `end` を付ける。強さが変わったら、前の行を変わった時刻で終え、
@@ -985,7 +964,7 @@ class NuanceKind(enum.StrEnum):
     BELIEF = "思い込み"
 
 
-class CharacterNuance(OriginMixin, TextBase):
+class CharacterNuance(TextBase):
     """人物の、場面ごとの決まった振る舞い(癖)と、人や世の中を受け取るときの思い込みを、一つずつ一行で持つ。
 
     性格の段階(`CharacterParameter`)は大まかな傾きで、同じ段階でも人ごとに出方が違う。「止められると理由を返して押し通す」
@@ -1030,7 +1009,7 @@ class CharacterNuance(OriginMixin, TextBase):
         return (self.start is None or self.start <= time) and (self.end is None or time < self.end)
 
 
-class Idea(OriginMixin, TextBase):
+class Idea(TextBase):
     __tablename__ = "idea"
 
     name: Mapped[str] = mapped_column(String, sort_order=200)
@@ -1055,7 +1034,7 @@ class Idea(OriginMixin, TextBase):
         "行は知る相手だけが知る")
 
 
-class IdeaHistory(OriginMixin, Base):
+class IdeaHistory(Base):
     """アイデアの履歴。作中での呼び名と受け止め方(作中の人物が知っていること)を、場所・時代ごとに一行で持つ。
 
     語り部と話を書くセッションの Claude には、話の時刻までに始まったアイデアをすべて渡し、作中の呼び名は話の時刻・場所に効く行から選ぶ。
@@ -1089,7 +1068,7 @@ class IdeaHistory(OriginMixin, Base):
         back_populates="history", lazy="selectin", cascade="all, delete-orphan", order_by="IdeaHistoryKnower.id")
 
 
-class IdeaHistoryKnower(OriginMixin, KnowerMixin, Base):
+class IdeaHistoryKnower(KnowerMixin, Base):
     """アイデアの履歴(呼び名)の行を知る人物。この行に当たる人物だけが履歴を知る(効く場所・期間に住んでいても、当たらなければ知らない)。"""
 
     __tablename__ = "idea_history_knower"
@@ -1102,7 +1081,7 @@ class IdeaHistoryKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class LocationHistoryKnower(OriginMixin, KnowerMixin, Base):
+class LocationHistoryKnower(KnowerMixin, Base):
     """場所の来歴の行を知る人物。この行に当たる人物だけが来歴を知る。"""
 
     __tablename__ = "location_history_knower"
@@ -1197,7 +1176,7 @@ class CustomStampMonth(Base):
     custom_stamp: Mapped[CustomStamp] = relationship(back_populates="months", lazy="noload")
 
 
-class Story(OriginMixin, TextBase):
+class Story(TextBase):
 
     __tablename__ = "story"
 
@@ -1225,7 +1204,7 @@ class Story(OriginMixin, TextBase):
         comment="この作品と子孫(章・外伝)の作品で AI が書くすべての文に足す指示。空なら何も足さない", sort_order=10010)
 
 
-class Plot(OriginMixin, TextBase):
+class Plot(TextBase):
     """プロット。話の中身の筋も、話にしない世界の動き・章の流れも、この一つの形で持つ。親子で組む(`plot_link`。親はいくつでも持てる)。
     話はプロットから作り(`episode.plot_id`)、話とプロットは一対一。題・時刻・登場人物・場所はプロットが持ち、話はプロットから読む。"""
 
@@ -1252,7 +1231,7 @@ class Plot(OriginMixin, TextBase):
     episode: Mapped["Episode | None"] = relationship(back_populates="plot", lazy="noload", viewonly=True, uselist=False)
 
 
-class PlotLink(OriginMixin, Base):
+class PlotLink(Base):
     """プロットの親子。子のプロットは、親のプロット(子を含む大きな流れ)をいくつでも持てる。輪は作らない。"""
 
     __tablename__ = "plot_link"
@@ -1265,7 +1244,7 @@ class PlotLink(OriginMixin, Base):
         Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, comment="子のプロット", sort_order=110)
 
 
-class PlotCharacter(OriginMixin, Base):
+class PlotCharacter(Base):
     """プロットの登場人物と、名前だけ出る人物。"""
 
     __tablename__ = "plot_character"
@@ -1282,7 +1261,7 @@ class PlotCharacter(OriginMixin, Base):
     character: Mapped["Character"] = relationship(lazy="noload")
 
 
-class PlotSocialGroup(OriginMixin, Base):
+class PlotSocialGroup(Base):
     """プロットと、その筋で動く群れの結び。群れの時期ごとの動き(作者の段取り)を、群れの画面とオーバービューから引くのに使う。
     結んでも、成員の人物役・人物モードには渡らない(成員が知って動く狙いは群れの来歴に書く)。"""
 
@@ -1311,7 +1290,7 @@ class PlotTextHistory(Base):
     text: Mapped[str] = mapped_column(String, nullable=False, comment="直す前のプロットの文", sort_order=110)
 
 
-class Episode(OriginMixin, ContentBase):
+class Episode(ContentBase):
     """話。視点と本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ。話とプロットは一対一。
     話の口はプロットを書かない。プロットの列はプロットの口(`CommitPlot`)だけで書く。"""
 
@@ -1448,7 +1427,7 @@ class EpisodeEventUse(enum.StrEnum):
     CONFLICT = "食い違い"
 
 
-class EpisodeEvent(OriginMixin, Base):
+class EpisodeEvent(Base):
     """話がどの出来事を使ったか。本文を書くときに作者が指した出来事を結ぶ。"""
 
     __tablename__ = "episode_event"
@@ -1469,31 +1448,6 @@ class EpisodeEvent(OriginMixin, Base):
     event: Mapped["Event"] = relationship(lazy="noload", viewonly=True)
 
 
-@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
-class CharacterSpeech(Base):
-    """人物が話で言ったセリフ。列のコメントの「渡す」は、渡していたころのまま。
-    消すときは、書き込む `_save_speeches` と直す `UpdateCharacterSpeech` も一緒に消す。
-    人物役が手番で言ったセリフを、話を締めるとき(`ApplyOutcomes`)に書く。
-    本文からは拾わない。本文を直しても行は残す。"""
-
-    __tablename__ = "character_speech"
-
-    episode_id: Mapped[int] = mapped_column(Integer, ForeignKey("episode.id"), index=True, sort_order=100)
-    character_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("character.id"), index=True, comment="言った人物", sort_order=110)
-    position: Mapped[int] = mapped_column(
-        Integer, nullable=False, comment="話の本文の中で何番目のセリフか(0 から)", sort_order=120)
-    verbatim: Mapped[str] = mapped_column(
-        String, nullable=False, comment="原文。本文の「」の中をそのまま。言ってから数日のあいだ渡す", sort_order=130)
-    vivid: Mapped[str] = mapped_column(
-        String, nullable=False, comment="鮮明。言い回しは崩れても中身と要の語が残る覚え。一年のあいだ渡す", sort_order=140)
-    vague: Mapped[str] = mapped_column(
-        String, nullable=False, comment="あやふや。何を言ったかの大筋だけの覚え。一年より後に渡す", sort_order=150)
-    source_hash: Mapped[str] = mapped_column(
-        String, nullable=False, comment="拾った本文の sha256。本文と食い違ったら、その話の行を拾い直す", sort_order=160)
-
-    episode: Mapped["Episode"] = relationship(lazy="noload")
-
 def _level_column(comment: str, sort_order: int) -> Any:
     """無・低・並・高・必 の段の列。空なら並と読む。"""
     return mapped_column(PersonalityLevelType, ForeignKey("personality_level.id"), comment=comment, sort_order=sort_order)
@@ -1503,7 +1457,7 @@ def _span_check(table: str) -> CheckConstraint:
     return CheckConstraint("\"end\" IS NULL OR start IS NULL OR start < \"end\"", name=f"ck_{table}_span")
 
 
-class SocialGroup(OriginMixin, ContentBase):
+class SocialGroup(ContentBase):
     """群れ。国・都市・村・家・親族・冒険者・冒険者チーム・商会・組・教団などを、種別(`kind`)のタグだけで分けて一種類で持つ。
 
     扱いを変えるのは領分(`territory_location_id`)だけ。領分を持つ群れには、その場所(配下も含む)に住んでいる人物が、
@@ -1562,7 +1516,7 @@ class SocialGroup(OriginMixin, ContentBase):
         doc="代替わり・決定・抗争・離反を、起きた出来事ごとに一行で持つ。行は知る相手だけが知る。時刻が空の行は構想で、作者だけが読む")
 
 
-class SocialGroupParent(OriginMixin, Base):
+class SocialGroupParent(Base):
     """群れの上下(多対多・期間つき)。下の群れの成員は、この行の期間、上の群れの成員とみなす。輪は作らない(入口で止める)。"""
 
     __tablename__ = "social_group_parent"
@@ -1584,7 +1538,7 @@ class SocialGroupParent(OriginMixin, Base):
     parent: Mapped[SocialGroup] = relationship(foreign_keys="SocialGroupParent.parent_social_group_id", lazy="noload")
 
 
-class SocialGroupHistory(OriginMixin, Base):
+class SocialGroupHistory(Base):
     """群れの来歴を、起きた出来事ごとの一行で持つ。行は知る相手(`knowers`)に当たる人物だけが知る。"""
 
     __tablename__ = "social_group_history"
@@ -1603,7 +1557,7 @@ class SocialGroupHistory(OriginMixin, Base):
         return self.start is not None and self.start <= time
 
 
-class SocialGroupHistoryKnower(OriginMixin, KnowerMixin, Base):
+class SocialGroupHistoryKnower(KnowerMixin, Base):
     """群れの来歴の行を知る相手。"""
 
     __tablename__ = "social_group_history_knower"
@@ -1616,7 +1570,7 @@ class SocialGroupHistoryKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class SocialGroupMember(OriginMixin, ContentBase):
+class SocialGroupMember(ContentBase):
     """人物 × 群れの一続きの所属を一行で持つ。役・序列が変わっても行は変えず、子の `terms` に積む。
 
     所属を知るのは、本人と、知る相手(`knowers`)の行の人物だけ。同じ群れの成員でも、行が無ければ知らない
@@ -1655,7 +1609,7 @@ class SocialGroupMember(OriginMixin, ContentBase):
         doc="所属の中の功・背き・処分・貸し・借りを、出来事ごとに一行で持つ。行は知る相手だけが知る")
 
 
-class SocialGroupMemberTerm(OriginMixin, Base):
+class SocialGroupMemberTerm(Base):
     """所属の中の役と序列を、期間ごとに一行で持つ。"""
 
     __tablename__ = "social_group_member_term"
@@ -1675,7 +1629,7 @@ class SocialGroupMemberTerm(OriginMixin, Base):
     member: Mapped[SocialGroupMember] = relationship(back_populates="terms", lazy="noload")
 
 
-class SocialGroupMemberKnower(OriginMixin, KnowerMixin, Base):
+class SocialGroupMemberKnower(KnowerMixin, Base):
     """所属を知る相手。本人のほかは、この行に当たる人物だけが所属を知る。"""
 
     __tablename__ = "social_group_member_knower"
@@ -1688,7 +1642,7 @@ class SocialGroupMemberKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class SocialGroupMemberHistory(OriginMixin, Base):
+class SocialGroupMemberHistory(Base):
     """所属の来歴(功・背き・処分・貸し・借り)を、出来事ごとの一行で持つ。行は知る相手だけが知る。"""
 
     __tablename__ = "social_group_member_history"
@@ -1711,7 +1665,7 @@ class SocialGroupMemberHistory(OriginMixin, Base):
         return self.start is not None and self.start <= time
 
 
-class SocialGroupMemberHistoryKnower(OriginMixin, KnowerMixin, Base):
+class SocialGroupMemberHistoryKnower(KnowerMixin, Base):
     """所属の来歴の行を知る相手。"""
 
     __tablename__ = "social_group_member_history_knower"
@@ -1724,7 +1678,7 @@ class SocialGroupMemberHistoryKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class SocialGroupNorm(OriginMixin, ContentBase):
+class SocialGroupNorm(ContentBase):
     """群れのルール(掟・作法・禁忌・しがらみ・方針)。
 
     ルールが掛かるのは、結びの行(`characters`)のある人物だけ。成員だから掛かる、という読み方はしない。
@@ -1759,7 +1713,7 @@ class SocialGroupNorm(OriginMixin, ContentBase):
         doc="このルールに縛られる人物と、その忠実度を、期間ごとに一行で持つ。行の無い人物には掛からない")
 
 
-class SocialGroupNormCharacter(OriginMixin, Base):
+class SocialGroupNormCharacter(Base):
     """人物とルールの結び(忠実度・しがらみ)。群れを抜けても、行が開いていれば縛られる。"""
 
     __tablename__ = "social_group_norm_character"
@@ -1780,7 +1734,7 @@ class SocialGroupNormCharacter(OriginMixin, Base):
     character: Mapped["Character"] = relationship(lazy="noload")
 
 
-class SocialGroupTie(OriginMixin, ContentBase):
+class SocialGroupTie(ContentBase):
     """群れどうしの線(同盟・敵対・取引)。上下(`SocialGroupParent`)とは別に持つ。知るのは知る相手の行の人物だけ。"""
 
     __tablename__ = "social_group_tie"
@@ -1812,7 +1766,7 @@ class SocialGroupTie(OriginMixin, ContentBase):
         doc="この線を知る人物と、知った時刻")
 
 
-class SocialGroupTieKnower(OriginMixin, KnowerMixin, Base):
+class SocialGroupTieKnower(KnowerMixin, Base):
     """群れどうしの線を知る相手。"""
 
     __tablename__ = "social_group_tie_knower"
@@ -1825,7 +1779,7 @@ class SocialGroupTieKnower(OriginMixin, KnowerMixin, Base):
     knower: Mapped["Character"] = relationship(lazy="noload")
 
 
-class SocialGroupView(OriginMixin, ContentBase):
+class SocialGroupView(ContentBase):
     """成員でない人物が、群れをどの名で知り、どう見ているか。人ごとに違う見方だけを置く
     (住人が皆知る表の顔は `SocialGroup.known_location_id` で配る)。本人の人物役にだけ渡す。"""
 
@@ -1946,7 +1900,7 @@ class Expansion(Base):
     events: Mapped[list["Event"]] = relationship(lazy="noload", viewonly=True, order_by="Event.time")
 
 
-class EventAction(OriginMixin, TextBase):
+class EventAction(TextBase):
     """人物の一日の行動(`SimulateDay`)を、暦の一時間ごとに一行で持つ。
 
     人物モードが人物を一時間ずつ動かして足し、一日の終わりに、その日の行動から人物の一日の出来事を一件まとめる。
@@ -1984,7 +1938,7 @@ class EventAction(OriginMixin, TextBase):
     text: Mapped[str] = mapped_column(String, nullable=False, comment="その一時間にしたこと", sort_order=10000)
 
 
-class CharacterDay(OriginMixin, Base):
+class CharacterDay(Base):
     """人物の一日ごとの、欲の満ち足り方と行動量(`SimulateDay`)。
 
     満ち足りなかった欲は次の日に強く働き、`DAY_LOOKBACK_DAYS` 日さかのぼった不足の和で、欲を満たしたいモチベーションを足す・強める・終える。
@@ -2010,10 +1964,10 @@ class CharacterDay(OriginMixin, Base):
 
 
 def _install_row_hooks() -> None:
-    # 出自と文の履歴は表の定義を使うので、ここで読み込む(`db/origin.py` が `db.schema` を読むので、上で import すると輪になる)
-    from db import origin, text_history
+    # 展開の結びと文の履歴は表の定義を使うので、ここで読み込む(どちらも `db.schema` を読むので、上で import すると輪になる)
+    from db import expansion_link, text_history
 
-    origin.install()
+    expansion_link.install()
     text_history.install()
 
 

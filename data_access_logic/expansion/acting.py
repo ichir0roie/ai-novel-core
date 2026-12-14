@@ -1,7 +1,4 @@
-"""人物モード(`SimulateDay`)の db だけの処理。段(`expansion/steps.py`)が呼ぶ。
-
-人物モードは書き手 `ai_append` で書く(足した行の出自は ai になる。`db/origin.py`)。
-"""
+"""人物モード(`SimulateDay`)の db だけの処理。段(`expansion/steps.py`)が呼ぶ。"""
 from __future__ import annotations
 
 import logging
@@ -42,7 +39,7 @@ from data_access_logic.summary_targets import SummaryTargets
 from db.schema import (
     CHARACTER_KIND_PERSON, Character, CharacterDay, CharacterLocation, CharacterMotivation, CharacterRelation,
     CharacterRoutine, Event, EventAction, EventCharacter, IdeaHistory, IdeaHistoryKnower,
-    Location, Origin, Plot, PlotCharacter, PlotLink,
+    Location, Plot, PlotCharacter, PlotLink,
 )
 from db.stamp import Stamp, active_calendar
 
@@ -567,10 +564,10 @@ def day_material(s: Session, form: DayMaterialForm) -> DayMaterial:
 
 
 def continuing_events(s: Session, actor_id: int, date: Stamp) -> list[ContinuingEvent]:
-    """動いた人物が当事者の、`date` より前に始まって `date` まで続いている AI の出来事(親の無いものだけ。新しい順)。"""
+    """動いた人物が当事者の、`date` より前に始まって `date` まで続いている、展開で足した出来事(親の無いものだけ。新しい順)。"""
     rows = s.scalars(
         select(Event).join(EventCharacter, EventCharacter.event_id == Event.id)
-        .where(EventCharacter.character_id == actor_id, Event.origin == Origin.AI.value, Event.time < date,
+        .where(EventCharacter.character_id == actor_id, Event.expansion_id.is_not(None), Event.time < date,
                Event.end >= date,
                Event.parent_event_id.is_(None))
         .order_by(Event.time.desc(), Event.id.desc()).limit(constants.ACT_CONTINUING_EVENT_LIMIT)).all()

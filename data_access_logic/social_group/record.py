@@ -82,7 +82,6 @@ class SocialGroupNormCharacterRow(_ChildRow):
 
 class SocialGroupRecord(Material):
     id: int
-    origin: str = "user"
     story_id: int | None = None
     custom_stamp_id: int | None = None
     name: str
@@ -107,7 +106,6 @@ class SocialGroupRecord(Material):
 
 class SocialGroupMemberRecord(Material):
     id: int
-    origin: str = "user"
     social_group_id: int
     character_id: int
     text: str | None = None
@@ -123,7 +121,6 @@ class SocialGroupMemberRecord(Material):
 
 class SocialGroupNormRecord(Material):
     id: int
-    origin: str = "user"
     social_group_id: int
     kind: str
     enforcement: PersonalityLevel | None = None
@@ -137,7 +134,6 @@ class SocialGroupNormRecord(Material):
 
 class SocialGroupTieRecord(Material):
     id: int
-    origin: str = "user"
     social_group_1_id: int
     social_group_2_id: int
     relation: str
@@ -150,7 +146,6 @@ class SocialGroupTieRecord(Material):
 
 class SocialGroupViewRecord(Material):
     id: int
-    origin: str = "user"
     character_id: int
     social_group_id: int
     custom_stamp_id: int | None = None

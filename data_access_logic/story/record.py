@@ -5,7 +5,6 @@ from db.story_scope import Scope
 
 class StoryRecord(Material):
     id: int
-    origin: str = "user"
     name: str
     parent_story_id: int | None = None
     custom_stamp_id: int | None = None

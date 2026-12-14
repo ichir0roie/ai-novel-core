@@ -824,7 +824,6 @@ def test_close_keeps_each_actors_outcome_until_replayed():
     # 知り合った相手は名前で受け、登場人物の id に直す
     assert outcome["met"] == [{"character_id": STRANGER, "relation": "市で会った人", "history": "名乗った"}]
     assert session.outcomes() == [{key: value for key, value in outcome.items() if key != "motivations"}]
-    assert session.speeches() == [{"character_id": TARO, "text": "太郎だ"}]
     with pytest.raises(ValueError, match="登場人物でない"):
         session.close(TARO, {"met": [{"name": "話に出ない人", "relation": "知人", "history": "会った"}]})
     with pytest.raises(ValueError, match="知らない欄"):
@@ -834,7 +833,7 @@ def test_close_keeps_each_actors_outcome_until_replayed():
     assert session.outcomes() == []
 
 
-def test_apply_writes_the_actors_outcomes_and_speeches(world, mock_ai, monkeypatch: pytest.MonkeyPatch):
+def test_apply_writes_the_actors_outcomes(world, mock_ai, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     taro, hanako = world.character_ids
     session = SessionStore(world.episode_id)
@@ -846,12 +845,10 @@ def test_apply_writes_the_actors_outcomes_and_speeches(world, mock_ai, monkeypat
     applied = episode_session.apply(session)
 
     assert not mock_ai.calls
-    assert (applied["histories"], applied["speeches"], applied["差分の無い人物"]) == (1, 1, ["テスト花子"])
+    assert (applied["histories"], applied["差分の無い人物"]) == (1, ["テスト花子"])
     with get_env_session() as s:
-        added = s.scalars(select(CharacterHistory).where(
+        assert s.scalars(select(CharacterHistory).where(
             CharacterHistory.character_id == taro, CharacterHistory.description == "市で花子に声をかけた")).one()
-        # 人物役が確かめを経ずに書いた差分は、AI の行になる
-        assert added.origin == "ai"
 
 
 def _motivate(shown, character_id: int, start: str, strength: int, text: str, end: str | None = None) -> int:
@@ -925,8 +922,8 @@ def test_close_and_apply_change_the_actors_motivations(world, mock_ai, shown, mo
             CharacterMotivation.character_id.in_([taro, hanako]))).all()}
         assert rows[shop].end == time and rows[apology].end == time and rows[hanakos].end is None
         added = [row for row in rows.values() if row.start == time]
-        assert sorted((row.text, row.strength, row.origin) for row in added) == [
-            ("市に店を持ちたい", 4, "ai"), ("花子と市を歩きたい", 2, "ai")]
+        assert sorted((row.text, row.strength) for row in added) == [
+            ("市に店を持ちたい", 4), ("花子と市を歩きたい", 2)]
 
 
 def test_add_one_turn_from_arguments():

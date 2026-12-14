@@ -26,7 +26,7 @@
 **手番を回した話**(手順 6 で人物役を起こした):
 
 1. まとめを報告したら、人物役みなに「話を締める」を送る(`turns.md` の流れの 4)。人物役は、自分の演じた手番から自分の差分を書き(`tool.episode_session close`)、「締めた」と返す
-2. 手順 9 で確定したら、全員の「締めた」を受けてから、`.venv/bin/python -m tool.episode_session apply --episode <id>` を打つ。人物役の差分と、手番で言ったセリフ(覚えは言ったとおり)がまとめて入る。返りの `差分の無い人物` に挙がった人物は、まだ締めていないか、変わったことが無い
+2. 手順 9 で確定したら、全員の「締めた」を受けてから、`.venv/bin/python -m tool.episode_session apply --episode <id>` を打つ。人物役の差分がまとめて入る。返りの `差分の無い人物` に挙がった人物は、まだ締めていないか、変わったことが無い
 3. `episode.summarize_episodes.SummarizeEpisodes(episode_id)` で、この話の要約を作る(次の話から、居合わせた人物役が「居合わせた話」で読む)
 4. `.venv/bin/python -m tool.episode_session resolve-knowledge --episode <id>` で、この話に出てきたアイデアの呼び名・場所の来歴のうち、登場人物が知ったものを知る相手に足す(差分の `learned` で入らなかった分も拾う。`data_access_logic/readme.md` の「知る相手を AI が足す」)
 5. 下の「群れの出入りを入れる」
@@ -34,7 +34,7 @@
 
 **手番を回していない話**(一人だけの話・「ep<話id> done」・「ep<話id> fill」):
 
-- 確定のあと、`episode.reflect_episode.ReflectEpisode` に `{'episode_id': …}` を渡す(AI が本文から全員の差分を一度で書き、同じように入れる。本文からセリフは拾わないので、人物役は手で書いた話のセリフを覚えていない。数分かかるので、web では `run_in_background`)
+- 確定のあと、`episode.reflect_episode.ReflectEpisode` に `{'episode_id': …}` を渡す(AI が本文から全員の差分を一度で書き、同じように入れる。数分かかるので、web では `run_in_background`)
 - そのあと、上の 4 の `resolve-knowledge` を回し、下の「群れの出入りを入れる」をする
 
 どちらも、推敲(スキル `revise-episode`)で本文を直した話には入れ直さない(来歴・関係が重なり、昔の話の居場所に戻る)。
@@ -68,4 +68,4 @@
 
 - 題・時刻・視点・字数(`letters`)・足した人物・場所・足した設定の候補
 - 人物役を起こした人物・手番の数・やり直した回数
-- 反映の返り: 足した来歴の数、足した関係・装い・外した物・居場所の移動、足した・終えたモチベーション、入れたセリフの数、群れの出入り、`skipped`(入らなかったもの)、差分の無い人物
+- 反映の返り: 足した来歴の数、足した関係・装い・外した物・居場所の移動、足した・終えたモチベーション、群れの出入り、`skipped`(入らなかったもの)、差分の無い人物

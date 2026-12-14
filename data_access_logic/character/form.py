@@ -1,4 +1,3 @@
-from warnings import deprecated
 from typing import Annotated, Any
 
 from pydantic import Field, field_validator, model_validator
@@ -287,15 +286,6 @@ class CharacterRoutineChange(Form):
     text: str = Field(default=None)
     start: Timestamp | None = None
     end: Timestamp | None = None
-
-
-@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
-class CharacterSpeechChange(Form):
-    """セリフの行一つの直し。渡した欄だけを直す(どれも空にはできない)。"""
-
-    verbatim: str = Field(default=None, min_length=1)
-    vivid: str = Field(default=None, min_length=1)
-    vague: str = Field(default=None, min_length=1)
 
 
 class CharacterRelationHistoryChange(Form):

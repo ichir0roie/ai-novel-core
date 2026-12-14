@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from data_access_logic import constants
 from data_access_logic.character.record import MotivationChange
-from db.schema import CharacterMotivation, Origin
+from db.schema import CharacterMotivation
 from db.stamp import Stamp
 
 logger = logging.getLogger(__name__)
@@ -68,7 +68,7 @@ def apply_changes(
         if previous is not None:
             if change.strength == previous.strength and text == previous.text:
                 continue
-            if (change.strength and text == previous.text and previous.origin == Origin.AI
+            if (change.strength and text == previous.text
                     and previous.start.days_until(time) < constants.MOTIVATION_MERGE_DAYS):
                 previous.strength = change.strength
                 added.append(previous)

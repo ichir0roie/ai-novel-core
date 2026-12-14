@@ -23,7 +23,7 @@ def test_commit_list_update_delete(world):
     strong = _commit(character_id, "1199/06/01", 5, "港の病人を救いたい")
     ended = _commit(character_id, "1198/01/01", 3, "終わった思い", end="1199/01/01")
 
-    assert (strong["start"], strong["end"], strong["origin"]) == ("1199/06/01 00:00:00", None, "user")
+    assert (strong["start"], strong["end"]) == ("1199/06/01 00:00:00", None)
     # 時刻を渡せば、その時刻に効いている行を強い順に
     assert [row["id"] for row in ListCharacterMotivations(character_id, time="1200/01/01").run()] \
         == [strong["id"], weak["id"]]

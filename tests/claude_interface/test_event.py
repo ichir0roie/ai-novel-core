@@ -114,4 +114,4 @@ def test_busy_only_within_events_with_end(world):
 def test_update_event_seed(shown, world):
     result = shown(UpdateEventSeed(EventSeedUpdateForm(id=world.event_seed_id, text="直した種", consolidated=True)))
 
-    assert result == {"id": world.event_seed_id, "origin": "user", "text": "直した種", "consolidated": True}
+    assert result == {"id": world.event_seed_id, "text": "直した種", "consolidated": True}

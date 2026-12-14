@@ -14,7 +14,6 @@ class PlotCharacterLink(Material):
 
 class PlotHead(Material):
     id: int
-    origin: str = "user"
     story_id: int
     custom_stamp_id: int | None = None
     name: str

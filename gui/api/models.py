@@ -172,7 +172,6 @@ class OverviewEvent(BaseModel):
     end: str | None
     parent_event_id: int | None
     location_name: str | None
-    origin: str
     hidden: bool
     importance: int
     text: str
@@ -203,7 +202,6 @@ class OverviewPlot(BaseModel):
     story_id: int
     in_story: bool
     location_name: str | None
-    origin: str
     text: str
     character_ids: list[int]
     # この筋で動く群れ(結んだ順)

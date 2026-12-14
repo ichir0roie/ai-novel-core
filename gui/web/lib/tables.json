@@ -95,21 +95,6 @@
           "comment": "この作品で足す行(話・出来事・人物・アイデア・場所・関係)の暦の既定。行の時刻は行の暦で数える"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -284,21 +269,6 @@
           "comment": "字数。本文から数える"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "location_id",
           "type": "integer",
           "nullable": true,
@@ -471,21 +441,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "場所"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "parent_plot_ids",
@@ -675,21 +630,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "没年(この時からはいない)。空なら死んでいない"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "location_id",
@@ -1692,21 +1632,6 @@
           "comment": "この行と子の行の時刻を数える暦"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -1870,21 +1795,6 @@
           "comment": "種別。「装い」なら身に着けている物で、見た人に知れる。空なら技・術・技能"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -2037,21 +1947,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "強さ。1 気にかかる程度 / 2 機会があればしたい / 3 手間をかけてもしたい / 4 ほかを後回しにしてもしたい / 5 何を捨てても果たしたい"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -2210,7 +2105,7 @@
           "references": "expansion",
           "readonly": true,
           "create_only": false,
-          "comment": "足した展開。展開の中で足すと `db/origin.py` が入れるので、コードから書かない"
+          "comment": "足した展開。展開の中で足すと `db/expansion_link.py` が入れるので、コードから書かない"
         },
         {
           "key": "end",
@@ -2226,21 +2121,6 @@
           "readonly": false,
           "create_only": false,
           "comment": null
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "character_ids",
@@ -2597,21 +2477,6 @@
           "comment": null
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -2764,21 +2629,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "上位のアイデア"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -2941,21 +2791,6 @@
           "comment": "反転したミーム(アンチミーム)。対の二行が互いを指す。空なら次の抽出で AI が作る"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -3008,21 +2843,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "題。覚え書きを呼ぶ名前"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -3533,21 +3353,6 @@
           "comment": "群れがなくなった時刻(この時刻からはない)。空ならまだある"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -3799,21 +3604,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "抜けた時刻(この時刻からは属さない)。空ならまだ属している"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",
@@ -4129,21 +3919,6 @@
           "comment": "なくなった時刻。空ならまだ効く"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": false,
@@ -4379,21 +4154,6 @@
           "comment": "線の終わり。空ならまだ続く"
         },
         {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
-        },
-        {
           "key": "text",
           "type": "string",
           "nullable": true,
@@ -4576,21 +4336,6 @@
           "readonly": false,
           "create_only": false,
           "comment": "見方が変わって終わる時刻。空ならまだ続く"
-        },
-        {
-          "key": "origin",
-          "type": "string",
-          "nullable": false,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": true,
-          "create_only": false,
-          "comment": "出自。user は作者が作った・直した行、ai は AI が作者の確かめを経ずに足した行。誰が書いたかの記録で、書き込みは止めない"
         },
         {
           "key": "text",

@@ -2272,10 +2272,6 @@
             ],
             "title": "Location Name"
           },
-          "origin": {
-            "type": "string",
-            "title": "Origin"
-          },
           "hidden": {
             "type": "boolean",
             "title": "Hidden"
@@ -2358,7 +2354,6 @@
           "end",
           "parent_event_id",
           "location_name",
-          "origin",
           "hidden",
           "importance",
           "text",
@@ -2442,10 +2437,6 @@
             ],
             "title": "Location Name"
           },
-          "origin": {
-            "type": "string",
-            "title": "Origin"
-          },
           "text": {
             "type": "string",
             "title": "Text"
@@ -2478,7 +2469,6 @@
           "story_id",
           "in_story",
           "location_name",
-          "origin",
           "text",
           "character_ids",
           "social_group_ids"

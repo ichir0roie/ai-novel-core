@@ -802,8 +802,6 @@ export interface components {
             parent_event_id: number | null;
             /** Location Name */
             location_name: string | null;
-            /** Origin */
-            origin: string;
             /** Hidden */
             hidden: boolean;
             /** Importance */
@@ -851,8 +849,6 @@ export interface components {
             in_story: boolean;
             /** Location Name */
             location_name: string | null;
-            /** Origin */
-            origin: string;
             /** Text */
             text: string;
             /** Character Ids */

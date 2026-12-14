@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """決まった居場所(`character_routine`)の無い人物に、AI が毎日通う所と時間を決めて足す流れ(`expansion/routines.py`)。
 
-人物ごとに一度 AI を呼び、得たその場で足す(後の人物で AI が落ちても、それまでの行は残す)。足した行の出自は ai。
+人物ごとに一度 AI を呼び、得たその場で足す(後の人物で AI が落ちても、それまでの行は残す)。
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from data_access_logic.expansion.routines import (
     DraftedRoutines, RoutineAddForm, RoutineDraft, RoutineForm, RoutineRun, RoutineSkipped,
 )
 from db.schema import StyleScope
-from db.writer import generated
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +46,6 @@ def draft_routines(form: RoutineForm, ai: AIClient = ai_client) -> RoutineRun:
             run.none.append(RoutineSkipped(character_id=character.character_id, name=character.name,
                                            reason="決まって通う所が無い"))
             continue
-        with generated():
-            added = call(expansion_steps.add_routines, RoutineAddForm(character_id=character.character_id, rows=rows))
+        added = call(expansion_steps.add_routines, RoutineAddForm(character_id=character.character_id, rows=rows))
         run.drafted.append(DraftedRoutines(character_id=character.character_id, name=character.name, routines=added))
     return run

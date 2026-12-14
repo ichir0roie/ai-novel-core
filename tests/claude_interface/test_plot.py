@@ -14,7 +14,6 @@ from data_access_logic.plot.form import PlotForm
 from data_access_logic.plot.read_plot_text_history import ReadPlotTextHistory
 from data_access_logic.plot.read_plots import ReadPlots
 from db.schema import Episode, Plot, PlotTextHistory, get_env_session
-from db.writer import writing
 
 
 def test_world_plot_without_episode(shown, world):
@@ -175,15 +174,14 @@ def test_plot_text_history_keeps_replaced_text(shown, world):
     assert _plot_text_history(plot["id"]) == []
 
 
-def test_ai_writer_keeps_history_of_its_own_plot(world):
-    # 作者モードの AI が自分のプロットを直しても、履歴の行は守りに止められない
-    with writing("ai"), get_env_session() as s, s.begin():
+def test_plot_text_history_keeps_the_text_before_each_change(world):
+    with get_env_session() as s, s.begin():
         plot = Plot(story_id=world.story_id, name="テストの AI のプロット", text="AI の筋")
         s.add(plot)
         s.flush()
         plot_id = plot.id
-    with writing("ai"), get_env_session() as s, s.begin():
+    with get_env_session() as s, s.begin():
         s.get_one(Plot, plot_id).text = "AI が直した筋"
     assert _plot_text_history(plot_id) == ["AI の筋"]
-    with writing("ai"), get_env_session() as s, s.begin():
+    with get_env_session() as s, s.begin():
         s.delete(s.get_one(Plot, plot_id))

@@ -18,26 +18,22 @@ from data_access_logic.step import RowId
 from data_access_logic.flows.fact_check import check
 from data_access_logic.caller import call
 from data_access_logic.flows.summary import rewrite_event_summaries
-from db.writer import generated
 
 
 def commit_event(event: EventCreateForm, ai: AIClient = ai_client) -> EventRecord:
     record = call(event_steps.commit_event, event)
-    with generated():
-        rewrite_event_summaries(ai, [record.id])
+    rewrite_event_summaries(ai, [record.id])
     return record
 
 
 def update_event(event: EventUpdateForm, ai: AIClient = ai_client) -> EventRecord:
     record = call(event_steps.update_event, event)
-    with generated():
-        rewrite_event_summaries(ai, [record.id])
+    rewrite_event_summaries(ai, [record.id])
     return record
 
 
 def commit_oracle(oracle: OracleCreateForm, fact_check: bool = True, ai: AIClient = ai_client) -> OracleRecord:
     committed = call(oracle_steps.commit_oracle, oracle)
     if fact_check and committed.text.strip():
-        with generated():
-            check(ai, "oracle", ids=[committed.id])
+        check(ai, "oracle", ids=[committed.id])
     return call(oracle_steps.oracle_record, RowId(id=committed.id))

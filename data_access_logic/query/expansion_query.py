@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from data_access_logic import constants
 from data_access_logic.query import common_query
-from db.schema import Character, Episode, Event, EventAction, EventCharacter, Expansion, Origin, Plot, PlotCharacter
+from db.schema import Character, Episode, Event, EventAction, EventCharacter, Expansion, Plot, PlotCharacter
 from db.stamp import Stamp
 
 
@@ -57,9 +57,10 @@ def world_present(s: Session, character: Character) -> Stamp | None:
 
 
 def last_appearance(s: Session, character_id: int) -> Stamp | None:
-    """人物が最後に出た時刻。本文のある話に登場していれば、その話の時刻と、それより後に AI が足した当事者の出来事のうち遅い方。
-    作者の出来事とプロットだけの話は、先の筋として置かれていることがあるので数えない(数えると、人物がその先へ飛ぶ)。
-    登場した話が無ければ、当事者の出来事の一番遅い時刻(作者の出来事は、世界の今より後のものを数えない)。
+    """人物が最後に出た時刻。本文のある話に登場していれば、その話の時刻と、それより後に展開(人物モード・作者モード)で足した
+    当事者の出来事のうち遅い方。展開の外の出来事とプロットだけの話は、先の筋として置かれていることがあるので数えない
+    (数えると、人物がその先へ飛ぶ)。登場した話が無ければ、当事者の出来事の一番遅い時刻(展開の外の出来事は、世界の今より
+    後のものを数えない)。
     人物モードで動いた一日は、行動の表の時刻でも数える(前の日の出来事を延ばして続けた日は、出来事の始まりが前の日のままなので)。
     世界の今(`world_present`)から `ACT_STALE_DAYS` 日より前に取り残された人物は、その時刻に生きていれば世界の今に寄せる
     (昔の章にだけ出た人物が、過去に戻って動かないように)。"""
@@ -70,10 +71,10 @@ def last_appearance(s: Session, character_id: int) -> Stamp | None:
     episode = latest_written_episode(s, character_id)
     if episode is None:
         last = _stamp(s.scalar(
-            events if present is None else events.where((Event.origin == Origin.AI) | (Event.time <= present))))
+            events if present is None else events.where(Event.expansion_id.is_not(None) | (Event.time <= present))))
     else:
         since = episode_time(episode)
-        last = _stamp(s.scalar(events.where(Event.origin == Origin.AI, Event.time > since))) or since
+        last = _stamp(s.scalar(events.where(Event.expansion_id.is_not(None), Event.time > since))) or since
         acted = acted if acted is not None and acted > since else None
     last = max(filter(None, (last, acted)), default=None)
     stale = present is not None and (last is None or last.plus_days(constants.ACT_STALE_DAYS) < present)

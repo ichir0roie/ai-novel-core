@@ -68,16 +68,15 @@ const ROOT_RANK = 100;
 // 札を描くとき上下に空ける幅(px)。続けて置いた札どうしが接して見えないようにし、その間に親子の線を通せるようにする
 const TREE_MARGIN = 2;
 
-// origin と groupId(その群れを結んだプロットだけ)はプロットを、minSize は出来事を絞る。
+// groupId(その群れを結んだプロットだけ)はプロットを、minSize は出来事を絞る。
 // groupId は章ごとに選び直すので覚えない(別の章で開くと、何も出ないまま絞られて見える)
-type Filter = { origin: "all" | "ai" | "user"; minSize: number; groupId: number | null };
-const DEFAULT_FILTER: Filter = { origin: "all", minSize: 0, groupId: null };
+type Filter = { minSize: number; groupId: number | null };
+const DEFAULT_FILTER: Filter = { minSize: 0, groupId: null };
 
 function savedFilter(): Filter {
   try {
     const saved = JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY) ?? "null");
     return {
-      origin: saved?.origin === "ai" || saved?.origin === "user" ? saved.origin : "all",
       minSize: Number.isFinite(saved?.minSize) ? Number(saved.minSize) : 0,
       groupId: null,
     };
@@ -463,9 +462,7 @@ export default function OverviewPage() {
   const plots = useMemo(
     () =>
       (shown?.plots ?? []).filter(
-        (plot) =>
-          (filter.origin === "all" || (filter.origin === "ai" ? plot.origin === "ai" : plot.origin !== "ai")) &&
-          (filter.groupId === null || plot.social_group_ids.includes(filter.groupId)),
+        (plot) => filter.groupId === null || plot.social_group_ids.includes(filter.groupId),
       ),
     [shown, filter],
   );
@@ -1402,14 +1399,6 @@ export default function OverviewPage() {
         <label className="hint timeline-filter">
           <input type="checkbox" checked={view.squeeze} onChange={(e) => changeView({ squeeze: e.target.checked })} />
           {T.timeline.squeeze}
-        </label>
-        <label className="hint timeline-filter">
-          {T.overview.origin}
-          <select value={filter.origin} onChange={(e) => changeFilter({ origin: e.target.value as Filter["origin"] })}>
-            <option value="all">{T.overview.originAll}</option>
-            <option value="ai">{T.overview.originAi}</option>
-            <option value="user">{T.overview.originUser}</option>
-          </select>
         </label>
         <label className="hint timeline-filter">
           {T.overview.minSize}

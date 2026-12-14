@@ -87,7 +87,6 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 外から見た群れ(`social_group_view`) | `CommitSocialGroupView` | `UpdateSocialGroupView` | `DeleteSocialGroupView` | 表の API |
 | モチベーション(`character_motivation`) | `CommitCharacterMotivation` | `UpdateCharacterMotivation` | `DeleteCharacterMotivation` | `ListCharacterMotivations` |
 | 癖と思い込み(`character_nuance`) | `CommitCharacterNuance` | `UpdateCharacterNuance` | `DeleteCharacterNuance` | `ListCharacterNuances` |
-| [deprecated] 話で言ったセリフ(`character_speech`) | `ApplyOutcomes` | `UpdateCharacterSpeech` | | |
 | 話(`episode`) | `CommitEpisode`(`plot_id` のプロットから作る) | `CommitEpisode`(`id` と変える欄。本文・指示・視点だけ)・`ReviseEpisode`(本文だけ) | `DeleteEpisode` | `ReadEpisodes`・`ReadEpisodeTexts`・`ReadEpisodeCasting`・`ReadCastEpisodes`・`ReadEpisodeBrief`※。本文の履歴: `ReadEpisodeTextHistory`・`ReadEpisodeTextDiffs`。確定のあと: `ApplyOutcomes`・`ReflectEpisode`※・`SummarizeEpisodes`※ |
 | プロット(`plot`) | `CommitPlot` | `CommitPlot`(`id` と変える欄。話の題・時刻・作品・暦・プロットの文・場所もここだけで書く) | `DeletePlot`(子のプロットか話が付いていれば止まる) | `ReadPlots`・`ReadPlotTextHistory`(直す前の文)・話の入口(`plot_text`・`location_id`・`character_ids`) |
 | プロットの登場人物・名前だけ出る人物(`plot_character`)・その筋で動く群れ(`plot_social_group`)・親のプロット(`plot_link`) | `LinkPlot`(足す分だけ渡す) | `CommitPlot`(`character_ids` などを渡すと、その並びに置き換える。残る結びの行はそのまま) | `UnlinkPlot`(外す分だけ渡す) | `ReadPlots` |
@@ -183,19 +182,18 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「人物・アイデア・場所を作品に置いて」 | `story.place_in_story.PlaceInStory(story_id, table, ids)`(`table` は `character` / `idea` / `location`)。作品の無い行をまとめて振り分ける。直した時刻は進めない。一件ずつなら `UpdateCharacter` などの `story_id` |
 | 「作品を消して」                     | `story.delete_story.DeleteStory(story_id)`。話か子の作品が残っていれば止まる |
 | 「プロットを書いて」「プロットを補完して」「プロットを直して」 | このセッションの Claude が書き、話のプロットに `CommitPlot`(`{'plot': {'id': <話の plot_id>, 'text': …}}`)で入れる(下の「話のプロット」)。AI の流れ(`GenerateEvent` など)には書かせない |
-| 「作品全体を詰めたい」「全体の整合を見ながら筋を直したい」「この一言から世界を広げて」 | スキル `expand`(作者モード)。作者の一言ごとに展開を立て、関わるアイデア・プロット(筋はプロットの親子)・人物・関係・来歴を足し、関わる行を出自を問わず直してつじつまを合わせる。本文のある話の大筋が変わる直しだけは返答で案にして作者の判断を待つ。話の本文(`main_text`)は書かない・直さない(下の「世界の展開」) |
-| 「auto」「人物を動かして」「自走」「〇〇の一日を動かして」 | スキル `auto-act`(人物モード)。`expansion.simulate_day.SimulateDay(character_ids=None, date=None, nudge=None, seed=None, plot_id=None)` を日を進めて繰り返す。人物たち(`constants.DAY_CHARACTER_LIMIT` 人まで。省けば本文のある最新の話の登場人物)の一日(省けば人物が最後に出た日の翌日)を、0 時から暦の一時間ずつ動かす。動かせるのは詳細の場所(`map_detail`)にいる人物だけで、その日のあいだはエリア(詳細の場所の一番近い、詳細でない上の場所)の詳細の場所のあいだを動く。人物一人に会話(エージェント)を一つ持たせて一日を一つの会話で回し、一度目に一日のあいだ変わらない材料を、二度目からは一時間の様子の差分だけを渡す。一時間は二段で回す: 動く段で全員を、規則(予定・眠り・疲れ)か前の一時間に決めた場所へ先に移し、する段で、場所ごとの組の中は動く順(影響力・七日の行動量)に一人ずつ、組どうしは並列に、そこにいる人物を見て行いと次の一時間の場所を決めさせる(後の人物は先の人物のその一時間の行いを見て決める)。一時間ごとに、その日に始まる作者の話・出来事の時間は予定で埋め、眠る時間(起きる・寝る時刻は欲の段と前の日の眠りの不足から計算)と疲れて休む時間(七日の行動量が行動力の上限に近いほど)は規則で埋め、ほかの時間は会話(中くらいのモデル)に、知ることのできるデータ・本人の思い・前後の出来事・体の具合(眠気・空腹・人恋しさ・疲れ)・目の前の人物と、その人物がさっきしたことから、その一時間(した行いと行動量も)を行いの粒で決めさせる(台詞は書かせない)。一日の終わりに欲の満ち足り方と行動量を人物の一日の記録(`character_day`)に足し、七日の不足で欲を満たしたいモチベーションを動かす(`expansion/needs.py`)。先に動いた人物は、後の人物に働きかけられたか、一緒にいた後の人物が場所を移るときだけ一往復応じる。その日を先に動かした人物は、行動の表のその一時間の場所と行いで目の前に出し、合わせては変えない。動かしていない人物は決まった居場所(`character_routine`。期間と毎日の時間ごとの詳細の場所。行が無ければ住まいにいて昼は留守)にいて、一日は動かさない。働きかけられたときだけ、その人物の会話(人物ごとに一日一つ。本人の材料を一度目に渡す)に、その場でどう応じるかを一往復聞き、働きかけた人物には次の一時間に見せ、記録にも応じたこととして入れる。一時間ごとの行動は行動の表(`event_action`)に残し、一日の終わりに人物ごとに一度だけ作者の目(強いモデル)で、人物の一日を出来事一件(作者が親を置けば、その子)と、当事者の来歴・事柄(アイデアと呼び名)・現れた人物と関係・住まいの移動・モチベーションの増減にまとめる。作者の筋と前後の話のプロットに逆らわせず、影響の枠(`expansion/budget.py`)ではみ出た分は切る。書き手 `ai_append` で書くので、足すことと `end` で終わりを付けることだけ。人物の一日ごとに展開(mode=character)を立てる(下の「世界の展開」)。詳しくは `.docs/world-expansion.md` の「人物モード」 |
-| 「決まった居場所を作って」「〇〇の周りの人物のルーティンを作って」 | `expansion.draft_routines.DraftRoutines(character_ids=None, around_character_id=None, time=None)`(AI)。決まった居場所(`character_routine`)の行の無い人物に、人物像・行動原理・来歴・関係とエリアの行ける場所から、毎日通う所を時間帯(`constants.ROUTINE_PERIODS` の朝・昼・夜)ごとに人物ごとに AI に決めさせ、暦の時に割り直して足す(続く時間帯で同じ場所・同じことなら一行。出自 ai。期間なし)。`around_character_id` を渡すと、その人物のエリアの詳細の場所に住む人物も対象にする(その人物自身は名指ししたときだけ)。行のある人物・詳細の場所に住んでいない人物はわけを添えて外し、`constants.ROUTINE_DRAFT_LIMIT` 人まで。行ける場所の外の行と、同じ時間帯の二つ目の行は捨てる |
-| 「この一言に関わる行を探して」「表をまたいで引いて」 | `world.search_world.SearchWorld(words, story_id=None, limit_per_table=10)`。語の部分一致で、人物(名前・外見・芯・筋書き・来歴)・出来事・アイデア(呼び名も)・場所(来歴も)・関係(来歴も)・スキル・ミーム・話(題・プロット)・作品を引き、当たった語・抜き書き・出自(`origin`)と、一段広げた関わる行(人物の関係の相手・当事者の出来事・居場所、出来事の当事者・場所・親、場所の親、関係の二人)を返す。`story_id` を渡すと話・作品をその作品と子孫に絞る |
+| 「作品全体を詰めたい」「全体の整合を見ながら筋を直したい」「この一言から世界を広げて」 | スキル `expand`(作者モード)。作者の一言ごとに展開を立て、関わるアイデア・プロット(筋はプロットの親子)・人物・関係・来歴を足し、関わる行を直してつじつまを合わせる。本文のある話の大筋が変わる直しだけは返答で案にして作者の判断を待つ。話の本文(`main_text`)は書かない・直さない(下の「世界の展開」) |
+| 「auto」「人物を動かして」「自走」「〇〇の一日を動かして」 | スキル `auto-act`(人物モード)。`expansion.simulate_day.SimulateDay(character_ids=None, date=None, nudge=None, seed=None, plot_id=None)` を日を進めて繰り返す。人物たち(`constants.DAY_CHARACTER_LIMIT` 人まで。省けば本文のある最新の話の登場人物)の一日(省けば人物が最後に出た日の翌日)を、0 時から暦の一時間ずつ動かす。動かせるのは詳細の場所(`map_detail`)にいる人物だけで、その日のあいだはエリア(詳細の場所の一番近い、詳細でない上の場所)の詳細の場所のあいだを動く。人物一人に会話(エージェント)を一つ持たせて一日を一つの会話で回し、一度目に一日のあいだ変わらない材料を、二度目からは一時間の様子の差分だけを渡す。一時間は二段で回す: 動く段で全員を、規則(予定・眠り・疲れ)か前の一時間に決めた場所へ先に移し、する段で、場所ごとの組の中は動く順(影響力・七日の行動量)に一人ずつ、組どうしは並列に、そこにいる人物を見て行いと次の一時間の場所を決めさせる(後の人物は先の人物のその一時間の行いを見て決める)。一時間ごとに、その日に始まる作者の話・出来事の時間は予定で埋め、眠る時間(起きる・寝る時刻は欲の段と前の日の眠りの不足から計算)と疲れて休む時間(七日の行動量が行動力の上限に近いほど)は規則で埋め、ほかの時間は会話(中くらいのモデル)に、知ることのできるデータ・本人の思い・前後の出来事・体の具合(眠気・空腹・人恋しさ・疲れ)・目の前の人物と、その人物がさっきしたことから、その一時間(した行いと行動量も)を行いの粒で決めさせる(台詞は書かせない)。一日の終わりに欲の満ち足り方と行動量を人物の一日の記録(`character_day`)に足し、七日の不足で欲を満たしたいモチベーションを動かす(`expansion/needs.py`)。先に動いた人物は、後の人物に働きかけられたか、一緒にいた後の人物が場所を移るときだけ一往復応じる。その日を先に動かした人物は、行動の表のその一時間の場所と行いで目の前に出し、合わせては変えない。動かしていない人物は決まった居場所(`character_routine`。期間と毎日の時間ごとの詳細の場所。行が無ければ住まいにいて昼は留守)にいて、一日は動かさない。働きかけられたときだけ、その人物の会話(人物ごとに一日一つ。本人の材料を一度目に渡す)に、その場でどう応じるかを一往復聞き、働きかけた人物には次の一時間に見せ、記録にも応じたこととして入れる。一時間ごとの行動は行動の表(`event_action`)に残し、一日の終わりに人物ごとに一度だけ作者の目(強いモデル)で、人物の一日を出来事一件(作者が親を置けば、その子)と、当事者の来歴・事柄(アイデアと呼び名)・現れた人物と関係・住まいの移動・モチベーションの増減にまとめる。作者の筋と前後の話のプロットに逆らわせず、影響の枠(`expansion/budget.py`)ではみ出た分は切る。足すことと `end` で終わりを付けることだけをする。人物の一日ごとに展開(mode=character)を立てる(下の「世界の展開」)。詳しくは `.docs/world-expansion.md` の「人物モード」 |
+| 「決まった居場所を作って」「〇〇の周りの人物のルーティンを作って」 | `expansion.draft_routines.DraftRoutines(character_ids=None, around_character_id=None, time=None)`(AI)。決まった居場所(`character_routine`)の行の無い人物に、人物像・行動原理・来歴・関係とエリアの行ける場所から、毎日通う所を時間帯(`constants.ROUTINE_PERIODS` の朝・昼・夜)ごとに人物ごとに AI に決めさせ、暦の時に割り直して足す(続く時間帯で同じ場所・同じことなら一行。期間なし)。`around_character_id` を渡すと、その人物のエリアの詳細の場所に住む人物も対象にする(その人物自身は名指ししたときだけ)。行のある人物・詳細の場所に住んでいない人物はわけを添えて外し、`constants.ROUTINE_DRAFT_LIMIT` 人まで。行ける場所の外の行と、同じ時間帯の二つ目の行は捨てる |
+| 「この一言に関わる行を探して」「表をまたいで引いて」 | `world.search_world.SearchWorld(words, story_id=None, limit_per_table=10)`。語の部分一致で、人物(名前・外見・芯・筋書き・来歴)・出来事・アイデア(呼び名も)・場所(来歴も)・関係(来歴も)・スキル・ミーム・話(題・プロット)・作品を引き、当たった語・抜き書きと、一段広げた関わる行(人物の関係の相手・当事者の出来事・居場所、出来事の当事者・場所・親、場所の親、関係の二人)を返す。`story_id` を渡すと話・作品をその作品と子孫に絞る |
 | 「来歴を一行だけ足して」「この行を知る人を足して」 | `character.append_history.AppendCharacterHistory(character_id, history)` / `character.append_skill_history.AppendSkillHistory(character_skill_id, history)` / `character.append_relation_history.AppendRelationHistory(character_relation_id, history)` / `location.append_history.AppendLocationHistory(location_id, history)` / `idea.append_history.AppendIdeaHistory(idea_id, history)`。来歴・呼び名の行を一つだけ足し、今ある行には触れない(行の形は `UpdateCharacter` などの `histories` の一行と同じ。知る相手の既定も同じ)。知る相手を一人足すのは `character.add_knower.AddKnower(table, row_id, knower)`(`table` は来歴・呼び名・関係・群れの所属(`social_group_member`)・群れどうしの線(`social_group_tie`)の表の名前)。どれも `{"table", "id"}` を返す |
 | 「来歴を一行だけ直して」「この呼び名の行の注釈を直して」 | `character.update_history.UpdateCharacterHistory(history_id, history)` / `character.update_skill_history.UpdateSkillHistory(history_id, history)` / `character.update_relation_history.UpdateRelationHistory(history_id, history)` / `location.update_history.UpdateLocationHistory(history_id, history)` / `idea.update_history.UpdateIdeaHistory(history_id, history)` / `social_group.update_history.UpdateSocialGroupHistory(history_id, history)` / `social_group.update_member_history.UpdateSocialGroupMemberHistory(history_id, history)`。来歴・呼び名の行を一つ id で指し、`history` に渡した欄だけを直す(空にする欄は null を渡す。`description`・`name` は空にできない)。同じ親のほかの行には触れない。`knowers` を渡せば知る相手をまるごと置き換える。行の id は `ReadCharacter` と表の API の行の `histories` の各行の `id` で読む。直したあとの行を返す |
-| 「話のセリフの行を直して」 | [deprecated] `character.update_speech.UpdateCharacterSpeech(character_speech_id, speech)`。セリフの行(`character_speech`)を一つ id で指し、`speech`(`CharacterSpeechChange`)に渡した欄(`verbatim` 原文・`vivid` 鮮明・`vague` あやふや)だけを直す(どれも空にはできない)。行の id は表 `character_speech` を `episode_id`・`character_id` で select して読む。直したあとの行を返す。本文を推敲しても行は残るので、本文のセリフを変えて人物役に古い言い回しを覚えさせたくないときに使う(下の「話の差分」) |
 | 「来歴を一行だけ消して」 | `character.delete_history.DeleteCharacterHistory(history_id)` / `character.delete_skill_history.DeleteSkillHistory(history_id)` / `character.delete_relation_history.DeleteRelationHistory(history_id)` / `location.delete_history.DeleteLocationHistory(history_id)` / `idea.delete_history.DeleteIdeaHistory(history_id)`。来歴・呼び名の行を一つ id で指して消す(知る相手の行も消える)。同じ親のほかの行には触れない。消した行を返す。いくつもの行を足す・直す・消すなら `RunBatch` にまとめる |
 | 「展開を始める・終える」「展開の一覧」 | `expansion.start_expansion.StartExpansion(expansion)` / `finish_expansion.FinishExpansion(expansion)` / `list_expansions.ListExpansions(limit=50, status=None, mode=None, actor_id=None)` / `read_expansion.ReadExpansion(expansion_id)`(展開と、その中で足した出来事)(下の「世界の展開」) |
 | 「この人物の一日を消して」「この日を動かし直したい」 | `expansion.delete_day.DeleteDay(expansion_id)`。人物モードの一日(展開一つ)に結ばれた出来事(子ごと)・一時間ごとの行動・一日の記録と、展開の行を消す。消せば同じ日を `SimulateDay` で動かし直せる。その人物に後の日の行動があれば止まる(後の日から消す)。一日の記録の段で足した来歴・関係・アイデア・住まいの移動・モチベーションの増減と、延ばした前の日の出来事は残る |
 | 「この話を推敲して」「初登場キャラの描写を厚くして」 | スキル `revise-episode`。このセッションの Claude が `ReadEpisodeBrief` で材料を読んで自分で書き直し、`ReviseEpisode` で確定する(指示はプロットの「## 推敲」の節に積む。登場人物・場所が変わるなら、書く前に話のプロットへ `CommitPlot` で結び直して材料を読み直す) |
 | 「本文を確定する」「話のプロットを入れる」 | `episode.commit_episode.CommitEpisode(episode)`。`id` を渡せばその話を直し(渡した欄だけ)、省けば `plot_id` のプロットから新しい話を作る(作品・暦はプロットのもの。話とプロットは一対一で、話の付いたプロットからは作れず、作ったあとは付け替えない)。書けるのは話の列(`main_text`・`instruction`・`viewpoint_character_id`)だけ。話の題・時刻・作品・暦・プロットの文・場所・登場人物は話のプロットの列で、話の口では書かない(`CommitPlot` で書く)。`main_text` は渡したまま入れる(改行・記号を整え直さない)。話に番号は無く、作品の中では `start` の順に並ぶ(`start` の無い話は後ろに id 順)。あいだに話を足すときは、前後の話のあいだの `start` を付ける。db だけの入口で、確定のあとに AI を回さない(世界への反映は下の「本文を世界に反映する」) |
-| 「本文を世界に反映する」「話の差分を入れて」 | 本文を確定したあと、登場人物ごとの差分(この話で起きたこと・知ったことの来歴、知り合った相手との関係、身に着けた・外した装い、移った住まい)とセリフを入れる(下の「話の差分」)。手番を回した話は `tool.episode_session apply --episode <id>`(人物役が `close` で書いた差分と手番のセリフを、db だけの入口 `episode.apply_outcomes.ApplyOutcomes(episode_id, outcomes, speeches=None, motivations=None)` で入れる)。手番を回していない話は `episode.reflect_episode.ReflectEpisode(episode_id)`(AI が本文から差分を一度に書いて同じ入れ方で入れる。セリフは本文から拾わない) |
+| 「本文を世界に反映する」「話の差分を入れて」 | 本文を確定したあと、登場人物ごとの差分(この話で起きたこと・知ったことの来歴、知り合った相手との関係、身に着けた・外した装い、移った住まい)を入れる(下の「話の差分」)。手番を回した話は `tool.episode_session apply --episode <id>`(人物役が `close` で書いた差分を、db だけの入口 `episode.apply_outcomes.ApplyOutcomes(episode_id, outcomes, motivations=None)` で入れる)。手番を回していない話は `episode.reflect_episode.ReflectEpisode(episode_id)`(AI が本文から差分を一度に書いて同じ入れ方で入れる) |
 | 「本文だけを推敲して確定する」     | `episode.revise_episode.ReviseEpisode(episode=EpisodeReviseForm(id=…, main_text=…))`。本文のある話の本文だけを直す(プロット・題を直すなら `CommitPlot`)。時刻・登場人物・場所は変えない。確定のあとに AI を回さない(db だけの入口)。差分は入れないので、登場人物の居場所・関係も本文から動かない(昔の話を直しても、今の居場所が戻らない) |
 | 「話を別の作品(章)へ移して」       | 話の作品は話のプロットの作品なので、話のプロットを `CommitPlot`(`{'plot': {'id': <話の plot_id>, 'story_id': …}}`)で移す。いくつもなら `RunBatch` に並べる。本文・要約はそのまま |
 | 「話の時刻・作品をまとめて直して」   | `RunBatch` に、話のプロットごとの `plot.commit_plot.CommitPlot` のリクエスト(`{'plot': {'id': <話の plot_id>, 'start': …, 'end': …, 'story_id': …}}`)を並べて渡す(上の「まとめて直して」) |
@@ -512,16 +510,12 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 - 人数の上限: ランダムに人物を足す `GenerateCharacters` は、場所にじかにいる人物・対象を種別ごとの上限
   (`constants.RESIDENT_LIMITS`。無い種別は `DEFAULT_RESIDENT_LIMIT`)までしか足さない。話の役どころから作る人物は限らない
 
-## 世界の展開(出自・書き手・展開の記録)
+## 世界の展開(展開の記録)
 
 作者が本筋を決め、AI が枝葉を広げる仕組み(設計は `.docs/world-expansion.md`)。
 
-- **出自**: 物語の中身の表の行は `origin`(`user` / `ai`)を持つ(`db/schema.py` の `OriginMixin`)。書き込むときに `db/origin.py` が入れるので、入口・画面から渡さない(渡しても使わない)。誰が書いたかの記録で、書き込みは止めない。どの書き手も、どの表のどの行も足す・直す・消すことができる
-- **書き手**: 書き込みのたびに、誰の手で書くかを `db/writer.py` の文脈で持つ。既定は作者(`user`)。作者モードは `writing('ai', <展開id>)`、人物モードは `writing('ai_append', <展開id>)` の中で入口・段を呼ぶ。web のセッションはヘッダ(`x-novel-writer` / `x-novel-expansion` / `x-novel-generated`)で API へ運び、画面の鍵(`gui`)からの書き込みはいつも作者
-  - 作者(`user`): 足した行の出自は `user`。作者が出自 `ai` の行を直すと、その行は `user` になる
-  - 作者モード(`ai`)・人物モード(`ai_append`): 足した行の出自は `ai`。直した行の出自は変えない
-- **AI の生成**: 作者の確かめを経ずに入る行(人物・出来事の生成、候補のアイデア、ミーム・種の抜き出し、話の確定のあとの居場所の移動と関係)は、書き手が作者でも出自を `ai` にする(流れを `db.writer.generated` で包む)。この中で作者の行を直しても、出自は変えない
-- **展開と出来事**: 展開(`expansion`)の id を立てて書くと、その中で足した出来事に、`db/origin.py` が展開の id(`event.expansion_id`)を入れる。変えた行の記録と、展開ごとの取り消しは持たない。人物モードの一日は、展開に結ばれた行(出来事・行動・一日の記録)だけを `DeleteDay` で消して動かし直せる
+- **展開と出来事**: 作者モードは `expanding(<展開id>)`、人物モードも展開の id を立てて(`db/expansion_scope.py`)入口・段を呼ぶ。その中で足した出来事に、`db/expansion_link.py` が展開の id(`event.expansion_id`)を入れる。web のセッションはヘッダ(`x-novel-expansion`)で API へ運び、画面の鍵(`gui`)からの書き込みには展開を立てない。変えた行の記録と、展開ごとの取り消しは持たない。人物モードの一日は、展開に結ばれた行(出来事・行動・一日の記録)だけを `DeleteDay` で消して動かし直せる
+- 誰が書いたか(作者か AI か)は行に残さない。どの入口も、どの表のどの行も足す・直す・消すことができる
 
 ## 中間段(下書き → 語の洗い出し → 清書)
 
@@ -644,7 +638,7 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 出来事の生成(`GenerateEvent`)は、下書きの名前・記録を場面の指定(「市場の喧嘩」「怪談」など)に、時刻・場所・当事者を決まった値として、
 候補をサイコロ → 記録(`data_access_logic/event/progress.py`)の順で一件起こす。
 本文は小説ではなく、当事者の行動・言動を起きた順に整理した10行程度の要約(`style_preference` の出来事の行の「出来事の本文の書き方」)。
-出来事の本文は、居合わせた人物(`event_character`)みなが自分の覚えとして読む(`ReadKnowledge` の「居合わせた出来事」)ので、どの書き手が書くときも、
+出来事の本文は、居合わせた人物(`event_character`)みなが自分の覚えとして読む(`ReadKnowledge` の「居合わせた出来事」)ので、誰が書くときも、
 その場で見えたこと・聞こえたことの客観的な事実だけを書き、人物の内心・狙い・口にしなかったことは書かない。後に効く内心・隠し事は、
 その人物の来歴(種別「記憶」「隠し事」など。知る相手は本人だけ)に書く。
 文体の好み(`style_preference`)は、全体と出来事の行と、入口の作品の指示が効く(AI を呼ぶたびに足される)。
@@ -657,11 +651,10 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 当てられない値(装いに無い物・名前で一つに決まらない場所・登場人物でない相手)は入れずに `skipped` に返す(取りこぼしは損失として許す)。
 来歴(`histories`)は、本人の何が変わったか(境遇・立場・身の上、初めて知った事実・秘密、忘れられない出来事)だけにし、話の中でしたことの流れは書かない。流れは話の要約(`episode_summary`。`episode/summary.py`)に残り、人物役は `ReadKnowledge` の「居合わせた話(古い順)」で、自分の出た前の話を `constants.KNOWLEDGE_EPISODE_LIMIT` 件まで要約で読む。要約は場面ごとに場所と居合わせた人物を頭に書き、胸の内は書かない。要約は `episode.summarize_episodes.SummarizeEpisodes(episode_id=None)` で本文に揃える(`episode_id` を渡せば、その話と登場人物が居合わせた前の話だけ。人物役を起こす前と話を締めたあと。`ReflectEpisode` は反映のあとに自分の話の要約を作る)。
 差分の行の時刻は、話の時刻の 1 秒後(`outcomes.outcome_time`)。話の時刻ちょうどにすると、その話を推敲・補完で演じ直す人物役(話の時刻までの行を読む)に、演じ終えた結果が前もって知っていたこととして混ざる。
-差分の出どころは二つ。手番を回した話は、人物役が演じ終えたあとに自分の差分を `tool.episode_session close` で手番のファイルに書き、語り部が確定のあとに `tool.episode_session apply` で、手番で言ったセリフといっしょに入れる(差分は確かめを経ないので、AI の行として書く)。
+差分の出どころは二つ。手番を回した話は、人物役が演じ終えたあとに自分の差分を `tool.episode_session close` で手番のファイルに書き、語り部が確定のあとに `tool.episode_session apply` で入れる(差分は確かめを経ないので、AI の行として書く)。
 手番を回していない話(作者が書いた本文・一人だけの話)は `ReflectEpisode` が、本文から全員の差分を AI に一度で書かせて同じように入れる。
 手番を回した話では、人物役が本人のモチベーションの増減(`motivations`)も差分に書き、`ApplyOutcomes` の `motivations` に人物モードと同じ形(`MotivationChange`)で渡して、`apply_changes` で話の時刻の行として書く(下の「人物のモチベーション」)。`ReflectEpisode` の AI はモチベーションを読まないので、増減を書かない。
-[deprecated] セリフ(`character_speech`)は、手番を回した話では手番の行のセリフを手番の順にそのまま入れ、鮮明・あやふやの覚えも言ったとおりにする(行の `source_hash` は今の本文にそろえる)。
-手番を回していない話(`ReflectEpisode`)と、推敲・GUI で本文を直した話では、本文からセリフを拾わない(本文の言い回しが、口調の行を直しても人物役を前の話の口調へ引き戻すので)。前に拾った行と手番の行は、本文を直してもそのまま残す。推敲で本文のセリフを変え、人物役に前の言い回しを覚えさせたくないときは、行を `UpdateCharacterSpeech` で直す。人物役には前の話のセリフを渡さない(`character/knowledge.py`)。前の言い回しを渡すと、口調の欄と書き方より前のセリフに寄って、言いよどみ・口癖が話ごとに濃くなるので。
+人物役には前の話のセリフを渡さない(`character/knowledge.py`)。前の言い回しを渡すと、口調の欄と書き方より前のセリフに寄って、言いよどみ・口癖が話ごとに濃くなるので。
 出来事の候補は、出来事の種(`event_seed` テーブル)からランダムに引いた種か、直前の出来事からの連想で立てる。
 種は作品の本文・話のプロット(`plot_text`、無ければ本文)・人物の `plot`・出来事の本文から、時代・場所・固有名詞を抜いて抜き出したもの
 (`data_access_logic/flows/event_seed.py` の `refresh`。似た種は `consolidate` でまとめる)。
@@ -679,12 +672,11 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 話の付いたプロットのいつも、付かないプロットのいつも、プロットの時刻(`start` / `end`)を使う(`data_access_logic/plot/timing.py`)。
 人物モード(`SimulateDay`)は、その日に始まるプロット(話の付かないものも)の登場人物の時間を予定で埋め、記録する段に前後
 `constants.ACT_NARRATOR_EPISODE_DAYS` 日のプロットを渡して逆らわせない(遠くのプロットは見ない)。
-プロットは作者が画面で組み立て、作者の書き手で書くこのセッションの Claude(手元・web のセッション)も書き直せる。
+プロットは作者が画面で組み立て、このセッションの Claude(手元・web のセッション)も書き直せる。
 Claude が直すのは、出来事の中身を話に取り込むとき・本文や材料と食い違うとき・文が一通りに読めないとき・本文を書く前に作者のメモを整理するとき(スキル `episode` の「プロットを整理する」)・作者に頼まれたときで、直した所は報告する(各スキル)。
 プロットの文を直す前の文は、どの書き方(GUI・入口・API の段)でも `plot_text_history` に残る(`db/text_history.py`。読むのは `ReadPlotTextHistory`)。整理して書き戻したあとも、作者の書いたままの文はそこから読める。
-書き手でプロットに書ける・書けないは分けない(出自は記録だけ)。
 
-**話と出来事の結び**: 話がどの出来事を使ったかは `episode_event`(多対多)で持つ。使い方(`use`)は、前提(話より前に起き、登場人物に効く)・取り込み(場面として描いた)・食い違い(話と両立せず、まだ片付いていない)。結ぶのは、本文を書くときに作者が出来事を指したとき(スキル `episode`・`interactive-episode`・`fill-episode`・`simulate-episode`)で、`LinkEpisodeEvents` で書く。結んだ出来事は、本文を書く材料(`ReadEpisodeBrief`)に「この話に結んだ出来事」として本文ごと渡る。話・出来事のどちらを消しても(人物モードの取り消しで出来事が消えても)、結びは db が消す(外部キーの `ON DELETE CASCADE`)。AI の書き手も結べる。
+**話と出来事の結び**: 話がどの出来事を使ったかは `episode_event`(多対多)で持つ。使い方(`use`)は、前提(話より前に起き、登場人物に効く)・取り込み(場面として描いた)・食い違い(話と両立せず、まだ片付いていない)。結ぶのは、本文を書くときに作者が出来事を指したとき(スキル `episode`・`interactive-episode`・`fill-episode`・`simulate-episode`)で、`LinkEpisodeEvents` で書く。結んだ出来事は、本文を書く材料(`ReadEpisodeBrief`)に「この話に結んだ出来事」として本文ごと渡る。話・出来事のどちらを消しても(人物モードの取り消しで出来事が消えても)、結びは db が消す(外部キーの `ON DELETE CASCADE`)。
 
 **名前だけ出る人物**: 登場人物でなく、話題・回想・噂に名前だけ出る人物は、話のプロットの `plot_character` に
 `mentioned=true` の行として持つ。本文を書く前に Claude がプロットから推して、話のプロットに `CommitPlot` の `mentioned_character_ids` で結ぶ。

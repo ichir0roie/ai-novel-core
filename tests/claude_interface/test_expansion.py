@@ -24,7 +24,7 @@ from db.schema import (
     Character, CharacterDay, CharacterHistory, CharacterHistoryKnower, Event, EventAction, Expansion, LocationHistory, get_env_session,
 )
 from db.stamp import Stamp
-from db.writer import writing
+from db.expansion_scope import expanding
 
 
 def _start(shown, **fields) -> int:
@@ -41,7 +41,7 @@ def test_start_and_finish_expansion(shown, world):
 
 def test_events_added_in_an_expansion_are_linked_to_it(shown, world):
     expansion_id = _start(shown)
-    with writing("ai", expansion_id), get_env_session() as s, s.begin():
+    with expanding(expansion_id), get_env_session() as s, s.begin():
         inside = Event(name="展開で足した出来事", text="", time=Stamp(1200, 2, 1))
         s.add(inside)
         s.flush()
@@ -65,7 +65,7 @@ def test_delete_character_who_acted_in_character_mode(shown, world):
     """人物モードで動いた人物も消せる。行動と一日の記録は消え、展開は主役を空にして記録として残る。"""
     actor = shown(CommitCharacter(CharacterCreateForm(name="消える使い走り")))["id"]
     expansion_id = shown(StartExpansion(ExpansionCreateForm(mode="character", actor_id=actor, time="1200/01/01")))["id"]
-    with writing("ai", expansion_id), get_env_session() as s, s.begin():
+    with expanding(expansion_id), get_env_session() as s, s.begin():
         s.add(EventAction(character_id=actor, expansion_id=expansion_id, time="1200/01/01 08:00:00",
                           location_id=world.location_id, kind="働く", text="荷を運ぶ", sleepiness=10, hunger=20, desire=0,
                           load=1))
@@ -86,24 +86,22 @@ def test_append_entrances_add_one_row_without_touching_others(shown, world):
     with get_env_session() as s:
         before = len(s.get_one(Character, character_id).histories)
 
-    with writing("ai_append"):
-        added = shown(AppendCharacterHistory(character_id=character_id, history=CharacterHistoryRow(
-            start="1200/03/01", kind="記憶", description="港の火事を覚えている")))
-        place = shown(AppendLocationHistory(location_id=world.location_id, history=LocationHistoryRow(
-            start="1200/03/01", description="港で火事が起きる")))
-        called = shown(AppendIdeaHistory(idea_id=world.idea_id, history=IdeaHistoryRow(
-            start="1200", name="港の呼び名", knowers=[KnowerRow(knower_id=character_id)])))
-        knower = shown(AddKnower(table="character_history", row_id=added["id"],
-                                 knower=KnowerRow(knower_id=world.character_ids[1], start="1200/04/01")))
-        relation = shown(AppendRelationHistory(character_relation_id=world.relation_id,
-                                               history=CharacterRelationHistoryRow(start="1200", description="港で会う")))
+    added = shown(AppendCharacterHistory(character_id=character_id, history=CharacterHistoryRow(
+        start="1200/03/01", kind="記憶", description="港の火事を覚えている")))
+    place = shown(AppendLocationHistory(location_id=world.location_id, history=LocationHistoryRow(
+        start="1200/03/01", description="港で火事が起きる")))
+    called = shown(AppendIdeaHistory(idea_id=world.idea_id, history=IdeaHistoryRow(
+        start="1200", name="港の呼び名", knowers=[KnowerRow(knower_id=character_id)])))
+    knower = shown(AddKnower(table="character_history", row_id=added["id"],
+                             knower=KnowerRow(knower_id=world.character_ids[1], start="1200/04/01")))
+    relation = shown(AppendRelationHistory(character_relation_id=world.relation_id,
+                                           history=CharacterRelationHistoryRow(start="1200", description="港で会う")))
 
     assert relation["table"] == "character_relation_history" and called["table"] == "idea_history"
     with get_env_session() as s:
         histories = s.get_one(Character, character_id).histories
         assert len(histories) == before + 1
         row = s.get_one(CharacterHistory, added["id"])
-        assert row.origin == "ai"
         assert {knower.knower_id for knower in row.knowers} == set(world.character_ids)
         assert s.get_one(CharacterHistoryKnower, knower["id"]).start == Stamp.parse("1200/04/01")
         assert s.get_one(LocationHistory, place["id"]).knowers == []
@@ -127,19 +125,19 @@ def test_search_world_finds_rows_across_tables(shown, world):
     assert ("character", world.character_ids[0]) in tables
     assert ("event", world.event_id) in tables
     hit = next(hit for hit in result["hits"] if hit["table"] == "character" and hit["id"] == world.character_ids[0])
-    assert word in hit["words"] and hit["origin"] == "user"
+    assert word in hit["words"]
     assert any(linked["table"] == "character" for linked in hit["linked"])
 
 
-def test_ai_writer_commits_events_as_ai(shown, world, mock_ai):
+def test_events_committed_in_an_expansion_are_linked_to_it(shown, world, mock_ai):
     from data_access_logic.event.commit_event import CommitEvent
     from data_access_logic.event.form import EventCreateForm
 
     expansion_id = _start(shown)
-    with writing("ai", expansion_id):
+    with expanding(expansion_id):
         record = CommitEvent(EventCreateForm(name="展開の出来事", time="1200/05/01", text="港で疫病が流行った",
                                              location_id=world.location_id)).run()
     assert isinstance(record, dict)
     with get_env_session() as s:
         event = s.get_one(Event, record["id"])
-        assert (event.origin, event.expansion_id) == ("ai", expansion_id)
+        assert event.expansion_id == expansion_id

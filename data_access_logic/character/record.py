@@ -1,4 +1,3 @@
-from warnings import deprecated
 from pydantic import BaseModel, ConfigDict, Field
 
 from data_access_logic.knowers import KnowerRow
@@ -107,7 +106,6 @@ class CharacterRelationHistoryRow(_HistoryRow):
 
 class CharacterHead(Material):
     id: int
-    origin: str = "user"
     name: str | None = None
     kind: str
     main_character: bool
@@ -136,7 +134,6 @@ class CharacterRecord(CharacterHead):
 
 class CharacterLocationRecord(Material):
     id: int
-    origin: str = "user"
     character_id: int | None = None
     location_id: int
     start: Timestamp | None = None
@@ -145,7 +142,6 @@ class CharacterLocationRecord(Material):
 
 class CharacterRelationRecord(Material):
     id: int
-    origin: str = "user"
     character_1_id: int
     character_2_id: int
     relation: str
@@ -164,7 +160,6 @@ class CharacterRelationRecord(Material):
 
 class CharacterSkillRecord(Material):
     id: int
-    origin: str = "user"
     character_id: int
     name: str
     # 「装い」なら身に着けている物。空なら技・術・技能
@@ -183,7 +178,6 @@ class CharacterSkillName(Material):
 
 class CharacterMotivationRecord(Material):
     id: int
-    origin: str = "user"
     character_id: int
     # 思いが生まれた時刻(この時刻から効く)
     start: Timestamp
@@ -196,7 +190,6 @@ class CharacterMotivationRecord(Material):
 
 class CharacterNuanceRecord(Material):
     id: int
-    origin: str = "user"
     character_id: int
     kind: str
     situation: str | None = None
@@ -324,20 +317,6 @@ class KnownRows(Material):
     character_skill_histories: list[KnownCharacterSkillHistory]
     idea_histories: list[KnownIdeaHistory]
     location_histories: list[KnownLocationHistory]
-
-
-@deprecated("character_speech は未使用。人物役に前のセリフを渡さなくなった(character/knowledge.py)")
-class CharacterSpeechRow(Material):
-    """人物が話で言ったセリフの行。"""
-
-    id: int
-    episode_id: int
-    character_id: int
-    # 話の本文の中で何番目のセリフか(0 から)
-    position: int
-    verbatim: str
-    vivid: str
-    vague: str
 
 
 class BaseCharacterMatch(Material):

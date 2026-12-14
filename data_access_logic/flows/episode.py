@@ -2,7 +2,7 @@
 """Claude が自分で書くための材料の読み出しと、本文から差分を入れる流れ。
 
 db の段は `data_access_logic/episode/steps.py`。
-話のプロットを AI の流れに書かせる段は置かない(プロットを直すのは作者と、作者の書き手で書くこのセッションの Claude)。
+話のプロットを AI の流れに書かせる段は置かない(プロットを直すのは作者と、このセッションの Claude)。
 """
 from __future__ import annotations
 
@@ -18,13 +18,11 @@ from data_access_logic.episode_session.store import SessionStore
 from data_access_logic.flows.summary import rewrite_episode_summaries
 from data_access_logic.idea.search import keywords_of
 from data_access_logic.step import RowId
-from db.writer import generated
 from data_access_logic.caller import call
 
 logger = logging.getLogger(__name__)
 
 
-@generated()
 def reflect_episode(episode_id: int, ai: AIClient = ai_client) -> AppliedOutcomes:
     """`ReflectEpisode` に当たる。手番を回さずに書いた話の本文から、登場人物ごとの差分を AI に一度で書かせて入れる。
     本文からセリフは拾わない(人物役が覚えるセリフは、手番で言ったものだけ)。
@@ -46,7 +44,6 @@ def summarize_episodes(episode_id: int | None, ai: AIClient = ai_client) -> int:
     return rewrite_episode_summaries(ai, [episode_id, *targets.episode_ids])
 
 
-@generated()
 def read_episode_brief(episode_id: int, ai: AIClient = ai_client) -> EpisodeBriefSerialized:
     """`ReadEpisodeBrief` に当たる。前の話の概要・出来事の要約は作り直さず、そのときのまま読む。
     設定は、プロット・話のセッションの行・今の本文から AI が挙げた語で引く。語の数を AI が絞るので、元ごとに挙げさせる。
