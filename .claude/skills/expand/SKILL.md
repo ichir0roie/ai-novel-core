@@ -58,6 +58,7 @@ with expanding(<展開id>):
 
 - 欄: 新しい枠は、先にプロットを `CommitPlot`(`story_id`・`name`・`start`(`<年/月/日>`))で足し、その `plot_id` だけを `CommitEpisode` に渡して作る(話とプロットは一対一。作品・暦・題・時刻はプロットのもの)。既存の話の題・時刻・プロットは、話のプロット(`ReadEpisodeTexts` の `plot_id`)の変える欄だけを直す(題は `name`、プロットの文は `text`)。**話の `main_text` は書かない**
 - `start` は作品の暦で書く。暦(`custom_stamp_id`)は渡さない(`story_id` から作品の暦になる)。足したら `ReadEpisodes` で、その話の `start` が書いたとおりに読めるかを確かめる(暦が違って入ると、作品の暦で読んだ年が大きくずれる)。暦と時刻を両方直すときは、暦を直してから時刻を別に入れ直す(一度に渡すと、時刻を直す前の暦で読む)
+- 時刻(`start`・`end`)を直すのは `CommitPlot`(`id` と時刻だけを渡す)。手元の `records.update_record` に作品の暦の表記を渡すと、西暦の表記として読まれて年が大きくずれる(1593/03/08 が -7337 年になった)
 - プロットの `text` は、今のプロットの末尾に「## メモ」の節の箇条書きを足したものを渡す(下の「行ごとの決まり」のプロット)。プロットの本文を直すのは、作者が案を認めたときだけ(直した全文を渡す)
 - web のセッション: プロットを足すのは `curl -sS -X POST -H "$h" -H 'content-type: application/json' --data-binary @<scratchpad>/<名>.json "$api/api/tables/plot/records"`、直すのは `-X PATCH` で `.../tables/plot/records/<プロットid>`(本文の JSON は `jq -n --rawfile p <プロットのファイル> '{text: $p}'` のように組む)。話の枠は `.../tables/episode/records` に `{"plot_id": …}` を POST する。展開の id は `-H 'x-novel-expansion: <展開id>'` で付ける
 - 手元:
