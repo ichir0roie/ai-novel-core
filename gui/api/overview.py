@@ -81,8 +81,9 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
             episode_written=plot.episode is not None and bool(plot.episode.main_text),
             episode_posted=plot.episode is not None and plot.episode.id in posted,
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
-            location_name=None if plot.location is None else plot.location.name, text=plot.text,
+            location_id=plot.location_id, location_name=None if plot.location is None else plot.location.name, text=plot.text,
             character_ids=[link.character_id for link in plot.plot_characters if not link.mentioned],
+            mentioned_character_ids=[link.character_id for link in plot.plot_characters if link.mentioned],
             social_group_ids=[link.social_group_id for link in plot.plot_social_groups]))
 
     events = s.scalars(

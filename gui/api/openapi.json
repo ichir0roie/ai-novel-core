@@ -960,19 +960,77 @@
         }
       }
     },
-    "/api/story_characters": {
+    "/api/character_candidates": {
       "get": {
-        "summary": "Story Characters",
-        "description": "`story_id` の作品(一番上の作品とその章・外伝)の話と、話の期間の出来事に出てくる人物。出てくる回数の多い順。\n話の登場人物の候補に使う",
-        "operationId": "story_characters_api_story_characters_get",
+        "summary": "Character Candidates",
+        "description": "人物を選ぶモーダルの候補。`q` が無ければ `story_id` の章で `time` までに登場した人物、`q` があれば `time` に生きている人物から探す。\n章での登場の回数の多い順。`ids`(選んである人物)はいつも先頭に出す。時刻は `story_id` の作品の暦で読む",
+        "operationId": "character_candidates_api_character_candidates_get",
         "parameters": [
           {
             "name": "story_id",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Story Id"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ids"
             }
           }
         ],
@@ -982,7 +1040,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StoryCharactersResponse"
+                  "$ref": "#/components/schemas/OptionList"
                 }
               }
             }
@@ -2426,6 +2484,17 @@
             "type": "boolean",
             "title": "In Story"
           },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
           "location_name": {
             "anyOf": [
               {
@@ -2448,6 +2517,13 @@
             "type": "array",
             "title": "Character Ids"
           },
+          "mentioned_character_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Mentioned Character Ids"
+          },
           "social_group_ids": {
             "items": {
               "type": "integer"
@@ -2468,9 +2544,11 @@
           "episode_posted",
           "story_id",
           "in_story",
+          "location_id",
           "location_name",
           "text",
           "character_ids",
+          "mentioned_character_ids",
           "social_group_ids"
         ],
         "title": "OverviewPlot",
@@ -3082,22 +3160,6 @@
         },
         "type": "object",
         "title": "ScopeResponse"
-      },
-      "StoryCharactersResponse": {
-        "properties": {
-          "character_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Character Ids"
-          }
-        },
-        "type": "object",
-        "required": [
-          "character_ids"
-        ],
-        "title": "StoryCharactersResponse"
       },
       "StoryRoute": {
         "properties": {

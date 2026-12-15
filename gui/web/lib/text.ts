@@ -108,6 +108,10 @@ export const T = {
     expand: "Click to show all",
     collapse: "Click to fold",
     hideFields: "▾ Properties",
+    layoutSplit: "Split view",
+    layoutFull: "Full width",
+    layoutSplitHint: "Show the text on the right half, next to the properties",
+    layoutFullHint: "Show the text below the properties, at full width",
     showFields: (count: number) => `▸ ${count} properties`,
     more: "More actions",
     unsaved: (keys: string[]) => `Unsaved changes: ${join(keys)}`,
@@ -201,10 +205,10 @@ export const T = {
     title: "In this episode's time & place",
   },
 
-  episodePlot: {
-    title: (n: number) => (n > 1 ? `Plots (this one and ${n - 1} above)` : "Plot"),
-    readOnly: "read-only · edit on the plot page",
-    depth: (n: number) => (n === 0 ? "This episode" : n === 1 ? "↑ Parent" : `↑ ${n} up`),
+  upperPlot: {
+    title: (n: number) => `Upper plots (${n})`,
+    readOnly: "read-only · edit on each plot's page",
+    depth: (n: number) => (n === 1 ? "↑ Parent" : `↑ ${n} up`),
     time: "Time",
     location: "Location",
     characters: "Characters",
@@ -221,6 +225,8 @@ export const T = {
     plotModalTitle: "Characters in this plot",
     plotMentionedModalTitle: "Characters only mentioned in this plot",
     none: "(no characters yet)",
+    search: "Search all characters alive at this time",
+    noChapterCharacters: "No one has appeared in this chapter by this time. Type a name to search.",
   },
 
   characterSheet: {
@@ -478,10 +484,13 @@ export const T = {
     addPlot: "Add",
     plotName: "name",
     plotText: "text",
+    plotLocation: "location",
+    plotCharacters: "characters",
+    plotMentioned: "mentioned",
     deletePlot: "Delete",
     confirmDeletePlot: (label: string) => `Delete ${label}? (It fails while it still has child plots.)`,
     deletedPlot: (label: string) => `Deleted ${label}`,
-    confirmDiscardPlot: "Discard the unsaved plot name / time / text?",
+    confirmDiscardPlot: "Discard the unsaved plot changes?",
   },
 
   episodeSheet: {
@@ -717,8 +726,7 @@ export const T = {
         heading: "この表: episode",
         points: [
           "話一つ。話が持つのは視点の人物・本文・指示だけで、題・時刻・場所・登場人物・プロットの文は話のプロット(plot_id)が持つ。",
-          "左の Plots は、話のプロットと、親をたどった一番上までのプロットを近い順にカードで並べる。話を書くときは上位の流れも読む。",
-          "カードは読むだけ。一つのプロットに話がいくつか付くので、直すのはプロットの画面(Open plot)。",
+          "題・時刻・場所・登場人物・プロットの文と上位のプロットは、上の Open plot で開くプロットの画面で見る・直す。",
           "main_text は本文で、まだ書いていない話(枠だけ)は空。Claude Code の「ep<話id>」などで埋める。",
           "letters は main_text から数えた字数。",
           "instruction は、この話の本文を書くときに書き方へ足す指示(プロットなどほかの文には足さない)。",
@@ -731,6 +739,8 @@ export const T = {
           "プロット一つ。話はプロットから作り(一対一)、題・時刻・場所・登場人物はプロットが持つ。",
           "PC の幅の一覧で行を押すと、Overview の札を押したときと同じ右の枠で開き、一覧は開いたまま動かせる。枠の Open record で、スマホの幅で行を押したときと同じプロットの画面を開く。",
           "◀ Prev / Next ▶(枠とプロットの画面)で、同じ作品のプロットを時刻の順に移る(時刻の無いものは後ろ)。Overview の枠では札の列の時刻の順に移る。",
+          "プロットの画面の Upper plots は、親をたどった一番上までのプロットを近い順にカードで並べる(読むだけ。直すのはそれぞれのプロットの画面)。話を書くときは上位の流れも読む。",
+          "Create episode / Open episode は、押した時に db を読み直し、話があればそれを開き、無ければ作ってから開く(一つのプロットに話は一つ)。",
         ],
       },
       character: {
@@ -874,7 +884,7 @@ export const T = {
             "プロットの札を別のプロットの札に重ねて離すと、そのプロットを一つ目の親にして下に置く(ほかの親は残す。時刻は動かさない)。プロットどうしの親子の線を押して Remove link を押すと、その親だけを外す。出来事への線は外せない。",
             "丸点から引いた線を札の欄の空いた所で離すと、その時刻にプロットを足す枠を開き、保存すると線を引いた向きに親子を結ぶ(下の点からなら足すプロットを子に、上の点からなら親にする)。",
             "プロットの札の上下の丸点(マウスでは札に乗せると出る)から線を引き、別のプロットの札で離すと親子を結ぶ(今の親は残して親を足す)。下の点からなら離した札を子に、上の点からなら離した札を親にする。親子が輪になる札とは結べない。",
-            "プロットの札(話の札も)を押すと、画面の右の 1/3 ほどに、名前・始まり・終わり・本文を直す枠を開く。枠を開いたまま札の欄を動かせ、別の札を押すと枠の中身が替わる。枠で直した時刻は Save ですぐ保存し、その札に溜めてあった時刻の変更は外す。話の札の名前は話の題、時刻は話の時刻、本文は話のプロット。Create episode でそのプロットから話を作る(題・時刻はプロットのもの。一つのプロットに話は一つ)。話の付いたプロットなら、Open ep<番号> でその話のページを開く。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。書きかけの名前・時刻・本文は先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
+            "プロットの札(話の札も)を押すと、画面の右の 1/3 ほどに、名前・始まり・終わり・場所・登場人物(characters)・名前だけ出る人物(mentioned)・本文を直す枠を開く。登場人物は、プロットの画面と同じくボタンからモーダルで選び、並んだ名前を押すとその人物をプロットの始まりの時点で見る。枠を開いたまま札の欄を動かせ、別の札を押すと枠の中身が替わる。枠で直した時刻は Save ですぐ保存し、その札に溜めてあった時刻の変更は外す。話の札の名前は話の題、時刻は話の時刻、本文は話のプロット。Open episode でそのプロットの話のページへ移る。押した時に db を読み直し、話があればそれを開き、無ければ Create episode としてプロットから作ってから開く(題・時刻はプロットのもの。一つのプロットに話は一つ)。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。話を作る前に、書きかけは先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
             "札の欄の空いた所を押すと、その時刻に話の付かないプロットを足す枠を右に開き、押した所に仮の札(破線の札)を出す(選んだ章の作品に足す)。仮の札は掴んで左右に動かすと時刻、左端・右端を掴むと期間が変わり、枠の始まり・終わりに入る。枠で時刻を直しても仮の札が動く。名前を入れて枠の Add で足す。名前も本文も無いうちに別の所を押すと、そこへ仮の札を移す。章の時期の外に足したプロットは、読み直すとこの画面には出ない。",
             "出来事の札を押すと、時刻・親・場所・重視度・当事者・本文を読むだけの枠で出す。そこから出来事のページを開ける。",
           ],

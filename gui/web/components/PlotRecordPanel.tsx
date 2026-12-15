@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import PlotPanel, { plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
+import PlotPanel, { changedPlotKeys, plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
 import { invalidateOptions } from "@/components/ReferenceSelect";
-import { createRecord, deletePlot, getRecord, labelOf, updateRecord, type PlotNeighbors, type Rec, type RecordResponse } from "@/lib/api";
+import { deletePlot, getRecord, labelOf, updateRecord, type PlotNeighbors, type Rec, type RecordResponse } from "@/lib/api";
 import { inNewTab, type OpenModifiers } from "@/lib/openPage";
+import { openPlotEpisode } from "@/lib/plotEpisode";
 import { useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, useRowScope } from "@/lib/scope";
 import { T } from "@/lib/text";
@@ -19,7 +20,7 @@ type Props = {
   onChanged: () => void;
   onClose: () => void;
   /** 別のページへ移る(書きかけを捨ててよいかは枠が尋ね終えている) */
-  onLeave: (url: string, e: OpenModifiers) => void;
+  onLeave: (url: string, e?: OpenModifiers) => void;
 };
 
 const formOf = (record: Rec): PlotForm => ({
@@ -27,6 +28,9 @@ const formOf = (record: Rec): PlotForm => ({
   text: (record.text as string | null) ?? "",
   start: (record.start as string | null) ?? "",
   end: (record.end as string | null) ?? null,
+  location_id: (record.location_id as number | null) ?? null,
+  character_ids: (record.character_ids as number[] | undefined) ?? [],
+  mentioned_character_ids: (record.mentioned_character_ids as number[] | undefined) ?? [],
 });
 
 /**
@@ -83,10 +87,7 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
   const save = () =>
     write(async () => {
       if (!edit || !canSave) return;
-      const { form, saved } = edit;
-      const changes = Object.fromEntries(
-        (Object.keys(form) as (keyof PlotForm)[]).filter((key) => form[key] !== saved[key]).map((key) => [key, form[key]]),
-      );
+      const changes = Object.fromEntries(changedPlotKeys(edit).map((key) => [key, edit.form[key]]));
       receive(await updateRecord("plot", plotId, changes));
       invalidateOptions("plot");
       if (edit.episodeId !== null) invalidateOptions("episode");
@@ -95,13 +96,17 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
 
   useSaveShortcut(() => void save(), canSave);
 
-  const createEpisode = () =>
-    write(async () => {
-      await createRecord("episode", { plot_id: plotId });
+  /** 話のページへ移る(話が無ければ作ってから)。別タブで開いたときは、この枠と一覧に作った話を映す */
+  const goToEpisode = (e: OpenModifiers) => {
+    if (!confirmLeave(e)) return;
+    void write(async () => {
+      const episode = await openPlotEpisode(plotId, e, (href) => onLeave(href));
+      if (!episode.created) return;
       invalidateOptions("episode");
-      await load();
       onChanged();
+      if (inNewTab(e)) await load();
     });
+  };
 
   const remove = () => {
     if (!edit || !window.confirm(T.overview.confirmDeletePlot(T.nameId(edit.saved.name, plotId)))) return;
@@ -130,7 +135,6 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
 
   const { record, labels } = loaded;
   const neighbors = (loaded.related?.neighbors as PlotNeighbors | undefined) ?? null;
-  const characterIds = (record.character_ids as number[] | undefined) ?? [];
   return (
     <CalendarProvider calendar={scope.calendar}>
       <PlotPanel
@@ -138,21 +142,17 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
         previous={neighbors?.previous ?? null}
         next={neighbors?.next ?? null}
         onStep={(plot, e) => confirmLeave(e) && onStep(plot.id, e)}
-        lines={[
-          labelOf(labels, "story_id", record.story_id),
-          labelOf(labels, "location_id", record.location_id),
-          characterIds.map((id) => labelOf(labels, "character_ids", id)).join(", "),
-        ]}
+        lines={[labelOf(labels, "story_id", record.story_id)]}
+        storyId={(record.story_id as number | null) ?? null}
         error={error}
         saving={saving}
         canSave={canSave}
         onChange={(form) => setEdit((p) => (p ? { ...p, form } : p))}
         onSave={() => void save()}
         onDelete={remove}
-        onCreateEpisode={() => void createEpisode()}
         onClose={() => confirmLeave() && onClose()}
         onOpenPage={(e) => confirmLeave(e) && onLeave(`/tables/plot/${plotId}`, e)}
-        onOpenEpisode={(episodeId, e) => confirmLeave(e) && onLeave(`/tables/episode/${episodeId}`, e)}
+        onEpisode={goToEpisode}
       />
     </CalendarProvider>
   );

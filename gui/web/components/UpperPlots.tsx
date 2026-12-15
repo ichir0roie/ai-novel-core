@@ -21,29 +21,29 @@ const none = <span className="hint">—</span>;
 
 type CardProps = {
   plot: Rec;
-  /** 話のプロットから何段上か(0 が話のプロット) */
+  /** 開いたプロットから何段上か(1 が親) */
   depth: number;
-  /** 作品を出すか(話のプロットと、話と違う作品のプロットだけに出す) */
+  /** 作品を出すか(開いたプロットと違う作品のプロットだけに出す) */
   showStory: boolean;
-  /** 歳と関係は、どのプロットでも話の開始の時点で数える */
-  episodeStart: unknown;
+  /** 歳と関係は、どのプロットでも開いたプロットの開始の時点で数える */
+  at: unknown;
 };
 
-/** プロット一件のカード。閲覧専用で、直すのはプロットの画面 */
-function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
+/** プロット一件のカード。閲覧専用で、直すのはそのプロットの画面 */
+function PlotCard({ plot, depth, showStory, at }: CardProps) {
   const openPage = useOpenPage();
   const characterIds = (plot.character_ids as number[] | null) ?? [];
   const mentionedIds = (plot.mentioned_character_ids as number[] | null) ?? [];
-  // 上位のプロットにも、そのプロットから作った話が付いていることがある(話のプロット自身の話はこの話なので出さない)
-  const episodeId = depth === 0 ? null : (plot.episode_id as number | null);
+  // 上位のプロットにも、そのプロットから作った話が付いていることがある
+  const episodeId = plot.episode_id as number | null;
   const text = (plot.text as string | null) ?? "";
   const start = plot.start as string | null;
   const end = plot.end as string | null;
 
   return (
-    <div className={`panel plot-card ${depth === 0 ? "own" : ""}`}>
+    <div className="panel plot-card">
       <div className="plot-card-head">
-        <span className="plot-card-depth">{T.episodePlot.depth(depth)}</span>
+        <span className="plot-card-depth">{T.upperPlot.depth(depth)}</span>
         <span className="plot-card-title">
           <NameId name={plot.name} id={plot.id} />
         </span>
@@ -53,9 +53,9 @@ function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
         </button>
       </div>
       <dl className="plot-card-facts">
-        <dt>{T.episodePlot.time}</dt>
+        <dt>{T.upperPlot.time}</dt>
         <dd>{start ? `${start}${end ? ` 〜 ${end}` : ""}` : none}</dd>
-        <dt>{T.episodePlot.location}</dt>
+        <dt>{T.upperPlot.location}</dt>
         <dd>
           {plot.location_id == null ? none : (
             <Link href={`/tables/location/${plot.location_id}`}>
@@ -63,13 +63,13 @@ function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
             </Link>
           )}
         </dd>
-        <dt>{T.episodePlot.characters}</dt>
+        <dt>{T.upperPlot.characters}</dt>
         <dd>
-          <EpisodeCharacterRelations characterIds={characterIds} start={episodeStart} collapsible />
+          <EpisodeCharacterRelations characterIds={characterIds} start={at} collapsible />
         </dd>
         {mentionedIds.length > 0 && (
           <>
-            <dt>{T.episodePlot.mentioned}</dt>
+            <dt>{T.upperPlot.mentioned}</dt>
             <dd>
               {mentionedIds.map((id, i) => (
                 <span key={id}>
@@ -82,15 +82,15 @@ function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
         )}
         {episodeId != null && (
           <>
-            <dt>{T.episodePlot.episode}</dt>
+            <dt>{T.upperPlot.episode}</dt>
             <dd>
-              <Link href={`/tables/episode/${episodeId}`}>{T.episodePlot.episodeId(episodeId)}</Link>
+              <Link href={`/tables/episode/${episodeId}`}>{T.upperPlot.episodeId(episodeId)}</Link>
             </dd>
           </>
         )}
         {showStory && (
           <>
-            <dt>{T.episodePlot.story}</dt>
+            <dt>{T.upperPlot.story}</dt>
             <dd>
               <Link href={`/tables/story/${plot.story_id}`}>
                 <OptionName table="story" id={plot.story_id} />
@@ -111,25 +111,19 @@ function PlotCard({ plot, depth, showStory, episodeStart }: CardProps) {
   );
 }
 
-/** 話のプロットと、親をたどった一番上までのプロット(`related.plot_chain`。近い順で、`depth` が話のプロットから何段上か)を、
+/** 開いたプロットの親をたどった一番上までのプロット(`related.upper_plots`。近い順で、`depth` が何段上か)を、
  * 一件一枚のカードで並べる。親はいくつも持てるので、同じ段に何枚も並ぶことがある。
- * 話を書くときは上位のプロットの流れも読むので、全部を並べる。閲覧専用で、話の口はプロットを書かないので話の画面からは直さない。 */
-export default function EpisodePlots({ plots, episodeStart }: { plots: Rec[]; episodeStart: unknown }) {
-  const episodeStoryId = plots[0]?.story_id;
+ * 場面を書くときは上位のプロットの流れも読むので、全部を並べる。閲覧専用で、直すのはそれぞれのプロットの画面。上位が無ければ何も出さない */
+export default function UpperPlots({ plots, storyId, at }: { plots: Rec[]; storyId: unknown; at: unknown }) {
+  if (plots.length === 0) return null;
   return (
     <div className="plot-cards">
       <div className="plot-cards-head">
-        <span className="context-title">{T.episodePlot.title(plots.length)}</span>
-        <span className="hint">{T.episodePlot.readOnly}</span>
+        <span className="context-title">{T.upperPlot.title(plots.length)}</span>
+        <span className="hint">{T.upperPlot.readOnly}</span>
       </div>
       {plots.map((plot) => (
-        <PlotCard
-          key={String(plot.id)}
-          plot={plot}
-          depth={Number(plot.depth)}
-          showStory={plot.depth === 0 || plot.story_id !== episodeStoryId}
-          episodeStart={episodeStart}
-        />
+        <PlotCard key={String(plot.id)} plot={plot} depth={Number(plot.depth)} showStory={plot.story_id !== storyId} at={at} />
       ))}
     </div>
   );

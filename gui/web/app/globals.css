@@ -226,7 +226,7 @@ a.button-link:hover { border-color: var(--accent); }
    横の余白は上と同じくらいの数ピクセルだけにする */
 .record.doc { display: flex; flex-direction: column; overflow: auto; gap: 0; }
 .doc-page { width: 100%; padding: 0.25rem 0.25rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
-.doc-page > * { flex: none; min-width: 0; }
+.doc-page > *, .doc-split-main > * { flex: none; min-width: 0; }
 .doc-topbar { display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; min-height: 2.2rem; font-size: 0.85rem; color: var(--muted); }
 .doc-crumbs { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .doc-crumbs .episode-step { display: inline-flex; gap: 0.3rem; margin-left: 0.4rem; }
@@ -261,13 +261,13 @@ a.button-link:hover { border-color: var(--accent); }
 .props > .field:hover :is(input[type="text"], input[type="number"], select, .picker-toggle),
 .props :is(input[type="text"], input[type="number"], select, .picker-toggle):focus { border-color: var(--line); background: var(--panel); }
 /* 関連・子リスト・本文は、上に細い線を引いた節として全幅で続ける */
-.doc-page > .related, .doc-page > .plot-cards, .doc-page > .story-episodes, .doc-page > .doc-section, .doc-page > .record-text {
+:is(.doc-page, .doc-split-main) > :is(.related, .plot-cards, .story-episodes, .doc-section, .record-text) {
   border-top: 1px solid var(--line); padding-top: 1.25rem; margin: 0;
 }
-.doc-page > .plot-cards { flex: none; min-height: 0; overflow: visible; }
-.doc-page > .related { background: transparent; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; padding-left: 0; padding-right: 0; padding-bottom: 0; }
-.doc-page > .related + .related { border-top: 0; padding-top: 0; }
-.doc-page > .doc-section > label { font-size: 0.85rem; }
+:is(.doc-page, .doc-split-main) > .plot-cards { flex: none; min-height: 0; overflow: visible; }
+:is(.doc-page, .doc-split-main) > .related { background: transparent; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; padding-left: 0; padding-right: 0; padding-bottom: 0; }
+:is(.doc-page, .doc-split-main) > .related + .related { border-top: 0; padding-top: 0; }
+:is(.doc-page, .doc-split-main) > .doc-section > label { font-size: 0.85rem; }
 .record.doc .record-text { overflow: visible; gap: 1.5rem; }
 /* 本文は枠を消し、行数ぶん伸びる地の文として読む。触れたときだけ枠を出す */
 .record.doc .doc-body textarea.section, .record.doc .doc-body .markdown-preview {
@@ -275,6 +275,12 @@ a.button-link:hover { border-color: var(--accent); }
 }
 .record.doc .doc-body textarea.section:hover, .record.doc .doc-body .markdown-preview:hover { border-color: var(--line); }
 .record.doc .doc-body textarea.section:focus { border-color: var(--accent); outline: none; }
+/* 分割モード: 全幅モードと同じ並びのまま、本文(.record-text)だけを右半分に出す。ページ全体ではなく、左右がそれぞれスクロールする */
+.record.doc.doc-split { overflow: hidden; }
+.record.doc.doc-split > .doc-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.5rem; padding-bottom: 0; }
+.doc-split-main, .doc-split-text { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1.25rem; padding-bottom: 2rem; }
+.doc-split-text { border-left: 1px solid var(--line); padding-left: 1.5rem; padding-top: 0.5rem; }
+.doc-tools .doc-layout-toggle[aria-pressed="true"] { color: var(--accent); }
 /* 保存の帯: 直した所があるときだけ、下端の中央に浮かべる。
    帯の高さぶんを流れに残し、最後までスクロールしたとき末尾の要素が帯の下に隠れないようにする */
 .doc-savebar { position: sticky; bottom: 1rem; z-index: 6; align-self: center; width: min(52rem, calc(100% - 2rem)); }
@@ -346,6 +352,12 @@ a.button-link:hover { border-color: var(--accent); }
   .section-open { display: flex; }
   .section-full { display: none; }
   .plot-cards { flex: none; overflow: visible; }
+  /* 分割モードは、狭い画面では全幅モードと同じく縦に積む */
+  .record.doc.doc-split { overflow: auto; }
+  .record.doc.doc-split > .doc-page { display: flex; flex-direction: column; flex: none; padding-bottom: 2rem; }
+  .doc-split-main, .doc-split-text { overflow: visible; padding-bottom: 0; }
+  .doc-split-text { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+  .doc-layout-toggle { display: none; }
 }
 
 /* 保存系のボタン。記録のフォームでは見出しの右に置く(幅が足りなければ見出しの下に折り返す) */
@@ -506,12 +518,10 @@ a.button-link:hover { border-color: var(--accent); }
 .plot-cards-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .plot-cards-head .hint { font-size: 0.8rem; }
 .panel.plot-card { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0.7rem 1rem; flex: none; }
-.panel.plot-card.own { border-color: var(--accent); }
 .plot-card-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .plot-card-head .spacer { flex: 1; }
 .plot-card-head button { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
 .plot-card-depth { color: var(--muted); font-size: 0.8rem; }
-.plot-card.own .plot-card-depth { color: var(--accent); }
 .plot-card-title { font-weight: 700; }
 .plot-card-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0; align-items: baseline; }
 .plot-card-facts dt { color: var(--muted); font-size: 0.8rem; }

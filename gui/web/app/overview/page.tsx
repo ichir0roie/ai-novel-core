@@ -14,14 +14,13 @@ import {
   type PointerEvent,
 } from "react";
 import Modal from "@/components/Modal";
-import PlotPanel, { plotFormDirty, type PlotEdit } from "@/components/PlotPanel";
+import PlotPanel, { changedPlotKeys, plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
 import ReferenceSelect, { invalidateOptions, useOptions } from "@/components/ReferenceSelect";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import {
   getOverview,
   commitPlots,
-  createRecord,
   commitPlot,
   deletePlot,
   type OverviewEvent,
@@ -31,6 +30,7 @@ import {
 } from "@/lib/api";
 import { PageTitle } from "@/lib/meta";
 import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
+import { openPlotEpisode } from "@/lib/plotEpisode";
 import { trackSaving, useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, convertForWrite, useStoryScope } from "@/lib/scope";
 import { fromDayNumber, formatStamp, shiftDays, type Calendar } from "@/lib/stamp";
@@ -628,21 +628,36 @@ export default function OverviewPage() {
   };
 
   /** プロットの枠を閉じる。書きかけがあれば捨ててよいかを尋ね、捨てないなら false。
-   * 名前も本文もまだ無い足すプロットは、仮の札を動かしただけなので尋ねない */
+   * 名前・本文・場所・人物のどれもまだ無い足すプロットは、仮の札を動かしただけなので尋ねない */
   const closePlot = () => {
-    const blankDraft = plotEdit?.id === null && !plotEdit.form.name.trim() && !plotEdit.form.text.trim();
+    const draft = plotEdit?.id === null ? plotEdit.form : null;
+    const blankDraft =
+      !!draft &&
+      !draft.name.trim() &&
+      !draft.text.trim() &&
+      draft.location_id === null &&
+      draft.character_ids.length === 0 &&
+      draft.mentioned_character_ids.length === 0;
     if (plotDirty && !blankDraft && !window.confirm(T.overview.confirmDiscardPlot)) return false;
     setPlotEdit(null);
     setPlotError(null);
     return true;
   };
 
-  /** 押したプロット(話の付いたプロットも)を、名前・時刻・本文を直す右の枠に開く。時刻は溜めた変更を当てた値 */
+  /** 押したプロット(話の付いたプロットも)を、名前・時刻・場所・人物・本文を直す右の枠に開く。時刻は溜めた変更を当てた値 */
   const openPlot = (plot: OverviewPlot, e: OpenModifiers) => {
     if (inNewTab(e)) return openInNewTab(`/tables/plot/${plot.id}`);
     if (plotEdit?.id === plot.id || !closePlot()) return;
     const shownPlot = plotById.get(plot.id) ?? plot;
-    const form = { name: plot.name, text: plot.text, start: shownPlot.start, end: shownPlot.end };
+    const form: PlotForm = {
+      name: plot.name,
+      text: plot.text,
+      start: shownPlot.start,
+      end: shownPlot.end,
+      location_id: plot.location_id,
+      character_ids: plot.character_ids,
+      mentioned_character_ids: plot.mentioned_character_ids,
+    };
     setPlotEdit({ id: plot.id, episodeId: plot.episode_id, saved: form, form });
   };
 
@@ -664,7 +679,15 @@ export default function OverviewPage() {
     const box = track.getBoundingClientRect();
     const day = snapDay(scale.fromX(clientX - box.left), scale.pxPerDay, calendar);
     const lane = Math.max(0, Math.floor((clientY - box.top) / LANE_PX));
-    const form = { name: "", text: "", start: formatStamp(fromDayNumber(day, calendar)), end: null };
+    const form: PlotForm = {
+      name: "",
+      text: "",
+      start: formatStamp(fromDayNumber(day, calendar)),
+      end: null,
+      location_id: null,
+      character_ids: [],
+      mentioned_character_ids: [],
+    };
     setPlotEdit({ id: null, episodeId: null, saved: form, form, link: newLink, lane });
   };
 
@@ -691,19 +714,26 @@ export default function OverviewPage() {
     }
   };
 
-  /** プロットの枠の名前・時刻・本文を書く。足すプロットは選んだ章の作品に足す。
+  /** プロットの枠の名前・時刻・場所・人物・本文を書く。足すプロットは選んだ章の作品に足す。
    * 時刻を書いたら、そのプロットに溜めてあった時刻の変更は外す(親の変更は残す) */
   const savePlot = async () => {
     if (!plotEdit || !canSavePlot || storyId === null) return;
     const { id, form, saved, link: newLink } = plotEdit;
     const { start } = form;
     const moved = form.start !== saved.start || form.end !== saved.end;
+    // 時刻は暦を直して両端を一緒に書くので、ほかの欄とは分けて渡す
+    const others = Object.fromEntries(
+      changedPlotKeys(plotEdit)
+        .filter((key) => key !== "start" && key !== "end")
+        .map((key) => [key, form[key]]),
+    );
     await withPlotSaving(async () => {
       const write =
         id === null
           ? toStoryCalendar(
               {
                 story_id: storyId,
+                ...others,
                 name: form.name,
                 text: form.text,
                 start,
@@ -718,8 +748,7 @@ export default function OverviewPage() {
           : convertForWrite(
               {
                 id,
-                ...(form.name !== saved.name ? { name: form.name } : {}),
-                ...(form.text !== saved.text ? { text: form.text } : {}),
+                ...others,
                 ...(moved ? { start: form.start, end: form.end } : {}),
               },
               ["start", "end"],
@@ -768,16 +797,22 @@ export default function OverviewPage() {
     });
   };
 
-  /** 話の付かないプロットから話を作る。題・時刻はプロットのもの(作った話は本文を書くまで緑の札のまま) */
-  const createEpisodeOf = async (plotId: number) => {
-    await withPlotSaving(async () => {
-      const [created, fresh] = await trackSaving(
-        createRecord("episode", { plot_id: plotId }).then(async (created) => [created, await reread()] as const),
-      );
-      invalidateOptions("episode");
-      setData(fresh);
-      setPlotEdit(null);
-      setMessage(T.overview.createdEpisode(T.nameId(created.label, Number(created.record.id))));
+  /**
+   * プロットの話のページへ移る。札の話は古いことがあるので db を読み直し、話があればそれを開き、無ければ作ってから開く
+   * (題・時刻はプロットのもの)。別タブで開いたときは読み直して、作った話を札と枠に映す
+   */
+  const goToEpisode = (plotId: number, e: OpenModifiers) => {
+    if (!inNewTab(e)) {
+      if (plotDirty && !window.confirm(T.overview.confirmDiscardPlot)) return;
+      if (pendingCount > 0 && !window.confirm(T.timeline.confirmDiscard(pendingCount))) return;
+    }
+    void withPlotSaving(async () => {
+      const episode = await openPlotEpisode(plotId, e, (href) => openPage(href));
+      if (episode.created) invalidateOptions("episode");
+      if (!inNewTab(e)) return;
+      setData(await reread());
+      setPlotEdit((p) => (p?.id === plotId ? { ...p, episodeId: episode.id } : p));
+      if (episode.created) setMessage(T.overview.createdEpisode(T.nameId(plotEdit?.saved.name, episode.id)));
     });
   };
 
@@ -1360,7 +1395,7 @@ export default function OverviewPage() {
         }}
         lines={
           plot
-            ? plotLines(plot).slice(1)
+            ? [storyLabel(plot.story_id)]
             : [
                 data?.story_name ?? "",
                 ...(edit.link
@@ -1368,16 +1403,16 @@ export default function OverviewPage() {
                   : []),
               ]
         }
+        storyId={plot?.story_id ?? storyId}
         error={plotError}
         saving={savingPlot}
         canSave={canSavePlot}
         onChange={(form) => setPlotEdit((p) => (p ? { ...p, form } : p))}
         onSave={() => void savePlot()}
         onDelete={() => edit.id !== null && void removePlot(edit.id)}
-        onCreateEpisode={() => edit.id !== null && void createEpisodeOf(edit.id)}
         onClose={closePlot}
         onOpenPage={(e) => leaveTo(`/tables/plot/${edit.id}`, e)}
-        onOpenEpisode={(episodeId, e) => leaveTo(`/tables/episode/${episodeId}`, e)}
+        onEpisode={(e) => edit.id !== null && goToEpisode(edit.id, e)}
       />
     );
   };

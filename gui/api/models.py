@@ -137,11 +137,6 @@ class LocationCharactersResponse(BaseModel):
     character_ids: list[int]
 
 
-class StoryCharactersResponse(BaseModel):
-    # 出てくる回数の多い順
-    character_ids: list[int]
-
-
 class OverviewEpisode(BaseModel):
     # 画面の型で欄が省けない(undefined にならない)よう、見取り図の応答の欄には既定値を付けない
     id: int
@@ -201,9 +196,12 @@ class OverviewPlot(BaseModel):
     episode_posted: bool
     story_id: int
     in_story: bool
+    location_id: int | None
     location_name: str | None
     text: str
     character_ids: list[int]
+    # 登場せず、名前だけ出る人物
+    mentioned_character_ids: list[int]
     # この筋で動く群れ(結んだ順)
     social_group_ids: list[int]
 

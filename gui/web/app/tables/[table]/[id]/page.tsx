@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import EpisodePlots from "@/components/EpisodePlots";
 import InstructionModal from "@/components/InstructionModal";
 import KnowledgeModal from "@/components/KnowledgeModal";
 import RecordForm from "@/components/RecordForm";
+import UpperPlots from "@/components/UpperPlots";
 import { invalidateOptions, prefetchOptions } from "@/components/ReferenceSelect";
 import Related from "@/components/Related";
 import StoryEpisodes, { type EpisodeLink } from "@/components/StoryEpisodes";
 import {
-  createRecord,
   deleteCharacterMotivation,
   deleteCharacterSkill,
   deleteEpisode,
@@ -26,9 +25,9 @@ import {
   type RecordResponse,
 } from "@/lib/api";
 import { receiveLocationCharacterIds } from "@/lib/locationCharacters";
-import { receiveStoryCharacterIds } from "@/lib/storyCharacters";
 import { PageTitle, referencedTables, tableMeta } from "@/lib/meta";
-import { inNewTab, useOpenPage } from "@/lib/openPage";
+import { inNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
+import { openPlotEpisode } from "@/lib/plotEpisode";
 import { useRefresh } from "@/lib/refresh";
 import { useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, useRowScope } from "@/lib/scope";
@@ -66,11 +65,9 @@ function sortChildListsByStart(table: string, record: Rec): Rec {
 function receiveRelated(table: string, result: RecordResponse) {
   const ids = result.related?.location_character_ids;
   if (table === "episode" && Array.isArray(ids)) receiveLocationCharacterIds(result.record.location_id, result.record.start, ids as number[]);
-  const storyIds = result.related?.story_character_ids;
-  if (table === "episode" && Array.isArray(storyIds)) receiveStoryCharacterIds(result.record.story_id, storyIds as number[]);
 }
 
-/** 話の欄のうち、プロットが持つもの・プロットに揃うもの。フォームには並べず、閲覧専用のプロットのカード(`EpisodePlots`)に出す */
+/** 話の欄のうち、プロットが持つもの・プロットに揃うもの。フォームには並べず、プロットの画面で見る・直す */
 const EPISODE_PLOT_KEYS = ["title", "start", "end", "story_id", "custom_stamp_id", "location_id", "character_ids", "plot_id", "plot_text"];
 
 /** 記録のページから戻る一覧。話は同じ作品で、スキル・モチベーションは同じ人物で絞った一覧に戻す。 */
@@ -206,19 +203,25 @@ export default function RecordPage() {
 
   useSaveShortcut(() => void save(false), loaded !== null && !busy);
 
-  /** プロットから話を作り、作った話のページへ移る。題・時刻はプロットのもの */
-  const createEpisode = async () => {
+  /**
+   * プロットの話のページへ移る。読んである話は古いことがあるので db を読み直し、話があればそれを開き、無ければ作ってから開く
+   * (題・時刻はプロットのもの)。別タブで開いたときは、開いた話をこのページに映す(書きかけと食い違わないよう、読んである行と編集中の値の両方に入れる)
+   */
+  const goToEpisode = async (e: OpenModifiers) => {
+    if (dirty && !inNewTab(e) && !window.confirm(T.record.confirmLeave(Object.keys(changes)))) return;
     setBusy(true);
     setError(null);
     setSaved(null);
     try {
-      const created = await createRecord("episode", { plot_id: Number(id) });
-      invalidateOptions("episode");
-      router.push(`/tables/episode/${created.record.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
+      const episode = await openPlotEpisode(Number(id), e, (href) => router.push(href));
+      if (episode.created) invalidateOptions("episode");
+      if (!inNewTab(e)) return;
+      setLoaded((p) => (p ? { ...p, record: { ...p.record, episode_id: episode.id } } : p));
+      setValue((p) => ({ ...p, episode_id: episode.id }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
+    setBusy(false);
   };
 
   const remove = async () => {
@@ -313,10 +316,11 @@ export default function RecordPage() {
                   owner={{ table, id, label: T.nameId(loaded.label, id) }}
                   episodeStoryId={table === "episode" ? loaded.record.story_id : undefined}
                 />
-                {table === "episode" && (
-                  <EpisodePlots
-                    plots={(loaded.related?.plot_chain as Rec[] | undefined) ?? []}
-                    episodeStart={loaded.record.start}
+                {table === "plot" && (
+                  <UpperPlots
+                    plots={(loaded.related?.upper_plots as Rec[] | undefined) ?? []}
+                    storyId={loaded.record.story_id}
+                    at={loaded.record.start}
                   />
                 )}
               </>
@@ -333,20 +337,27 @@ export default function RecordPage() {
                     {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
                   </button>
                 )}
-                {table === "plot" && loaded.record.episode_id == null && (
-                  // 話はプロットの名前・時刻を題・時刻にするので、書きかけを保存してから作る。話とプロットは一対一
+                {table === "episode" && loaded.record.plot_id != null && (
+                  // 題・時刻・場所・登場人物・プロットの文は、プロットの画面で見る・直す
                   <button
                     className="ghost"
-                    onClick={() => void createEpisode()}
-                    disabled={busy || dirty}
-                    title={dirty ? T.plotEpisode.saveFirst : undefined}
+                    onClick={(e) => {
+                      if (!inNewTab(e) && dirty && !window.confirm(T.record.confirmLeave(Object.keys(changes)))) return;
+                      openPage(`/tables/plot/${loaded.record.plot_id}`, e);
+                    }}
                   >
-                    {T.plotEpisode.create}
+                    {T.plotEpisode.openPlot}
                   </button>
                 )}
-                {table === "plot" && loaded.record.episode_id != null && (
-                  <button className="ghost" onClick={(e) => openPage(`/tables/episode/${loaded.record.episode_id}`, e)}>
-                    {T.plotEpisode.open}
+                {table === "plot" && (
+                  // 話はプロットの名前・時刻を題・時刻にするので、話をまだ作っていなければ書きかけを保存してから作る。話とプロットは一対一
+                  <button
+                    className="ghost"
+                    onClick={(e) => void goToEpisode(e)}
+                    disabled={busy || (loaded.record.episode_id == null && dirty)}
+                    title={loaded.record.episode_id == null && dirty ? T.plotEpisode.saveFirst : undefined}
+                  >
+                    {loaded.record.episode_id == null ? T.plotEpisode.create : T.plotEpisode.open}
                   </button>
                 )}
                 {table === "character" && (

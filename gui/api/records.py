@@ -28,7 +28,6 @@ from data_access_logic.plot.record import PlotRecord
 from data_access_logic.query import common_query
 from data_access_logic.story import scope
 from data_access_logic.story.record import StoryRecord
-from data_access_logic.story.story_characters import story_character_ids
 from db import story_scope
 from db.child_lists import child_model
 from db.schema import Base, Character, Episode, Event, Plot, Story
@@ -90,16 +89,14 @@ class EpisodeRelated(Related):
     neighbors: EpisodeNeighbors
     # 話の場所か、その上位の場所に、話の開始の時刻にいる人物(視点の候補を絞る)。場所・時刻が無ければ None
     location_character_ids: list[int] | None
-    # 同じ作品の話・出来事に出てくる人物(登場人物の候補)。出てくる回数の多い順
-    story_character_ids: list[int]
-    # 話のプロットと、親をたどった一番上までのプロット(`PlotRecord` と、話のプロットから何段上かの `depth`)。
-    # 近い順で、時刻はプロットごとにその暦で書く
-    plot_chain: list[dict[str, Any]]
 
 
 class PlotRelated(Related):
     # 前後のプロット(同じ作品の時刻の順)。プロットの画面が、行と一緒に受けて前後へ移るボタンに使う
     neighbors: PlotNeighbors
+    # 親をたどった一番上までのプロット(`PlotRecord` と、このプロットから何段上かの `depth`。親が 1)。
+    # 近い順で、時刻はプロットごとにその暦で書く
+    upper_plots: list[dict[str, Any]]
 
 
 class LocationRelated(Related):
@@ -284,7 +281,7 @@ def _episode_context(s: Session, episode: EpisodeRecord) -> EpisodeContext:
 
 
 def _plot_in_own_calendar(s: Session, plot: Plot) -> dict[str, Any]:
-    """先祖のプロットは話と暦が違うこともあるので、プロットごとにその暦で時刻を書く。"""
+    """先祖のプロットは暦が違うこともあるので、プロットごとにその暦で時刻を書く。"""
     with using_calendar(scope.calendar_of(s, plot.custom_stamp_id)):
         return PlotRecord.model_validate(plot).model_dump(mode="json")
 
@@ -302,12 +299,12 @@ def related_of(s: Session, record: Material) -> Related:
             context=_episode_context(s, record) if record.start is not None else None,
             neighbors=neighbor_episodes(s, record.id),
             location_character_ids=location_character_ids(s, record.location_id, record.start)
-            if record.location_id is not None and record.start is not None else None,
-            story_character_ids=story_character_ids(s, record.story_id),
-            plot_chain=[{**_plot_in_own_calendar(s, plot), "depth": depth} for plot, depth in plot_chain_depths(
-                s, record.plot_id, *PlotRecord.LOAD_OPTIONS)])
+            if record.location_id is not None and record.start is not None else None)
     if isinstance(record, PlotRecord):
-        return PlotRelated(neighbors=neighbor_plots(s, record.id))
+        return PlotRelated(
+            neighbors=neighbor_plots(s, record.id),
+            upper_plots=[{**_plot_in_own_calendar(s, plot), "depth": depth} for plot, depth in plot_chain_depths(
+                s, record.id, *PlotRecord.LOAD_OPTIONS, with_self=False)])
     if isinstance(record, LocationRecord):
         return LocationRelated(detail_children=detail_children_of(s, [record.id]).get(record.id, 0),
                                detail_map_id=record.parent_id if record.map_detail else None)

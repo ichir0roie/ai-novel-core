@@ -393,7 +393,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/story_characters": {
+    "/api/character_candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -401,11 +401,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Story Characters
-         * @description `story_id` の作品(一番上の作品とその章・外伝)の話と、話の期間の出来事に出てくる人物。出てくる回数の多い順。
-         *     話の登場人物の候補に使う
+         * Character Candidates
+         * @description 人物を選ぶモーダルの候補。`q` が無ければ `story_id` の章で `time` までに登場した人物、`q` があれば `time` に生きている人物から探す。
+         *     章での登場の回数の多い順。`ids`(選んである人物)はいつも先頭に出す。時刻は `story_id` の作品の暦で読む
          */
-        get: operations["story_characters_api_story_characters_get"];
+        get: operations["character_candidates_api_character_candidates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -847,12 +847,16 @@ export interface components {
             story_id: number;
             /** In Story */
             in_story: boolean;
+            /** Location Id */
+            location_id: number | null;
             /** Location Name */
             location_name: string | null;
             /** Text */
             text: string;
             /** Character Ids */
             character_ids: number[];
+            /** Mentioned Character Ids */
+            mentioned_character_ids: number[];
             /** Social Group Ids */
             social_group_ids: number[];
         };
@@ -1035,11 +1039,6 @@ export interface components {
             /** Custom Stamp Id */
             custom_stamp_id?: number | null;
             calendar?: components["schemas"]["CalendarModel"] | null;
-        };
-        /** StoryCharactersResponse */
-        StoryCharactersResponse: {
-            /** Character Ids */
-            character_ids: number[];
         };
         /** StoryRoute */
         StoryRoute: {
@@ -1946,10 +1945,13 @@ export interface operations {
             };
         };
     };
-    story_characters_api_story_characters_get: {
+    character_candidates_api_character_candidates_get: {
         parameters: {
-            query: {
-                story_id: number;
+            query?: {
+                story_id?: number | null;
+                time?: string | null;
+                q?: string | null;
+                ids?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -1963,7 +1965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StoryCharactersResponse"];
+                    "application/json": components["schemas"]["OptionList"];
                 };
             };
             /** @description Validation Error */

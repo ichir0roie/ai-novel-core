@@ -275,10 +275,18 @@ export const getLocationCharacters = (locationId: number, time: string, storyId:
     })}`,
   );
 
-export type StoryCharactersResponse = components["schemas"]["StoryCharactersResponse"];
-
-export const getStoryCharacters = (storyId: number) =>
-  api<StoryCharactersResponse>(`/api/story_characters?${new URLSearchParams({ story_id: String(storyId) })}`);
+/**
+ * 人物を選ぶモーダルの候補。`q` が無ければ章(`storyId`)で `time` までに登場した人物、`q` があれば `time` に生きている人物から探す。
+ * 章での登場の回数の多い順で、`ids`(選んである人物)はいつも先頭に入る。`time` は `storyId` の作品の暦の表記
+ */
+export const getCharacterCandidates = (params: { storyId: number | null; time: string | null; q: string; ids: number[] }) => {
+  const query = new URLSearchParams();
+  if (params.storyId !== null) query.set("story_id", String(params.storyId));
+  if (params.time) query.set("time", params.time);
+  if (params.q) query.set("q", params.q);
+  for (const id of params.ids) query.append("ids", String(id));
+  return api<components["schemas"]["OptionList"]>(`/api/character_candidates?${query}`);
+};
 
 export type EpisodeNeighbors = components["schemas"]["EpisodeNeighbors"];
 export type PlotNeighbors = components["schemas"]["PlotNeighbors"];

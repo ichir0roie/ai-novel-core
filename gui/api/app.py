@@ -34,7 +34,7 @@ from gui.api import interface
 from gui.api.models import (
     BatchItem, BatchRequest, BatchResponse, CharacterLocationsResponse, DetailMapResponse, Health,
     LocationCharactersResponse, MapsResponse, OptionList, OverviewResponse, RecordList, RecordResponse, RelationsResponse,
-    RunRequest, RunResult, ScopeResponse, StoryCharactersResponse, TableCounts,
+    RunRequest, RunResult, ScopeResponse, TableCounts,
 )
 
 logger = logging.getLogger(__name__)
@@ -417,13 +417,15 @@ def location_characters(location_id: int, time: str, s: Session = Depends(sessio
     return LocationCharactersResponse(character_ids=location_character_ids(s, location_id, at))
 
 
-@app.get("/api/story_characters", response_model=StoryCharactersResponse)
-def story_characters(story_id: int, s: Session = Depends(session_dep)) -> StoryCharactersResponse:
-    """`story_id` の作品(一番上の作品とその章・外伝)の話と、話の期間の出来事に出てくる人物。出てくる回数の多い順。
-    話の登場人物の候補に使う"""
-    from data_access_logic.story.story_characters import story_character_ids
+@app.get("/api/character_candidates", response_model=OptionList)
+def character_candidates(story_id: int | None = None, time: str | None = None, q: str | None = None,
+                         ids: list[int] | None = Query(None), s: Session = Depends(session_dep)) -> OptionList:
+    """人物を選ぶモーダルの候補。`q` が無ければ `story_id` の章で `time` までに登場した人物、`q` があれば `time` に生きている人物から探す。
+    章での登場の回数の多い順。`ids`(選んである人物)はいつも先頭に出す。時刻は `story_id` の作品の暦で読む"""
+    from db.stamp import Stamp
+    from gui.api.character_candidates import character_candidates as candidates
 
-    return StoryCharactersResponse(character_ids=story_character_ids(s, story_id))
+    return OptionList(items=candidates(s, story_id, Stamp.parse(time) if time else None, (q or "").strip() or None, ids or []))
 
 
 @app.get("/api/overview", response_model=OverviewResponse)
