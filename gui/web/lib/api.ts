@@ -263,18 +263,6 @@ export type CharacterLocationsResponse = components["schemas"]["CharacterLocatio
 export const getCharacterLocations = (time: string | null = null) =>
   api<CharacterLocationsResponse>(`/api/character_locations${time ? `?${new URLSearchParams({ time })}` : ""}`);
 
-export type LocationCharactersResponse = components["schemas"]["LocationCharactersResponse"];
-
-// 時刻は話の作品の暦で書いてあるので、作品(`storyId`)を添えて、場所の作品の暦で読まれないようにする
-export const getLocationCharacters = (locationId: number, time: string, storyId: number | null) =>
-  api<LocationCharactersResponse>(
-    `/api/location_characters?${new URLSearchParams({
-      location_id: String(locationId),
-      time,
-      ...(storyId !== null ? { story_id: String(storyId) } : {}),
-    })}`,
-  );
-
 /**
  * 人物を選ぶモーダルの候補。`q` が無ければ章(`storyId`)で `time` までに登場した人物、`q` があれば `time` に生きている人物から探す。
  * 章での登場の回数の多い順で、`ids`(選んである人物)はいつも先頭に入る。`time` は `storyId` の作品の暦の表記

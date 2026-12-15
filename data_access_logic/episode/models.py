@@ -5,7 +5,7 @@ from pydantic import model_serializer
 from ai.instructions.materials import EPISODE_BRIEF_NOTES, calendar_note
 from data_access_logic.character.models import (
     CastCandidate, CastCandidateSerialized, CastingCandidate, CastingCandidateSerialized, CastMaterial, CastSerialized,
-    CharacterMaterial, CharacterSecrets, MentionedMaterial, MentionedSerialized, secrets_for_prompt,
+    CharacterSecrets, MentionedMaterial, MentionedSerialized, secrets_for_prompt,
 )
 from data_access_logic.event.models import EventMaterial, EventSerialized, EventSource
 from data_access_logic.history_start import start_for_prompt
@@ -97,7 +97,6 @@ class BriefEpisode(EpisodeBase):
     end: Stamp | None = None
     plot_text: str
     main_text: str
-    viewpoint_character: CharacterMaterial | None = None
 
 
 class UpperPlot(Material):
@@ -157,10 +156,6 @@ def _place(location: LocationMaterial) -> dict[str, Any]:
     return {"場所id": location.id, "名前": location.name, "種別": location.kind}
 
 
-def _viewpoint(character: CharacterMaterial | None) -> dict[str, Any] | None:
-    return None if character is None else {"人物id": character.id, "名前": character.name}
-
-
 class EpisodeBriefSerialized(EpisodeBrief):
     """このセッションの Claude が読む形に整形する。"""
 
@@ -172,7 +167,7 @@ class EpisodeBriefSerialized(EpisodeBrief):
         return {"人物id": member.character.id, **_without_plot(member.model_dump()),
                 **secrets_for_prompt(self.secrets[member.character.id])}
 
-    # 読んだ Claude が登場人物・場所・視点を id で直すので、AI へ渡す形と違って id を残す
+    # 読んだ Claude が登場人物・場所を id で直すので、AI へ渡す形と違って id を残す
     @model_serializer
     def _for_claude(self) -> dict[str, Any]:
         episode = self.main_episode
@@ -188,7 +183,6 @@ class EpisodeBriefSerialized(EpisodeBrief):
                 "終わり": str(episode.end) if episode.end else None,
                 "場所(広い順)": [{**_place(location), **line}
                                for location, line in zip(self.locations, _location_lines(self.locations))],
-                "視点": _viewpoint(episode.viewpoint_character),
                 "登場人物": [self._member(member) for member in self.cast],
                 "名前だけ出る人物": [self._member(member) for member in self.mentioned],
                 "設定": [{"アイデアid": whole.idea.id, **whole_idea_for_prompt(whole)} for whole in self.ideas],
@@ -207,7 +201,6 @@ class CastingEpisode(EpisodeBase):
     plot_id: int
     start: Stamp
     plot_text: str
-    viewpoint_character: CharacterMaterial | None = None
 
 
 class EpisodeCasting(Material):
@@ -232,7 +225,7 @@ class EpisodeCastingSerialized(EpisodeCasting):
     mentioned: list[CastCandidateSerialized]
     candidates: list[CastingCandidateSerialized]
 
-    # 読んだ Claude が登場人物・場所・視点を id で結ぶので、AI へ渡す形と違って id を残す
+    # 読んだ Claude が登場人物・場所を id で結ぶので、AI へ渡す形と違って id を残す
     @model_serializer
     def _for_claude(self) -> dict[str, Any]:
         episode = self.main_episode
@@ -243,7 +236,6 @@ class EpisodeCastingSerialized(EpisodeCasting):
                 "題": episode.title,
                 "時刻": str(episode.start),
                 "場所(広い順)": [_place(location) for location in self.locations],
-                "視点": _viewpoint(episode.viewpoint_character),
                 "プロット": episode.plot_text,
             },
             "登場人物": [member.model_dump() for member in self.cast],

@@ -89,9 +89,8 @@ Windows は `netstat` で探す)。止められなければ終了コード 1 で
 | GET | `/api/character_candidates?story_id=&time=&q=&ids=` | 人物を選ぶモーダル(プロットの登場人物・名前だけ出る人物、出来事の当事者)の候補。`q` が無ければ、`story_id` の章のプロットのうち `time` までに始まるものに登場した人物(名前だけ出る人物は数えない)。`q` があれば、`time` に生きている人物(誕生が `time` 以前で、没年を過ぎていない)から探す。章での登場の回数・全体での登場の回数の多い順で、`ids`(選んである人物)はいつも先頭に出す。一回の問い合わせで名前・誕生まで返す |
 
 `table` は `story` `episode` `character` `character_relation` `event` `location` `idea` `meme` `oracle`。
-話(`episode`)は話のプロットの文(`plot_text`)を読むだけで、書くのは本文(`main_text`)・指示・視点だけ(プロットは `plot` の表で書く)。出来事は `character_ids`(当事者)、
+話(`episode`)は話のプロットの文(`plot_text`)を読むだけで、書くのは本文(`main_text`)・指示だけ(プロットは `plot` の表で書く)。出来事は `character_ids`(当事者)、
 人物は足すときだけ `location_id`(出自)を受け取る。
-話を足す画面は、作品が決まるとその作品で開始(`start`)より前の一番後ろの話(`/api/previous_episode`。開始が空なら作品の最後の話)から場所・視点を空の欄に写す(登場人物は写さない)。開始を変えると、写した値のうち手で直していない欄を写し直す。
 人物の選択肢(`/api/tables/character/options`)はメインキャラクターを先に並べる。
 
 表・入口・API の型を変えたら、画面が持つもの(OpenAPI・表の情報 `gui/web/lib/tables.json`・入口の一覧 `gui/web/lib/entrances.json`)を

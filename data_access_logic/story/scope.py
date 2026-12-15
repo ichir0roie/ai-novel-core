@@ -33,7 +33,7 @@ from db.story_scope import Scope
 # 行を指す欄のうち、表の名前と頭の合わないもの。ほかは `<表>_id` / `<表>_ids` の名前から表を引く
 _KEY_MODELS: dict[str, type[Base]] = {
     "actor_id": Character, "knower_id": Character, "character_1_id": Character, "character_2_id": Character,
-    "viewpoint_character_id": Character, "around_character_id": Character,
+    "around_character_id": Character,
     "territory_location_id": Location, "known_location_id": Location, "base_location_id": Location,
     "parent_social_group_id": SocialGroup, "social_group_1_id": SocialGroup, "social_group_2_id": SocialGroup,
 }

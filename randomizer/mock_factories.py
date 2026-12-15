@@ -282,7 +282,6 @@ class EpisodeFactory(_ModelFactory):
         end = _end_after_start()
 
     main_text = _text()
-    viewpoint_character_id = _pool(Character, "CharacterFactory", p_none=0.3)
     # 話はプロットから作るので、話ごとにプロットを一つ足して結ぶ
     plot_id = factory.LazyAttribute(lambda o: PlotFactory(story_id=o.story_id, name=o.title, start=o.start, end=o.end).id)
 

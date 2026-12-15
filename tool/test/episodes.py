@@ -12,7 +12,7 @@ from db.schema import Episode, Plot, PlotCharacter
 def episode_with_plot(s: Session, story_id: int, title: str, plot_text: str = "", location_id: int | None = None,
                       character_ids: Iterable[int] = (), mentioned_ids: Iterable[int] = (),
                       **episode_columns: Any) -> Episode:
-    """`episode_columns` は話の列(`main_text`・`viewpoint_character_id` など)。
+    """`episode_columns` は話の列(`main_text`・`instruction` など)。
     時刻(`start`・`end`)と暦(`custom_stamp_id`)は話のプロットに書く。"""
     start, end = episode_columns.pop("start", None), episode_columns.pop("end", None)
     plot = Plot(story_id=story_id, name=title, text=plot_text, location_id=location_id, start=start, end=end,

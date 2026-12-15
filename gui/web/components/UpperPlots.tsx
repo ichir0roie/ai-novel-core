@@ -6,14 +6,14 @@ import { markdownPlugins } from "@/lib/markdown";
 import EpisodeCharacterRelations from "@/components/EpisodeCharacterRelations";
 import NameId from "@/components/NameId";
 import { useOptions } from "@/components/ReferenceSelect";
-import type { Rec } from "@/lib/api";
+import type { Labels, Rec } from "@/lib/api";
 import { useOpenPage } from "@/lib/openPage";
 import { T } from "@/lib/text";
 
-/** 選択肢から名前を引いて、名前と id を出す。選択肢が読めるまでは id だけ */
-function OptionName({ table, id }: { table: string; id: unknown }) {
+/** 選択肢から名前を引いて、名前と id を出す。選択肢に無ければ `fallback`、それも無ければ id だけ */
+function OptionName({ table, id, fallback }: { table: string; id: unknown; fallback?: string }) {
   const options = useOptions(table);
-  const label = options.find((o) => o.id === Number(id))?.label;
+  const label = options.find((o) => o.id === Number(id))?.label ?? fallback;
   return <NameId name={label} id={id} />;
 }
 
@@ -21,16 +21,20 @@ const none = <span className="hint">—</span>;
 
 type CardProps = {
   plot: Rec;
-  /** 開いたプロットから何段上か(1 が親) */
-  depth: number;
+  /** カードの頭に添える、どのプロットか(「↑ Parent」など) */
+  label: string;
   /** 作品を出すか(開いたプロットと違う作品のプロットだけに出す) */
   showStory: boolean;
-  /** 歳と関係は、どのプロットでも開いたプロットの開始の時点で数える */
+  /** 歳と関係は、どのプロットでも開いたプロット・話の開始の時点で数える */
   at: unknown;
+  /** プロットの文を出すか。話の画面では時刻・場所・人物だけを出し、文はプロットの画面で読む */
+  withText?: boolean;
+  /** 行と一緒に受けた名前(`RecordResponse.labels`)。人物の選択肢(上限 2000 件)に無い人物の名前に使う */
+  labels?: Labels;
 };
 
 /** プロット一件のカード。閲覧専用で、直すのはそのプロットの画面 */
-function PlotCard({ plot, depth, showStory, at }: CardProps) {
+export function PlotCard({ plot, label, showStory, at, withText = true, labels }: CardProps) {
   const openPage = useOpenPage();
   const characterIds = (plot.character_ids as number[] | null) ?? [];
   const mentionedIds = (plot.mentioned_character_ids as number[] | null) ?? [];
@@ -43,7 +47,7 @@ function PlotCard({ plot, depth, showStory, at }: CardProps) {
   return (
     <div className="panel plot-card">
       <div className="plot-card-head">
-        <span className="plot-card-depth">{T.upperPlot.depth(depth)}</span>
+        <span className="plot-card-depth">{label}</span>
         <span className="plot-card-title">
           <NameId name={plot.name} id={plot.id} />
         </span>
@@ -65,7 +69,7 @@ function PlotCard({ plot, depth, showStory, at }: CardProps) {
         </dd>
         <dt>{T.upperPlot.characters}</dt>
         <dd>
-          <EpisodeCharacterRelations characterIds={characterIds} start={at} collapsible />
+          <EpisodeCharacterRelations characterIds={characterIds} start={at} fallbackLabels={labels?.character_ids} collapsible />
         </dd>
         {mentionedIds.length > 0 && (
           <>
@@ -74,7 +78,7 @@ function PlotCard({ plot, depth, showStory, at }: CardProps) {
               {mentionedIds.map((id, i) => (
                 <span key={id}>
                   {i > 0 && " / "}
-                  <OptionName table="character" id={id} />
+                  <OptionName table="character" id={id} fallback={labels?.mentioned_character_ids?.[String(id)]} />
                 </span>
               ))}
             </dd>
@@ -104,9 +108,11 @@ function PlotCard({ plot, depth, showStory, at }: CardProps) {
           </>
         )}
       </dl>
-      <div className="plot-card-text markdown-preview">
-        {text === "" ? <span className="hint">{T.record.emptySection}</span> : <ReactMarkdown remarkPlugins={markdownPlugins}>{text}</ReactMarkdown>}
-      </div>
+      {withText && (
+        <div className="plot-card-text markdown-preview">
+          {text === "" ? <span className="hint">{T.record.emptySection}</span> : <ReactMarkdown remarkPlugins={markdownPlugins}>{text}</ReactMarkdown>}
+        </div>
+      )}
     </div>
   );
 }
@@ -123,7 +129,7 @@ export default function UpperPlots({ plots, storyId, at }: { plots: Rec[]; story
         <span className="hint">{T.upperPlot.readOnly}</span>
       </div>
       {plots.map((plot) => (
-        <PlotCard key={String(plot.id)} plot={plot} depth={Number(plot.depth)} showStory={plot.story_id !== storyId} at={at} />
+        <PlotCard key={String(plot.id)} plot={plot} label={T.upperPlot.depth(Number(plot.depth))} showStory={plot.story_id !== storyId} at={at} />
       ))}
     </div>
   );

@@ -10,7 +10,7 @@ from data_access_logic.material import Material
 from data_access_logic.query import common_query
 from db.schema import (
     Character, CharacterDay, CharacterHistoryKnower, CharacterMotivation, CharacterNuance, CharacterRelation,
-    CharacterRelationKnower, CharacterSkillHistoryKnower, Episode, EventAction, EventCharacter, Expansion,
+    CharacterRelationKnower, CharacterSkillHistoryKnower, EventAction, EventCharacter, Expansion,
     IdeaHistoryKnower, LocationHistoryKnower, PlotCharacter, SocialGroupHistoryKnower, SocialGroupMember,
     SocialGroupMemberHistoryKnower, SocialGroupMemberKnower, SocialGroupNormCharacter, SocialGroupTieKnower, SocialGroupView,
 )
@@ -26,7 +26,7 @@ class DeleteCharacter(CommitEntrypoint):
     """人物を消す。期間ごとの値・説明の変化・出自と居場所・相関・スキル・モチベーション・話に名前だけ出る行・
     来歴を知る人の行・人物モードの一時間ごとの行動と一日の記録も消す。人物モードで動いた展開は記録として残し、主役だけ空にする。
 
-    出来事の当事者か、話の登場人物・視点になっている人物は止まる(先に出来事・話から外す)。
+    出来事の当事者か、話の登場人物になっている人物は止まる(先に出来事・話から外す)。
     """
 
     def __init__(self, character_id: int):
@@ -36,9 +36,6 @@ class DeleteCharacter(CommitEntrypoint):
         record = common_query.get_row(s, Character, self.character_id)
         if s.scalars(select(EventCharacter.id).where(EventCharacter.character_id == record.id)).first() is not None:
             raise ValueError(f"character_id={record.id} は出来事の当事者になっている。先に出来事から外す")
-        episode_id = s.scalars(select(Episode.id).where(Episode.viewpoint_character_id == record.id)).first()
-        if episode_id is not None:
-            raise ValueError(f"character_id={record.id} は話 id={episode_id} の視点になっている。先に話から外す")
         plot_id = s.scalars(select(PlotCharacter.plot_id).where(
             PlotCharacter.character_id == record.id, PlotCharacter.mentioned.is_(False))).first()
         if plot_id is not None:

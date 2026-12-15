@@ -15,7 +15,6 @@ class EpisodeCommitForm(Form):
     main_text: str | None = None
     # この話の本文・プロットを書くときに足す指示
     instruction: str | None = None
-    viewpoint_character_id: int | None = None
 
     @model_validator(mode="after")
     def _plot_of_new_episode(self) -> "EpisodeCommitForm":

@@ -373,26 +373,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/location_characters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Location Characters
-         * @description `time` に `location_id` の場所か、その上位の場所にいる人物。話の登場人物の候補を、フォームの場所・時刻で絞るのに使う
-         */
-        get: operations["location_characters_api_location_characters_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/character_candidates": {
         parameters: {
             query?: never;
@@ -673,11 +653,6 @@ export interface components {
         Health: {
             /** Dialect */
             dialect: string;
-        };
-        /** LocationCharactersResponse */
-        LocationCharactersResponse: {
-            /** Character Ids */
-            character_ids: number[];
         };
         /** MapLocation */
         MapLocation: {
@@ -1900,38 +1875,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CharacterLocationsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    location_characters_api_location_characters_get: {
-        parameters: {
-            query: {
-                location_id: number;
-                time: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LocationCharactersResponse"];
                 };
             };
             /** @description Validation Error */

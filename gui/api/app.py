@@ -33,7 +33,7 @@ from db.schema import engine, get_env_session
 from gui.api import interface
 from gui.api.models import (
     BatchItem, BatchRequest, BatchResponse, CharacterLocationsResponse, DetailMapResponse, Health,
-    LocationCharactersResponse, MapsResponse, OptionList, OverviewResponse, RecordList, RecordResponse, RelationsResponse,
+    MapsResponse, OptionList, OverviewResponse, RecordList, RecordResponse, RelationsResponse,
     RunRequest, RunResult, ScopeResponse, TableCounts,
 )
 
@@ -403,18 +403,6 @@ def character_locations(time: str | None = None, s: Session = Depends(session_de
     from db.stamp import Stamp
 
     return CharacterLocationsResponse(locations=latest_location_ids(s, Stamp.parse(time)))
-
-
-@app.get("/api/location_characters", response_model=LocationCharactersResponse)
-def location_characters(location_id: int, time: str, s: Session = Depends(session_dep)) -> LocationCharactersResponse:
-    """`time` に `location_id` の場所か、その上位の場所にいる人物。話の登場人物の候補を、フォームの場所・時刻で絞るのに使う"""
-    from data_access_logic.character.location_characters import location_character_ids
-    from db.stamp import Stamp
-
-    at = Stamp.parse(time)
-    if at is None:
-        raise ValueError("時刻が空")
-    return LocationCharactersResponse(character_ids=location_character_ids(s, location_id, at))
 
 
 @app.get("/api/character_candidates", response_model=OptionList)

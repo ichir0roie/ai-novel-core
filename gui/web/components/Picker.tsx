@@ -27,17 +27,15 @@ type Props<V> = {
   onClose: () => void;
   /** 渡せば、先頭に「選ばない」(null)のボタンをこの名前で置く */
   emptyLabel?: string;
-  /** 絞り込み欄が空のときに出す選択肢。null・省略なら全部出す(今の値はいつも出す) */
-  suggested?: V[] | null;
 };
 
 /** 一つを選ぶモーダル。選択肢を大きなボタンで並べ、押すと選んで閉じる。 */
-export function PickerModal<V>({ title, choices, value, onPick, onClose, emptyLabel, suggested }: Props<V>) {
+export function PickerModal<V>({ title, choices, value, onPick, onClose, emptyLabel }: Props<V>) {
   const [filter, setFilter] = useState("");
   const many = choices.length > MANY;
   const q = filter.trim();
   const shown = choices.filter((c) =>
-    c.value === value || (q ? c.label.includes(q) || String(c.value) === q : !suggested || suggested.includes(c.value)));
+    c.value === value || !q || c.label.includes(q) || String(c.value) === q);
   const pick = (v: V | null) => {
     onPick(v);
     onClose();

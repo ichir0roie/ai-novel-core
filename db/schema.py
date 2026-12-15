@@ -1291,7 +1291,7 @@ class PlotTextHistory(Base):
 
 
 class Episode(ContentBase):
-    """話。視点と本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ。話とプロットは一対一。
+    """話。本文を持つ。題・時刻・作品・暦・登場人物・場所は、話のプロット(`plot_id`)が持つ。話とプロットは一対一。
     話の口はプロットを書かない。プロットの列はプロットの口(`CommitPlot`)だけで書く。"""
 
     __tablename__ = "episode"
@@ -1306,10 +1306,6 @@ class Episode(ContentBase):
     story: Mapped[Story] = relationship(
         secondary="plot", primaryjoin="Episode.plot_id == Plot.id", secondaryjoin="Plot.story_id == Story.id",
         lazy="noload", viewonly=True)
-    viewpoint_character_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("character.id"), comment="視点。誰に寄って語るか", sort_order=270)
-    viewpoint_character: Mapped["Character | None"] = relationship(
-        foreign_keys="Episode.viewpoint_character_id", lazy="noload")
     # 話はいつもプロットから作るので、プロットの無い話は無い。話が付いている間はプロットを消せない
     plot_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("plot.id"), unique=True, nullable=False,

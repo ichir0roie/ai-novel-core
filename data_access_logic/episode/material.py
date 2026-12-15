@@ -15,13 +15,12 @@ from db.stamp import Stamp
 
 
 def load_episode(s: Session, episode_id: int) -> Episode:
-    """作品・視点と、プロットの場所・登場人物(名前だけ出る人物も)を読んだ話の行。"""
+    """作品と、プロットの場所・登場人物(名前だけ出る人物も)を読んだ話の行。"""
     episode = s.scalar(
         select(Episode)
         .where(Episode.id == episode_id)
         .options(
             joinedload(Episode.story),
-            joinedload(Episode.viewpoint_character),
             selectinload(Episode.plot).options(
                 joinedload(Plot.location), selectinload(Plot.plot_characters).joinedload(PlotCharacter.character)),
         )

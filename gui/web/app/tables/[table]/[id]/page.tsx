@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import InstructionModal from "@/components/InstructionModal";
 import KnowledgeModal from "@/components/KnowledgeModal";
 import RecordForm from "@/components/RecordForm";
-import UpperPlots from "@/components/UpperPlots";
+import UpperPlots, { PlotCard } from "@/components/UpperPlots";
 import { invalidateOptions, prefetchOptions } from "@/components/ReferenceSelect";
 import Related from "@/components/Related";
 import StoryEpisodes, { type EpisodeLink } from "@/components/StoryEpisodes";
@@ -24,7 +24,6 @@ import {
   type Rec,
   type RecordResponse,
 } from "@/lib/api";
-import { receiveLocationCharacterIds } from "@/lib/locationCharacters";
 import { PageTitle, referencedTables, tableMeta } from "@/lib/meta";
 import { inNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
 import { openPlotEpisode } from "@/lib/plotEpisode";
@@ -61,13 +60,7 @@ function sortChildListsByStart(table: string, record: Rec): Rec {
   return sorted;
 }
 
-/** 行と一緒に返る関連のうち、ほかの欄が引き直さずに使うものを渡す。 */
-function receiveRelated(table: string, result: RecordResponse) {
-  const ids = result.related?.location_character_ids;
-  if (table === "episode" && Array.isArray(ids)) receiveLocationCharacterIds(result.record.location_id, result.record.start, ids as number[]);
-}
-
-/** 話の欄のうち、プロットが持つもの・プロットに揃うもの。フォームには並べず、プロットの画面で見る・直す */
+/** 話の欄のうち、プロットが持つもの・プロットに揃うもの。フォームには並べず、時刻・場所・人物は閲覧専用のプロットのカード(`PlotCard`)に出す */
 const EPISODE_PLOT_KEYS = ["title", "start", "end", "story_id", "custom_stamp_id", "location_id", "character_ids", "plot_id", "plot_text"];
 
 /** 記録のページから戻る一覧。話は同じ作品で、スキル・モチベーションは同じ人物で絞った一覧に戻す。 */
@@ -103,7 +96,6 @@ export default function RecordPage() {
     try {
       const result = await getRecord(table, id);
       const record = sortChildListsByStart(table, result.record);
-      receiveRelated(table, result);
       setLoaded({ ...result, record });
       setValue(record);
     } catch (e) {
@@ -144,7 +136,6 @@ export default function RecordPage() {
     try {
       const result = await updateRecord(table, id, sending);
       const record = sortChildListsByStart(table, result.record);
-      receiveRelated(table, result);
       setLoaded({ ...result, record });
       setValue({ ...record, ...kept });
       invalidateOptions(table);
@@ -188,7 +179,6 @@ export default function RecordPage() {
       const { loaded: before, value: current, busy: saving } = latest.current;
       if (!before || saving) return;
       const kept = Object.fromEntries(Object.entries(diff(before.record, current)).filter(([key]) => !discard.includes(key)));
-      receiveRelated(table, result);
       setLoaded({ ...result, record });
       setValue({ ...record, ...kept });
       setError(null);
@@ -311,11 +301,29 @@ export default function RecordPage() {
             }
             side={
               <>
-                <Related
-                  related={loaded.related ?? {}}
-                  owner={{ table, id, label: T.nameId(loaded.label, id) }}
-                  episodeStoryId={table === "episode" ? loaded.record.story_id : undefined}
-                />
+                <Related related={loaded.related ?? {}} owner={{ table, id, label: T.nameId(loaded.label, id) }} />
+                {table === "episode" && loaded.record.plot_id != null && (
+                  // 話の題・時刻・場所・登場人物は話のプロットのもの。直すのはプロットの画面(カードの Open plot)
+                  <div className="plot-cards">
+                    <PlotCard
+                      plot={{
+                        id: loaded.record.plot_id,
+                        name: loaded.record.title,
+                        start: loaded.record.start,
+                        end: loaded.record.end,
+                        location_id: loaded.record.location_id,
+                        character_ids: loaded.record.character_ids,
+                        mentioned_character_ids: loaded.record.mentioned_character_ids,
+                        story_id: loaded.record.story_id,
+                      }}
+                      label={T.upperPlot.own}
+                      showStory={false}
+                      at={loaded.record.start}
+                      withText={false}
+                      labels={loaded.labels}
+                    />
+                  </div>
+                )}
                 {table === "plot" && (
                   <UpperPlots
                     plots={(loaded.related?.upper_plots as Rec[] | undefined) ?? []}
@@ -335,18 +343,6 @@ export default function RecordPage() {
                 {hasInstruction && (
                   <button className="ghost" onClick={() => setInstructing(true)} disabled={busy}>
                     {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
-                  </button>
-                )}
-                {table === "episode" && loaded.record.plot_id != null && (
-                  // 題・時刻・場所・登場人物・プロットの文は、プロットの画面で見る・直す
-                  <button
-                    className="ghost"
-                    onClick={(e) => {
-                      if (!inNewTab(e) && dirty && !window.confirm(T.record.confirmLeave(Object.keys(changes)))) return;
-                      openPage(`/tables/plot/${loaded.record.plot_id}`, e);
-                    }}
-                  >
-                    {T.plotEpisode.openPlot}
                   </button>
                 )}
                 {table === "plot" && (

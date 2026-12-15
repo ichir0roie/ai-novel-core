@@ -109,13 +109,12 @@ def test_episode_entrance_does_not_write_its_plot(field):
 def test_episode_reads_what_its_plot_entrance_wrote(shown, world):
     taro, hanako = world.character_ids
     plot = shown(CommitPlot(PlotForm(story_id=world.story_id, name="テストの枠", start="1200/07/01 10:00:00")))
-    episode = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"], viewpoint_character_id=taro)))
+    episode = shown(CommitEpisode(EpisodeCommitForm(plot_id=plot["id"])))
 
     shown(CommitPlot(PlotForm(id=plot["id"], text="港で別れる", location_id=world.location_id, character_ids=[taro],
                               mentioned_character_ids=[hanako])))
     result = shown(CommitEpisode(EpisodeCommitForm(id=episode["id"], main_text="港で別れた。")))
-    assert (result["plot_text"], result["location_id"], result["viewpoint_character_id"]) == (
-        "港で別れる", world.location_id, taro)
+    assert (result["plot_text"], result["location_id"]) == ("港で別れる", world.location_id)
     assert (result["character_ids"], result["mentioned_character_ids"]) == ([taro], [hanako])
 
 

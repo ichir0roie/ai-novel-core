@@ -42,14 +42,13 @@ def test_commit_episode(shown, world, mock_ai):
         story_id=world.story_id, name="テスト第二話", text=memo, start="1200/04/01 15:00:00", end="1200/04/01 20:00:00",
         location_id=world.location_id, character_ids=world.character_ids)))
     result = shown(CommitEpisode(EpisodeCommitForm(
-        plot_id=plot["id"], main_text="夜になった。\n取引がまとまった。", viewpoint_character_id=world.character_ids[1])))
+        plot_id=plot["id"], main_text="夜になった。\n取引がまとまった。")))
 
     assert result["story_id"] == world.story_id
     assert (result["title"], result["plot_text"]) == ("テスト第二話", memo)
     assert "取引がまとまった。" in result["main_text"]
     assert result["letters"] == len(result["main_text"])
     assert (result["start"], result["end"]) == ("1200/04/01 15:00:00", "1200/04/01 20:00:00")
-    assert result["viewpoint_character_id"] == world.character_ids[1]
     assert result["location_id"] == world.location_id
     assert result["character_ids"] == world.character_ids
     # 確定のあとに AI を回さない(世界への反映は `ApplyOutcomes` / `ReflectEpisode`)

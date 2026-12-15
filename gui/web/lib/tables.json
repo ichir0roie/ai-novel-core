@@ -224,21 +224,6 @@
           "comment": "この行と子の行の時刻を数える暦"
         },
         {
-          "key": "viewpoint_character_id",
-          "type": "integer",
-          "nullable": true,
-          "required": false,
-          "section": false,
-          "markdown": true,
-          "side": false,
-          "choices": null,
-          "default": null,
-          "references": "character",
-          "readonly": false,
-          "create_only": false,
-          "comment": "視点。誰に寄って語るか"
-        },
-        {
           "key": "plot_id",
           "type": "integer",
           "nullable": false,

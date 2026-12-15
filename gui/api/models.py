@@ -133,10 +133,6 @@ class CharacterLocationsResponse(BaseModel):
     locations: dict[int, int]
 
 
-class LocationCharactersResponse(BaseModel):
-    character_ids: list[int]
-
-
 class OverviewEpisode(BaseModel):
     # 画面の型で欄が省けない(undefined にならない)よう、見取り図の応答の欄には既定値を付けない
     id: int

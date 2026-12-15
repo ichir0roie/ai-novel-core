@@ -7,7 +7,6 @@ import EpisodeCharacters from "./EpisodeCharacters";
 import FieldInput from "./FieldInput";
 import { Spec } from "./Hint";
 import { childListHint, columnHint } from "@/lib/hint";
-import { useLocationCharacterIds } from "@/lib/locationCharacters";
 import { ageAt } from "@/lib/stamp";
 import { T } from "@/lib/text";
 
@@ -147,13 +146,6 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
   // display が "flow" の子リスト(アイデアの呼び名など)は本文(section)の下に続けて出す。それ以外は左の欄に並べる
   const sideChildLists = meta.child_lists.filter((c) => c.display !== "flow");
   const flowChildLists = meta.child_lists.filter((c) => c.display === "flow");
-  // episode の視点の人物は、絞り込み欄が空ならフォームの場所・時刻にいる人物だけを候補に出す
-  const locationCharacterIds = useLocationCharacterIds(
-    value.location_id,
-    value.start,
-    meta.name === "episode",
-    value.story_id,
-  );
   // 人物の本文は欄が多く長いので、初めは枠に収まる行数だけ出して畳む
   const collapsible = meta.name === "character";
   const [folded, toggleFolded] = useStoredToggle("record-props-folded");
@@ -250,8 +242,7 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
                   />
                 </div>
               ) : (
-                <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-                  defaultIds={column.key === "viewpoint_character_id" ? locationCharacterIds : null} />
+                <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)} />
               )}
             </div>
           ))}

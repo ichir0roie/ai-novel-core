@@ -124,7 +124,7 @@ def world() -> Iterator[World]:
                     plot_characters=[PlotCharacter(character_id=character.id) for character in characters])
         s.add(plot)
         s.flush()
-        episode = Episode(main_text="市で二人が出会った。", viewpoint_character_id=characters[0].id, plot_id=plot.id)
+        episode = Episode(main_text="市で二人が出会った。", plot_id=plot.id)
         s.add(episode)
         s.flush()
         idea = Idea(name="テスト魔導", kind="技術", text="テスト用の技術",

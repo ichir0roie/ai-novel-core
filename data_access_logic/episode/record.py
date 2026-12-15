@@ -17,7 +17,6 @@ class EpisodeHead(Material):
     title: str
     start: Timestamp | None = None
     end: Timestamp | None = None
-    viewpoint_character_id: int | None = None
     location_id: int | None = None
     letters: int
     plot_text: str

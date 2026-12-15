@@ -68,14 +68,12 @@ type Props = {
   nullable: boolean;
   onChange: (value: number | null) => void;
   disabled?: boolean;
-  // 絞り込み欄が空のときに出す選択肢の id。null・省略なら全部出す
-  defaultIds?: number[] | null;
   // 選ぶモーダルの見出し(欄の名前)
   title?: string;
 };
 
 /** 参照先の行を一つ選ぶ欄。ボタンに今の行を出し、押すとモーダルで大きく並べて選ぶ。 */
-export default function ReferenceSelect({ table, value, nullable, onChange, disabled, defaultIds, title }: Props) {
+export default function ReferenceSelect({ table, value, nullable, onChange, disabled, title }: Props) {
   const options = useOptions(table);
   const [open, setOpen] = useState(false);
   const choices = useMemo(() => options.map((o) => ({ value: o.id, label: T.nameId(o.label, o.id) })), [options]);
@@ -98,7 +96,6 @@ export default function ReferenceSelect({ table, value, nullable, onChange, disa
           onPick={onChange}
           onClose={() => setOpen(false)}
           emptyLabel={nullable ? T.none : undefined}
-          suggested={defaultIds}
         />
       )}
     </div>

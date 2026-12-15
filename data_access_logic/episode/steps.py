@@ -17,7 +17,7 @@ from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.step import RowId, db_step
 from data_access_logic.summary_targets import SummaryTargets
 from data_access_logic.query import common_query
-from db.schema import Character, Episode, Plot
+from db.schema import Episode, Plot
 
 
 class BriefForm(BaseModel):
@@ -38,8 +38,7 @@ def episode_brief(s: Session, form: BriefForm) -> EpisodeBrief:
 
 @db_step
 def commit_episode(s: Session, form: EpisodeCommitForm) -> EpisodeRecord:
-    """話の列(本文・指示・視点)だけを書く。プロットは書かない(プロットの口 `CommitPlot` で書く)。"""
-    CommitEntrypoint.check_exists(s, Character, form.viewpoint_character_id, "viewpoint_character_id")
+    """話の列(本文・指示)だけを書く。プロットは書かない(プロットの口 `CommitPlot` で書く)。"""
     if form.id is None:
         record = _episode_of_plot(s, form)
         s.add(record)

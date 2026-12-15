@@ -13,7 +13,6 @@ from sqlalchemy import ColumnElement, func, inspect as sa_inspect, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from data_access_logic.character.location_characters import location_character_ids
 from data_access_logic.entrypoint import UnknownFieldError, loading, record_of
 from data_access_logic.episode.reading import EpisodeNeighbors, neighbor_episodes
 from data_access_logic.episode.record import EpisodeRecord
@@ -30,7 +29,7 @@ from data_access_logic.story import scope
 from data_access_logic.story.record import StoryRecord
 from db import story_scope
 from db.child_lists import child_model
-from db.schema import Base, Character, Episode, Event, Plot, Story
+from db.schema import Base, Character, Episode, Event, Plot
 from db.stamp import using_calendar
 from gui.api.models import Labels, Option, RecordList, RecordResponse
 from gui.api.tables import TABLE_BY_NAME, TableSpec, spec_of, writer_of
@@ -71,7 +70,6 @@ class ContextBlock(BaseModel):
 
 class EpisodeContext(BaseModel):
     event: ContextBlock
-    story: ContextBlock
 
 
 class Related(BaseModel):
@@ -87,8 +85,6 @@ class EpisodeRelated(Related):
     context: EpisodeContext | None
     # 話の画面が、行を読んでから別に引き直さずに済むよう一緒に返す(Lambda への往復を一回にする)
     neighbors: EpisodeNeighbors
-    # 話の場所か、その上位の場所に、話の開始の時刻にいる人物(視点の候補を絞る)。場所・時刻が無ければ None
-    location_character_ids: list[int] | None
 
 
 class PlotRelated(Related):
@@ -232,7 +228,7 @@ def options(s: Session, spec: TableSpec, q: str | None, limit: int, ids: list[in
         conditions.append(_search_condition(spec, q))
     if ids:
         conditions.append(model.id.in_(ids))
-    # 人物はメインキャラクターを先に並べる(話の登場人物・視点で選ぶことが多い)
+    # 人物はメインキャラクターを先に並べる(プロットの登場人物で選ぶことが多い)
     ordering = (Character.main_character.desc(), model.id) if model is Character else (model.id,)
     rows = s.scalars(select(model).where(*conditions).order_by(*ordering).limit(limit)).all()
     parent_column = spec.tree_parent_column
@@ -256,7 +252,7 @@ def _context_block(s: Session, table: str, rows: Sequence[Base]) -> ContextBlock
 
 
 def _episode_context(s: Session, episode: EpisodeRecord) -> EpisodeContext:
-    """話の時期(start〜end)・場所(location_id)に重なる出来事と、同じ場所にプロットを置く他の作品。
+    """話の時期(start〜end)・場所(location_id)に重なる出来事。
 
     人物・場所はここでは拾わない(話の人物と場所は、話のプロットが持つ)。
     """
@@ -270,14 +266,7 @@ def _episode_context(s: Session, episode: EpisodeRecord) -> EpisodeContext:
     events = s.scalars(loading(select(Event).where(*event_conditions)
                                .order_by(Event.time, Event.id).limit(_CONTEXT_LIMIT), EventRecord)).all()
 
-    story_conditions = [Story.id != episode.story_id]
-    if location_ids:
-        story_conditions.append(Story.id.in_(select(Plot.story_id).where(Plot.location_id.in_(location_ids))))
-    stories = s.scalars(select(Story).where(*story_conditions)
-                        .order_by(Story.id).limit(_CONTEXT_LIMIT)).all()
-
-    return EpisodeContext(event=_context_block(s, "event", events),
-                          story=_context_block(s, "story", stories))
+    return EpisodeContext(event=_context_block(s, "event", events))
 
 
 def _plot_in_own_calendar(s: Session, plot: Plot) -> dict[str, Any]:
@@ -297,9 +286,7 @@ def related_of(s: Session, record: Material) -> Related:
     if isinstance(record, EpisodeRecord):
         return EpisodeRelated(
             context=_episode_context(s, record) if record.start is not None else None,
-            neighbors=neighbor_episodes(s, record.id),
-            location_character_ids=location_character_ids(s, record.location_id, record.start)
-            if record.location_id is not None and record.start is not None else None)
+            neighbors=neighbor_episodes(s, record.id))
     if isinstance(record, PlotRecord):
         return PlotRelated(
             neighbors=neighbor_plots(s, record.id),

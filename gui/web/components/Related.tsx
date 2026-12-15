@@ -10,10 +10,7 @@ import { T } from "@/lib/text";
 /** label は見出しに出す名前(スキルのモーダルの題に使う) */
 type Owner = { table: string; id: number | string; label?: string };
 
-/** episodeStoryId は話の作品(話のページの道のりの地図を開く) */
-export default function Related({
-  related, owner, episodeStoryId,
-}: { related: Record<string, unknown>; owner?: Owner; episodeStoryId?: unknown }) {
+export default function Related({ related, owner }: { related: Record<string, unknown>; owner?: Owner }) {
   const episodes = related.episodes as EpisodeLink[] | undefined;
   const context = related.context as Parameters<typeof EpisodeContext>[0]["context"] | undefined;
   // 詳細の場所は全体の地図に出ないので、親の詳細マップで選んだ形で開く
@@ -24,8 +21,6 @@ export default function Related({
       ? { href: `/maps/detail?location=${detailMapId}&focus=${owner.id}`, ...T.related.detailMapHere }
     : owner?.table === "location" ? { href: `/maps?location=${owner.id}`, ...T.related.mapCentered }
     : owner?.table === "story" ? { href: `/maps?story=${owner.id}`, ...T.related.storyRoute }
-    : owner?.table === "episode" && episodeStoryId != null
-      ? { href: `/maps?story=${episodeStoryId}&episode=${owner.id}`, ...T.related.episodeRoute }
     : null;
   const [skillsOpen, setSkillsOpen] = useState(false);
   const skills = owner?.table === "character" ? owner : null;
@@ -43,11 +38,6 @@ export default function Related({
           )}
           {skills && (
             <button type="button" title={T.related.skills.sub} onClick={() => setSkillsOpen(true)}>{T.related.skills.title}</button>
-          )}
-          {owner?.table === "episode" && episodeStoryId != null && (
-            <Link href={`/overview?story_id=${episodeStoryId}`} className="button-link" title={T.related.storyOverview.sub}>
-              {T.related.storyOverview.title}
-            </Link>
           )}
           {owner?.table === "story" && (
             <Link href={`/overview?story_id=${owner.id}`} className="button-link" title={T.related.storyOverview.sub}>

@@ -126,8 +126,6 @@ type Props = {
   autoHeight?: boolean;
   /** 本文(section)欄を、初めは枠に収まる行数だけ出して畳む(MarkdownField の collapsible) */
   collapsible?: boolean;
-  // 参照の欄で、絞り込み欄が空のときに出す選択肢の id(ReferenceSelect へ渡す)
-  defaultIds?: number[] | null;
   /** 狭い画面で本文(section)欄を画面全体に広げたとき、✓ で閉じて保存する(OpenableText の onSave) */
   onSave?: () => void;
   /** 本文(section)欄を画面全体に広げたとき、db から読み直す(RecordForm の onRefresh) */
@@ -166,7 +164,7 @@ function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v
   );
 }
 
-export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, defaultIds, onSave, onRefresh, sectionLabel }: Props) {
+export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, onSave, onRefresh, sectionLabel }: Props) {
   const readonly = disabled || column.readonly;
   if (readonly) {
     return <div className="readonly">{value == null ? "—" : Array.isArray(value) || typeof value === "object" ? JSON.stringify(value) : String(value)}</div>;
@@ -179,7 +177,7 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
     return <TreeReferenceSelect table={column.references} value={(value as number | null) ?? null} nullable={column.nullable} onChange={onChange} title={column.key} />;
   }
   if (column.references) {
-    return <ReferenceSelect table={column.references} value={(value as number | null) ?? null} nullable={column.nullable} onChange={onChange} defaultIds={defaultIds} title={column.key} />;
+    return <ReferenceSelect table={column.references} value={(value as number | null) ?? null} nullable={column.nullable} onChange={onChange} title={column.key} />;
   }
   if (column.choices) {
     // 値がまだ無ければ、選択肢の既定値(column.default)を選んだものとして出す(何も選ばず実行すれば、

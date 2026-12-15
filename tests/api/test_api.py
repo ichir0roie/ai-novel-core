@@ -103,8 +103,8 @@ def test_get_record(client, world):
     assert body["record"]["id"] == world.episode_id
     assert body["record"]["character_ids"] == world.character_ids
     assert body["label"] == "テスト第一話"
-    assert body["labels"]["viewpoint_character_id"] == {str(world.character_ids[0]): "テスト太郎"}
-    # 話の時期・場所に重なる出来事と、同じ場所の他の作品
+    assert body["labels"]["character_ids"][str(world.character_ids[0])] == "テスト太郎"
+    # 話の時期・場所に重なる出来事
     event_ids = [item["id"] for item in body["related"]["context"]["event"]["items"]]
     assert world.event_id in event_ids
 

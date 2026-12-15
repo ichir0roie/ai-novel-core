@@ -911,55 +911,6 @@
         }
       }
     },
-    "/api/location_characters": {
-      "get": {
-        "summary": "Location Characters",
-        "description": "`time` に `location_id` の場所か、その上位の場所にいる人物。話の登場人物の候補を、フォームの場所・時刻で絞るのに使う",
-        "operationId": "location_characters_api_location_characters_get",
-        "parameters": [
-          {
-            "name": "location_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Location Id"
-            }
-          },
-          {
-            "name": "time",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Time"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LocationCharactersResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/character_candidates": {
       "get": {
         "summary": "Character Candidates",
@@ -1845,22 +1796,6 @@
           "dialect"
         ],
         "title": "Health"
-      },
-      "LocationCharactersResponse": {
-        "properties": {
-          "character_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Character Ids"
-          }
-        },
-        "type": "object",
-        "required": [
-          "character_ids"
-        ],
-        "title": "LocationCharactersResponse"
       },
       "MapLocation": {
         "properties": {
