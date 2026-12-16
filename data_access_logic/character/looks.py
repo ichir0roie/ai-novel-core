@@ -266,7 +266,8 @@ def mark_origin(ai: AIClient, rng: random.Random, material: LooksMaterial, mark:
     candidates = [draft for draft in _distinct(drafts.candidates, constants.MARK_CAUSES, "cause")
                   if draft.age <= material.age and draft.event and draft.look]
     if not candidates:
-        logger.warning(f"跡の由来の候補が得られなかった: {mark.part}の{mark.kind}")
+        logger.warning(f"跡の由来の候補が得られなかった: {mark.part}の{mark.kind}(AI の候補 {len(drafts.candidates)} 件"
+                       f"、歳 {[draft.age for draft in drafts.candidates]}、今の歳 {material.age})")
         return None
     return ChosenMark(drawn=mark, origin=rng.choice(candidates))
 
