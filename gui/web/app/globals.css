@@ -903,7 +903,25 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
 }
 /* 足すプロットの仮の札。まだ保存していないので破線にする */
 .timeline-item.overview-plot.overview-draft { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); z-index: 3; }
+/* 乗せた(開いた)札と線で結んだ札。開いた札の縁取りより弱くし、両方に当たれば開いた札の縁取りを出す */
+.overview .timeline-item.related { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); z-index: 2; }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
+/* プロットの札に乗せたときのカード */
+.hover-card {
+  position: fixed; z-index: 50; pointer-events: none; width: max-content; max-width: min(420px, calc(100vw - 16px));
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.2); padding: 10px 12px; font-size: 12.5px; line-height: 1.5;
+}
+.overview-plot-card-title { font-weight: 600; font-size: 13.5px; margin-bottom: 6px; overflow-wrap: anywhere; }
+.overview-plot-card dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; row-gap: 2px; }
+.overview-plot-card dl > div { display: contents; }
+.overview-plot-card dt { color: var(--muted); }
+.overview-plot-card dd { margin: 0; overflow-wrap: anywhere; }
+.overview-plot-card-text {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; overflow: hidden;
+}
+.overview-plot-card-text.empty { color: var(--muted); }
 /* 縦のスクロールバーをいつも出しておき、行の数が変わっても見える幅(縮尺)が変わらないようにする */
 .timeline.overview .timeline-scroll { overflow-y: scroll; }
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }

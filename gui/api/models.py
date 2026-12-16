@@ -203,7 +203,7 @@ class OverviewPlot(BaseModel):
 
 
 class OverviewCharacter(BaseModel):
-    """出来事の当事者の名前"""
+    """出来事の当事者と、プロットの人物(名前だけ出る人物も)の名前"""
 
     id: int
     name: str | None

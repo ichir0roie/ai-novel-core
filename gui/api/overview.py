@@ -96,7 +96,7 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
         select(Expansion).where(Expansion.id.in_({event.expansion_id for event in events if event.expansion_id}))).all()}
 
     participant_ids = {*(link.character_id for event in events for link in event.event_characters),
-                       *(id_ for plot in plots for id_ in plot.character_ids)}
+                       *(id_ for plot in plots for id_ in (*plot.character_ids, *plot.mentioned_character_ids))}
     names = dict(s.execute(select(Character.id, Character.name).where(Character.id.in_(participant_ids))).all())
 
     overview_events = []
