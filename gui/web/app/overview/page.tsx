@@ -13,6 +13,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import HoverCard from "@/components/HoverCard";
 import Modal from "@/components/Modal";
 import PlotPanel, { changedPlotKeys, plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
 import { TimelineAxis, TimelineLines } from "@/components/TimelineAxis";
@@ -73,6 +74,8 @@ const PLOT_LABEL_MAX = 260;
 const EVENT_LABEL_MAX = 140;
 // 札の帯の最低の長さ(px。左右の TREE_MARGIN を含む)。期間の無い一点の札・ごく短い札もこの長さで描く
 const BAR_MIN_PX = 2 * TREE_MARGIN + 10;
+// プロットの札に乗せてから、プロットのカードを出すまでの間(ms)
+const PLOT_TIP_DELAY = 400;
 
 // groupId(その群れを結んだプロットだけ)はプロットを、minSize は出来事を絞る。
 // groupId は章ごとに選び直すので覚えない(別の章で開くと、何も出ないまま絞られて見える)
@@ -366,13 +369,34 @@ export default function OverviewPage() {
   const pendingCount = pending.size;
   const [link, setLink] = useState<PickedLink | null>(null);
   const [draftDrag, setDraftDrag] = useState<DraftDrag | null>(null);
-  // マウスを乗せている札(key)。その札の親子の線を目立たせる
+  // マウスを乗せている札(key)。その札の親子の線と、線の先の札を目立たせる
   const [hoverKey, setHoverKey] = useState<string | null>(null);
+  // マウスを乗せているプロットの札の、プロットの行を出すカード。x・y はマウスの画面の座標。
+  // カードは線の先の札を隠すので、乗せてすぐには出さず、少し留めたら出す(ready)
+  const [plotTip, setPlotTip] = useState<{ x: number; y: number; id: number; ready: boolean } | null>(null);
+  const plotTipId = plotTip?.id ?? null;
+  useEffect(() => {
+    if (plotTipId === null) return;
+    const timer = window.setTimeout(
+      () => setPlotTip((t) => (t?.id === plotTipId ? { ...t, ready: true } : t)),
+      PLOT_TIP_DELAY,
+    );
+    return () => window.clearTimeout(timer);
+  }, [plotTipId]);
   const openPage = useOpenPage();
   const scrolledFor = useRef<number | null>(null);
   // 軸を組み直す前に画面の左端にあった時刻。組み直しても、同じ時刻を左端に置き直す
   const keepDay = useRef<number | null>(null);
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide: hideTip } = useTooltip();
+  const hide = () => {
+    hideTip();
+    setPlotTip(null);
+  };
+  /** プロットの札の上でマウスを動かしたら、カードの位置を追わせる。カードは乗せてから PLOT_TIP_DELAY 経てば出す */
+  const followPlot = (e: MouseEvent, id: number) => {
+    const { clientX: x, clientY: y } = e;
+    setPlotTip((t) => ({ x, y, id, ready: t?.id === id && t.ready }));
+  };
   const zoomIn = zoomed(view, -1);
   const zoomOut = zoomed(view, 1);
 
@@ -396,7 +420,8 @@ export default function OverviewPage() {
   const navigate = useReplaceQuery("/overview");
   // 群れの絞り込みは章を変えたら外す
   useEffect(() => setFilter((f) => (f.groupId === null ? f : { ...f, groupId: null })), [storyId]);
-  const groupOptions = useOptions(filter.groupId === null ? null : "social_group");
+  // 群れの名前。絞り込みの知らせと、プロットのカードに出す
+  const groupOptions = useOptions("social_group");
   const groupLabel = (id: number) => T.nameId(groupOptions.find((o) => o.id === id)?.label ?? null, id);
   useRecentChapter(
     storyId,
@@ -1111,13 +1136,49 @@ export default function OverviewPage() {
     event.character_ids.map((id) => names.get(id)).join(", "),
   ];
   const eventTip = (event: OverviewEvent) => (parentIds.has(event.id) ? [T.overview.arc, ...eventLines(event)] : eventLines(event));
-  const plotTip = (plot: OverviewPlot) => [T.nameId(plot.name, plot.id), ...plotLines(plot)];
-  const plotLines = (plot: OverviewPlot) => [
-    T.span(plot.start, plot.end) || plot.start,
-    storyLabel(plot.story_id),
-    plot.location_name ?? "",
-    plot.character_ids.map((id) => names.get(id)).join(", "),
-  ];
+
+  /** マウスを乗せたプロットの札に出すカード。プロットの行(溜めた変更を当てた値)を、名前と値の並びと本文で出す */
+  const renderPlotCard = (plot: OverviewPlot) => {
+    const characterList = (ids: number[]) => ids.map((id) => names.get(id) ?? `#${id}`).join(", ");
+    const plotList = (ids: number[]) => ids.map((id) => T.nameId(plotById.get(id)?.name, id)).join(", ");
+    const props: [string, string | null][] = [
+      [T.overview.card.period, T.span(plot.start, plot.end) || plot.start],
+      [T.overview.card.story, storyLabel(plot.story_id)],
+      [
+        T.overview.card.episode,
+        plot.episode_id === null
+          ? null
+          : `ep${plot.episode_id} · ${T.overview.card.episodeState(plot.episode_posted, plot.episode_written)}`,
+      ],
+      [T.overview.plotLocation, plot.location_name],
+      [T.overview.plotCharacters, characterList(plot.character_ids)],
+      [T.overview.plotMentioned, characterList(plot.mentioned_character_ids)],
+      [T.overview.card.groups, plot.social_group_ids.map(groupLabel).join(", ")],
+      [T.overview.card.parents, plotList(plot.parent_plot_ids)],
+      [T.overview.card.children, plotList(childIds.get(plot.id) ?? [])],
+    ];
+    return (
+      <div className="overview-plot-card">
+        <div className="overview-plot-card-title">
+          <span className="overview-id">pl{plot.id}</span>
+          {plot.name || T.overview.card.noName}
+        </div>
+        <dl>
+          {props
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+        </dl>
+        <div className={`overview-plot-card-text ${plot.text.trim() ? "" : "empty"}`}>
+          {plot.text.trim() || T.overview.card.noText}
+        </div>
+      </div>
+    );
+  };
   /** 札の置き場所(行と左端・帯の長さ)。左右を TREE_MARGIN ずつ空ける */
   const cardStyle = (lane: number, at: number, bar: number): CSSProperties => ({
     left: at + TREE_MARGIN,
@@ -1143,6 +1204,10 @@ export default function OverviewPage() {
     // 線を目立たせる札。乗せている札、無ければ開いている札
     const lit = hoverKey ?? (plotEdit?.id != null ? plotKey(plotEdit.id) : selected ? eventKey(selected.id) : null);
     const isLit = (one: { parent: string; child: string }) => lit !== null && (one.parent === lit || one.child === lit);
+    // 目立たせた線の先の札(親と子。ほかの親との点線の先も)
+    const related = new Set(
+      links.flatMap((one) => (one.parent === lit ? [one.child] : one.child === lit ? [one.parent] : [])),
+    );
     /** 札をキーボードで選んで開く口(Tab で移り、Enter・Space で開く) */
     const keyOpen = (label: string, open: (e: OpenModifiers) => void) => ({
       tabIndex: 0,
@@ -1180,6 +1245,7 @@ export default function OverviewPage() {
             labelOutside(shownBar, plotMinLength(plot)) ? "outside" : "",
             plot.in_story ? "" : "overview-other-plot",
             plotEdit?.id === plot.id ? "selected" : "",
+            related.has(plotKey(plot.id)) ? "related" : "",
             dragging ? "dragging" : "",
             drag?.over === plot.id ? "drop-target" : "",
             pending.has(plot.id) ? "changed" : "",
@@ -1191,7 +1257,7 @@ export default function OverviewPage() {
           // 下の欄へ届くと、プロットを足すモーダルが出てしまう
           onClick={(e) => e.stopPropagation()}
           onMouseEnter={() => setHoverKey(plotKey(plot.id))}
-          onMouseMove={(e) => !drag && show(e, plotTip(plot))}
+          onMouseMove={(e) => !drag && followPlot(e, plot.id)}
           onMouseLeave={() => {
             hide();
             setHoverKey(null);
@@ -1221,6 +1287,7 @@ export default function OverviewPage() {
           event.end ? "" : "point",
           labelOutside(bar, labelLength(eventKey(event.id), event.name, EVENT_LABEL_MAX)) ? "outside" : "",
           selected?.id === event.id ? "selected" : "",
+          related.has(eventKey(event.id)) ? "related" : "",
         ].join(" ")}
         style={cardStyle(lane, at, bar)}
         {...keyOpen(T.nameId(event.name, event.id), (e) => openEvent(event, e))}
@@ -1544,6 +1611,11 @@ export default function OverviewPage() {
       )}
       {selected && renderEvent(selected)}
       <Tooltip tip={tip} />
+      {plotTip?.ready && plotById.has(plotTip.id) && (
+        <HoverCard x={plotTip.x} y={plotTip.y}>
+          {renderPlotCard(plotById.get(plotTip.id)!)}
+        </HoverCard>
+      )}
     </div>
   );
   // 時刻の欄(左の枠・プロットを足すモーダル)も、軸と同じ暦で数える

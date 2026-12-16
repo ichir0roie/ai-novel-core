@@ -734,7 +734,7 @@ export interface components {
         };
         /**
          * OverviewCharacter
-         * @description 出来事の当事者の名前
+         * @description 出来事の当事者と、プロットの人物(名前だけ出る人物も)の名前
          */
         OverviewCharacter: {
             /** Id */

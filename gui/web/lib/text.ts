@@ -491,6 +491,17 @@ export const T = {
     confirmDeletePlot: (label: string) => `Delete ${label}? (It fails while it still has child plots.)`,
     deletedPlot: (label: string) => `Deleted ${label}`,
     confirmDiscardPlot: "Discard the unsaved plot changes?",
+    card: {
+      period: "period",
+      story: "story",
+      episode: "episode",
+      episodeState: (posted: boolean, written: boolean) => (posted ? "posted" : written ? "written" : "no text yet"),
+      groups: "groups",
+      parents: "parents",
+      children: "children",
+      noName: "(no name)",
+      noText: "(no text)",
+    },
   },
 
   episodeSheet: {
@@ -863,7 +874,7 @@ export const T = {
             "出来事(灰、印は ev): 人物モード(AI)が作るもので、この画面では読むだけ。話に結んだ出来事(episode_event)はその話の子に、どの話にも結んでいない出来事は親の出来事の子か、親を持たない札として置く。出来事は章に結ばないので、期間の重なるものをすべて出す。親を持たない出来事は、重視度(1〜10、既定 5)の大きいものほど上に置く。",
             "札の左端が始まり、右端が終わりで、札の長さが期間。終わりの無い札は左の縁を太くする。",
             "名前は一行で出し、長い名前は省いて吹き出しに全部を出す。札の帯は期間の長さで描き、名前が帯に収まらない札は、名前を帯のすぐ右に出す(行は名前の分も空けておく)。",
-            "札に乗せる(開く)と、その札の親子の線を濃くし、ほかの線を薄くする。Tab で札に移り、Enter で開ける。",
+            "札に乗せる(開く)と、その札の親子の線を濃くし、ほかの線を薄くして、線の先の札(親と子)を縁取る。プロットの札に乗せると、プロットの行(時刻・作品・話・場所・登場人物・名前だけ出る人物・群れ・親と子のプロット・本文)をカードで出す。Tab で札に移り、Enter で開ける。",
             "始まりが画面の左に隠れた長い札は、名前と上下の丸点を画面の左端に残す。札の置き場所は時刻だけで決まり、スクロールしても右の枠を開いても動かない。札は一枚ずつ、空いている一番上の行に置く(子は親より下の行。親子の縦の線を隠す所には置かない)。",
           ],
         },
