@@ -9,14 +9,14 @@ from data_access_logic.episode.delete_episode import DeleteEpisode
 from data_access_logic.episode.read_episode_text_diffs import ReadEpisodeTextDiffs
 from data_access_logic.episode.read_episode_text_history import ReadEpisodeTextHistory
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
-from data_access_logic.episode.outcomes import CharacterOutcome, MetCharacter, OutcomesDraft, WornItem
+from data_access_logic.episode.outcomes import CharacterOutcome, MetCharacter, OutcomesDraft, RelationTie, WornItem
 from data_access_logic.episode.read_episodes import ReadEpisodes
 from data_access_logic.episode.reflect_episode import ReflectEpisode
 from data_access_logic.event.progress_models import NuanceChangeDraft
 from data_access_logic.episode.revise_episode import ReviseEpisode
 from db.schema import (
-    CharacterHistory, CharacterLocation, CharacterNuance, CharacterRelation, CharacterSkill, CharacterSkillHistory,
-    Episode, EpisodeTextHistory, StyleScope, get_env_session,
+    CharacterHistory, CharacterLocation, CharacterNuance, CharacterRelation, CharacterRelationHistory, CharacterSkill,
+    CharacterSkillHistory, Episode, EpisodeTextHistory, StyleScope, get_env_session,
 )
 from tool.test.mock_ai_client import MockAIClient
 
@@ -78,9 +78,14 @@ def test_apply_outcomes_without_ai(shown, world, mock_ai):
         CharacterOutcome(character_id=taro, histories=["花子が借金を隠していると知った"],
                          # 太郎から花子へはすでに「幼なじみ」があるので足さない
                          met=[MetCharacter(character_id=hanako, relation="重ねた関係", history="市で会った")],
+                         # すでにある関係(幼なじみ)の来歴に足す。同じ相手の二行目は足さない
+                         ties=[RelationTie(character_id=hanako, history="また寝坊をからかわれ、言い返さずに流した"),
+                               RelationTie(character_id=hanako, history="二行目")],
                          worn=[WornItem(name="短剣", description="市で短剣を買って腰に差した")], moved_to="テスト村"),
         CharacterOutcome(character_id=hanako,
                          met=[MetCharacter(character_id=taro, relation="市で出会った人", history="市で名乗り合った")],
+                         # 登場人物でない相手には足さない
+                         ties=[RelationTie(character_id=0, history="話に出ない人への行")],
                          removed=["灰色の外套", "持っていない物"]),
         CharacterOutcome(character_id=0, histories=["話に出ない人の行"]),
     ]))
@@ -88,10 +93,11 @@ def test_apply_outcomes_without_ai(shown, world, mock_ai):
     assert not mock_ai.calls
     assert result["histories"] == 1
     assert result["relations"] == ["テスト花子→テスト太郎: 市で出会った人"]
+    assert result["ties"] == ["テスト太郎→テスト花子: また寝坊をからかわれ、言い返さずに流した"]
     assert result["worn"] == ["テスト太郎: 短剣"]
     assert result["removed"] == ["テスト花子: 灰色の外套"]
     assert result["moves"] == ["テスト太郎 → テスト村"]
-    assert len(result["skipped"]) == 2
+    assert len(result["skipped"]) == 4
     with get_env_session() as s:
         # 知ったことは知った本人だけが知る行にし、秘密を持つ人物(花子)の行には触れない
         learned = s.scalars(select(CharacterHistory).where(
@@ -106,6 +112,10 @@ def test_apply_outcomes_without_ai(shown, world, mock_ai):
         assert s.scalars(select(CharacterLocation.location_id).where(
             CharacterLocation.character_id == taro, CharacterLocation.start == time)).all() == [world.neighbor_id]
         assert s.query(CharacterRelation).filter_by(character_1_id=taro, character_2_id=hanako).count() == 1
+        tied = s.scalars(select(CharacterRelationHistory).join(CharacterRelation).where(
+            CharacterRelation.character_1_id == taro, CharacterRelation.character_2_id == hanako,
+            CharacterRelationHistory.start == time)).all()
+        assert [row.description for row in tied] == ["また寝坊をからかわれ、言い返さずに流した"]
 
 
 def test_reflect_episode_takes_nuances_from_the_prose(shown, world):

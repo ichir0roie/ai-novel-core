@@ -40,8 +40,8 @@ from data_access_logic.social_group.commit_social_group_view import CommitSocial
 from data_access_logic.social_group.form import SocialGroupViewCreateForm
 from db.child_lists import appended_history
 from db.schema import (
-    Character, CharacterHistory, CharacterMotivation, CharacterSkill, CharacterSkillHistory, Episode,
-    Idea, IdeaHistory, IdeaHistoryKnower, Location, SocialGroup, SocialGroupView, StyleScope,
+    Character, CharacterHistory, CharacterMotivation, CharacterRelationHistory, CharacterSkill, CharacterSkillHistory,
+    Episode, Idea, IdeaHistory, IdeaHistoryKnower, Location, SocialGroup, SocialGroupView, StyleScope,
 )
 from db.stamp import Stamp
 
@@ -62,6 +62,9 @@ _SYSTEM = f"""\
   (どこへ行った・何を食べた・誰と話した)は書かない(話の要約に残る)。変わったことの無い人物は挙げない。本人だけが知る行になるので、
   ほかの人物の秘密を知ったなら、知った人物の行に「誰の何を知ったか」を書く(秘密を持つ人物の行には書かない)。
 - 知り合った相手(met)は、この話で初めて言葉を交わした・名乗り合った相手だけ。すでにある関係の相手は挙げない。
+- すでに関係のある相手(ties)は、この話で二人のあいだに起き、次に会ったときの態度が変わることだけを、相手一人につき一行で書く
+  (繰り返されるやり取りとその受け止め・約束・貸し借り・喧嘩・仲直り・呼び名)。話の流れは書かない。変わらなければ挙げない。
+  関係の来歴は相手も読むので、相手から見て分かること(言い返した・黙った・笑って流した)だけを書き、口に出さない胸の内は来歴に書く。
 - 身に着けた・手にした物(worn)と、外した・手放した・壊れた物(removed)は、人から見て分かる物だけ。removed は「今の装い」にある名前から選ぶ。
 - 住まい・拠点を移したときだけ moved_to に移動先の候補の名前を書く。
 - この話で初めて見聞きして知った物事・制度・言葉・組織(群れ)の名前(learned)は、本文で出てきた呼び名のまま書く。人の名前と地名は入れない。
@@ -78,6 +81,14 @@ class MetCharacter(BaseModel):
     history: str = Field(min_length=1, description="この話で二人のあいだに起きたこと")
 
 
+class RelationTie(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    character_id: int = Field(description="すでに関係のある相手の人物id")
+    history: str = Field(
+        min_length=1, description="この話で二人のあいだに起き、次に会ったときの態度が変わること。相手から見て分かることだけ")
+
+
 class WornItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -91,6 +102,8 @@ class CharacterOutcome(BaseModel):
     character_id: int = Field(description="人物id")
     histories: list[str] = Field(default=[], description="この話で本人の何が変わったかの来歴の行。一つの変わり目につき一行")
     met: list[MetCharacter] = Field(default=[], description="この話で初めて知り合った相手")
+    ties: list[RelationTie] = Field(
+        default=[], description="すでに関係のある相手とのあいだで、この話で起き、次に会ったときの態度が変わること。相手一人につき一行")
     worn: list[WornItem] = Field(default=[], description="この話で身に着けた・手にした、人から見て分かる物")
     removed: list[str] = Field(default=[], description="この話で外した・手放した・壊れた物の名前(今の装いの名前)")
     moved_to: str | None = Field(default=None, description="住まい・拠点を移した先の場所の名前。移していなければ空")
@@ -117,6 +130,8 @@ class AppliedOutcomes(Material):
     histories: int = 0
     # 「誰から→誰へ: 関係」
     relations: list[str] = []
+    # 「誰から→誰へ: 来歴」。すでにある関係に足した来歴の行
+    ties: list[str] = []
     # 「人物: 物」
     worn: list[str] = []
     removed: list[str] = []
@@ -242,9 +257,28 @@ def _relate(s: Session, character: Character, met: MetCharacter, cast: dict[int,
     applied.relations.append(f"{character.name}→{partner.name}: {met.relation}")
 
 
+def _tie(s: Session, character: Character, tie: RelationTie, cast: dict[int, Character], time: Stamp,
+         applied: AppliedOutcomes) -> None:
+    """本人から相手への向きの、話の時刻に続いている関係に来歴の行を足す。関係が無ければ足さない(初めての相手は `met`)。"""
+    partner = cast.get(tie.character_id)
+    if partner is None or partner.id == character.id:
+        applied.skipped.append(f"{character.name}との関係の相手 id={tie.character_id} は、ほかの登場人物でない")
+        return
+    relation = next((row for row in s.scalars(common_query.character_relations_at_select([character.id], time)).all()
+                     if row.character_1_id == character.id and row.character_2_id == partner.id), None)
+    if relation is None:
+        applied.skipped.append(f"{character.name}から{partner.name}への関係が無いので、来歴「{tie.history}」を足さない")
+        return
+    row = CharacterRelationHistory(character_relation_id=relation.id)
+    CharacterRelationHistoryRow(start=time, description=tie.history).write_to(row)
+    s.add(row)
+    applied.ties.append(f"{character.name}→{partner.name}: {tie.history}")
+
+
 def apply_outcomes(s: Session, form: OutcomesForm) -> AppliedOutcomes:
     """差分を話の時刻の直後(`outcome_time`)で入れる。来歴は本人だけが知る行にし(ほかの人物の秘密を知ったなら、知った人物の行。秘密を持つ人物の行には
-    触れない)、知り合った相手は本人から相手への向きの関係を足す(すでにあれば足さない)。本文を確定してから呼ぶ。"""
+    触れない)、知り合った相手は本人から相手への向きの関係を足す(すでにあれば足さない)。すでに関係のある相手とのあいだに
+    起きたことは、その関係の来歴に相手一人につき一行だけ足す。本文を確定してから呼ぶ。"""
     episode = load_episode(s, form.episode_id)
     if episode.start is None or not episode.main_text.strip():
         raise ValueError(f"話 id={episode.id} は時刻か本文が空。本文を確定してから差分を入れる")
@@ -265,6 +299,13 @@ def apply_outcomes(s: Session, form: OutcomesForm) -> AppliedOutcomes:
                 applied.histories += 1
         for met in outcome.met:
             _relate(s, character, met, cast, time, applied)
+        tied: set[int] = set()
+        for tie in outcome.ties:
+            if tie.character_id in tied:
+                applied.skipped.append(f"{character.name}の関係の来歴は相手一人につき一行。二行目「{tie.history}」は足さない")
+                continue
+            tied.add(tie.character_id)
+            _tie(s, character, tie, cast, time, applied)
         for item in outcome.worn:
             _wear(s, character, item, time, applied)
         for name in outcome.removed:

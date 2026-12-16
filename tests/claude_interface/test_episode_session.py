@@ -823,6 +823,12 @@ def test_close_keeps_each_actors_outcome_until_replayed():
 
     # 知り合った相手は名前で受け、登場人物の id に直す
     assert outcome["met"] == [{"character_id": STRANGER, "relation": "市で会った人", "history": "名乗った"}]
+    tied = session.close(TARO, {"ties": [{"name": "テスト花子", "history": "からかわれて言い返した"}]})
+    assert tied["ties"] == [{"character_id": HANAKO, "history": "からかわれて言い返した"}]
+    with pytest.raises(ValueError, match="知らない欄"):
+        session.close(TARO, {"ties": [{"name": "テスト花子", "relation": "幼なじみ", "history": "会った"}]})
+    outcome = session.close(TARO, {"histories": ["市で見知らぬ人と会った"],
+                                   "met": [{"name": "見知らぬ人", "relation": "市で会った人", "history": "名乗った"}]})
     assert session.outcomes() == [{key: value for key, value in outcome.items() if key != "motivations"}]
     with pytest.raises(ValueError, match="登場人物でない"):
         session.close(TARO, {"met": [{"name": "話に出ない人", "relation": "知人", "history": "会った"}]})
