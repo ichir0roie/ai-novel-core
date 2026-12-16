@@ -315,11 +315,11 @@ export default function RecordPage() {
                         character_ids: loaded.record.character_ids,
                         mentioned_character_ids: loaded.record.mentioned_character_ids,
                         story_id: loaded.record.story_id,
+                        text: loaded.record.plot_text,
                       }}
                       label={T.upperPlot.own}
                       showStory={false}
                       at={loaded.record.start}
-                      withText={false}
                       labels={loaded.labels}
                     />
                   </div>
