@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """人物の体に残る跡(傷・欠損・歪み)と装いを、由来から決める。
 
-一度に AI に決めさせると、立場から連想しやすい取り合わせ(兵なら顔の刀傷、職人なら前掛け)に毎回寄る。そこで、
-1. 跡の数・形・部位は、サイコロで決める(`constants.MARK_COUNT_WEIGHTS` / `MARK_KIND_WEIGHTS` / `MARK_PARTS` / `LOST_PARTS`)
-2. 跡ごとに、どの出来事でどう負ったかの由来の候補を、互いに違う由来の種類(`constants.MARK_CAUSES`)で
-   `MARK_ORIGIN_CANDIDATE_COUNT` 個 AI に出させ、サイコロで一つ選ぶ。来歴に戦いがあれば、どの戦いでどう負ったかまで候補に書かせる
+一度に AI に決めさせると、立場から連想しやすい取り合わせ(兵なら顔の刀傷、職人なら前掛け)に毎回寄る。そこで、由来を先に
+サイコロで選び、そこから体に出る特徴をサイコロで選んで、人物ごとの個性にする。
+1. 跡の数をサイコロで決め(`constants.MARK_COUNT_WEIGHTS`)、0 でなければ、来歴の出来事を元に、体に跡を残しうる由来の候補を
+   `MARK_ORIGIN_CANDIDATE_COUNT` 個まで AI に挙げさせる(来歴に戦いがあれば、どの戦いで誰と何でどう負ったかまで)。
+   跡の残らない由来は除き、残りから数だけサイコロで選ぶ。跡の残る由来が無ければ跡は付けない
+2. 選んだ由来ごとに、その出来事で負いうる部位と形(`constants.MARK_KINDS`)の候補を、部位を重ねずに
+   `MARK_FEATURE_CANDIDATE_COUNT` 個 AI に出させ、サイコロで一つ選ぶ。同じ由来でも、どこにどう残るかが分かれる
 3. 装いは、参考文化・気候・生業の衣服を土台に、互いに違う由来の種類(`constants.OUTFIT_SOURCES`)で
    `OUTFIT_CANDIDATE_COUNT` 個 AI に出させ、サイコロで一つ選ぶ。選んだ跡を渡し、跡に合わせた身なりも由来の一つにできる
-同じ部位・同じ形の跡でも由来の種類の数だけ分かれ、同じ文化の人物でも装いの特徴が由来の種類の数だけ分かれる。
 
 跡の由来は来歴の節目に置く。人目に見える跡は、装いの物(種別「装い」のスキル)の一つにし、行は跡を負った年から始める。
 服に隠れる跡は装いにせず、今の見え方も来歴の節目に書き添える。装いは身に着けている物ごとに一つの装いの物にし、
@@ -34,16 +36,26 @@ logger = logging.getLogger(__name__)
 
 _PLACEHOLDER_NOTE = f"文の中でこの人物を指すときは、名前を書かず必ず「{NAME_PLACEHOLDER}」と書く。"
 
-_MARK_SYSTEM = f"""\
-人物1件の体に残る跡1つについて、どうしてそこに付いたかの由来の候補を出す。
-跡の形と部位は、渡す「跡」のとおりにする(変えない)。
-由来の種類は渡す一覧から選び、候補どうしで種類を重ねない。
-人物の立場・生業から連想しやすい由来に寄せず、来歴・出身の土地・時代から考える。
-来歴に戦い・事故・病などの出来事があれば、それを由来にする候補を入れ、どの戦い・出来事で、相手・得物・道具が何で、どう負ったかまで決める。
-来歴に無い出来事を由来にする候補は、来歴と食い違わない歳と場所に置く。現在の歳より後には置かない。
+_ORIGIN_SYSTEM = f"""\
+人物1件の体に跡を残しうる出来事(由来)の候補を挙げる。
+来歴の出来事を元にする。来歴に戦い・事故・病・罰などがあれば、どの戦い・出来事で、相手・得物・道具が何で、どう負ったかまで決める。
+来歴だけで足りなければ、来歴と食い違わない歳と場所に、出身の土地・時代・生業から来る出来事を足してよい。現在の歳より後には置かない。
+人物の立場・生業から連想しやすい出来事に寄せない。
+由来の種類は渡す一覧から選ぶ。同じ出来事を二度挙げない。
 event には、いつ・どこで何が起き、何で・どう負い、どう手当てしたか(しなかったか)を1〜2文で書く。
-look には、今その跡がどう見えるか(大きさ・色・形・引きつれ・動きへの障り)を、由来と部位から来る具体で1文に書く。
-「作者の指定」に跡の部位・由来が書かれていれば、それに従う。
+leaves_mark は、その出来事の跡が今も見て・触って分かる形で体に残るなら true、癒えて残らないなら false。
+「作者の指定」に跡が書かれていれば、それを由来の候補に入れる。
+{_PLACEHOLDER_NOTE}
+
+{TIME_NOTE}"""
+
+_FEATURE_SYSTEM = f"""\
+人物1件が渡す出来事で負った体の跡の、部位と形の候補を出す。
+候補はどれもその出来事で負いうるものにし、候補どうしで部位を重ねない。部位は左右・場所を具体に書く。
+形は渡す一覧から選ぶ。
+covered は、その部位がふだんの服に隠れるなら true。
+look には、今その跡がどう見えるか(大きさ・色・形・引きつれ・動きへの障り)を、出来事と部位から来る具体で1文に書く。
+「作者の指定」に跡の部位・形が書かれていれば、それに従う。
 {_PLACEHOLDER_NOTE}
 
 {TIME_NOTE}"""
@@ -60,15 +72,6 @@ items には、身に着けている物・人目に見える持ち物を、物�
 {_PLACEHOLDER_NOTE}
 
 {TIME_NOTE}"""
-
-
-class DrawnMark(BaseModel):
-    """サイコロで決めた跡の形と部位。"""
-
-    kind: str
-    part: str
-    # ふだん服に隠れる部位なら、見え方は外見でなく来歴に置く
-    covered: bool
 
 
 class LooksMaterial(Material):
@@ -97,22 +100,12 @@ def _person_for_prompt(material: LooksMaterial) -> dict[str, Any]:
     }
 
 
-class MarkRequest(Material):
-    person: LooksMaterial
-    mark: DrawnMark
-
-
-class MarkRequestSerialized(MarkRequest):
+class OriginRequestSerialized(LooksMaterial):
     """ai プロンプトが理解しやすい形に整形したレスポンスを行う。"""
 
     @model_serializer
     def _for_prompt(self) -> dict[str, Any]:
-        return {
-            **_person_for_prompt(self.person),
-            "跡": {"形": self.mark.kind, "部位": self.mark.part,
-                   "ふだん服に隠れる": self.mark.covered},
-            "由来の種類": list(constants.MARK_CAUSES),
-        }
+        return {**_person_for_prompt(self), "由来の種類": list(constants.MARK_CAUSES)}
 
 
 class MarkOriginDraft(BaseModel):
@@ -120,11 +113,11 @@ class MarkOriginDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cause: str = Field(description="由来の種類", json_schema_extra={"enum": list(constants.MARK_CAUSES)})
-    age: int = Field(ge=0, description="跡を負った歳")
-    event: str = Field(description="跡を負った出来事。1〜2文")
-    look: str = Field(description="今の跡の見え方。1文")
+    age: int = Field(ge=0, description="出来事の歳")
+    event: str = Field(description="出来事。1〜2文")
+    leaves_mark: bool = Field(description="今も体に跡が残るか")
 
-    @field_validator("event", "look")
+    @field_validator("event")
     @classmethod
     def _stripped(cls, value: str) -> str:
         return value.strip()
@@ -134,13 +127,55 @@ class MarkOriginCandidates(BaseModel):
     # json schema として AI に渡すので、docstring を書くと description として AI に渡る
     model_config = ConfigDict(extra="forbid")
 
-    candidates: list[MarkOriginDraft] = Field(
-        description=f"由来の候補。{constants.MARK_ORIGIN_CANDIDATE_COUNT} 個。由来の種類を重ねない")
+    candidates: list[MarkOriginDraft] = Field(description=f"由来の候補。{constants.MARK_ORIGIN_CANDIDATE_COUNT} 個まで")
+
+
+class FeatureRequest(Material):
+    person: LooksMaterial
+    origin: MarkOriginDraft
+    # 前に選んだ跡の部位。重ねない
+    taken_parts: list[str] = []
+
+
+class FeatureRequestSerialized(FeatureRequest):
+    """ai プロンプトが理解しやすい形に整形したレスポンスを行う。"""
+
+    @model_serializer
+    def _for_prompt(self) -> dict[str, Any]:
+        return {
+            **_person_for_prompt(self.person),
+            "出来事": {"種類": self.origin.cause, "歳": self.origin.age, "内容": self.origin.event},
+            "跡の形": list(constants.MARK_KINDS),
+            "ほかの跡で使った部位(重ねない)": self.taken_parts,
+        }
+
+
+class MarkFeatureDraft(BaseModel):
+    # json schema として AI に渡すので、docstring を書くと description として AI に渡る
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(description="跡の形", json_schema_extra={"enum": list(constants.MARK_KINDS)})
+    part: str = Field(description="部位(「左の頬」「右手の薬指」)")
+    covered: bool = Field(description="ふだんの服に隠れるか")
+    look: str = Field(description="今の跡の見え方。1文")
+
+    @field_validator("part", "look")
+    @classmethod
+    def _stripped(cls, value: str) -> str:
+        return value.strip()
+
+
+class MarkFeatureCandidates(BaseModel):
+    # json schema として AI に渡すので、docstring を書くと description として AI に渡る
+    model_config = ConfigDict(extra="forbid")
+
+    candidates: list[MarkFeatureDraft] = Field(
+        description=f"部位と形の候補。{constants.MARK_FEATURE_CANDIDATE_COUNT} 個。部位を重ねない")
 
 
 class ChosenMark(BaseModel):
-    drawn: DrawnMark
     origin: MarkOriginDraft
+    feature: MarkFeatureDraft
 
 
 class OutfitRequest(Material):
@@ -155,8 +190,8 @@ class OutfitRequestSerialized(OutfitRequest):
     def _for_prompt(self) -> dict[str, Any]:
         return {
             **_person_for_prompt(self.person),
-            "体に残る跡": [{"部位": mark.drawn.part, "見え方": mark.origin.look,
-                            "ふだん服に隠れる": mark.drawn.covered} for mark in self.marks],
+            "体に残る跡": [{"部位": mark.feature.part, "見え方": mark.feature.look,
+                            "ふだん服に隠れる": mark.feature.covered} for mark in self.marks],
             "由来の種類": list(constants.OUTFIT_SOURCES),
         }
 
@@ -216,15 +251,16 @@ class Looks(BaseModel):
 
     def worn(self) -> list[WornThing]:
         """人目に見える跡と、身に着けている物。"""
-        return [*(WornThing(name=f"{mark.drawn.part}の{mark.drawn.kind}", look=mark.origin.look, origin=mark.origin.event,
-                            age=mark.origin.age) for mark in self.marks if not mark.drawn.covered),
+        return [*(WornThing(name=f"{mark.feature.part}の{mark.feature.kind}", look=mark.feature.look,
+                            origin=mark.origin.event, age=mark.origin.age)
+                  for mark in self.marks if not mark.feature.covered),
                 *(WornThing(name=item.name, look=item.look, origin=item.origin)
                   for item in (self.outfit.items if self.outfit else []))]
 
     def history(self) -> list[HistoryItemDraft]:
         """跡を負った節目。服に隠れる跡は、今の見え方も節目に書き添える(外見には出さないので)。"""
         return [HistoryItemDraft(age=mark.origin.age,
-                                 text=mark.origin.event + (mark.origin.look if mark.drawn.covered else ""))
+                                 text=mark.origin.event + (mark.feature.look if mark.feature.covered else ""))
                 for mark in self.marks]
 
 
@@ -232,44 +268,58 @@ def _weighted[Key](rng: random.Random, weights: dict[Key, int]) -> Key:
     return rng.choices(list(weights), weights=list(weights.values()))[0]
 
 
-def drawn_marks(rng: random.Random) -> list[DrawnMark]:
-    """跡の数・形・部位をサイコロで決める。同じ部位は二度選ばない。"""
-    marks: list[DrawnMark] = []
-    for _ in range(_weighted(rng, constants.MARK_COUNT_WEIGHTS)):
-        kind = _weighted(rng, constants.MARK_KIND_WEIGHTS)
-        parts = constants.LOST_PARTS if kind == "欠損" else constants.MARK_PARTS
-        part, paired, covered = rng.choice([entry for entry in parts if entry[0] not in {mark.part for mark in marks}])
-        marks.append(DrawnMark(kind=kind, part=f"{rng.choice(('左', '右'))}の{part}" if paired else part,
-                               covered=covered))
-    return marks
-
-
-def _distinct[Draft: MarkOriginDraft | OutfitDraft](drafts: list[Draft], kinds: tuple[str, ...], key: str) -> list[Draft]:
-    """一覧の種類に当たり、種類の重ならない候補(同じ種類は先の一つだけ)。"""
-    picked: dict[str, Draft] = {}
+def _distinct_sources(drafts: list[OutfitDraft]) -> list[OutfitDraft]:
+    """一覧の由来の種類に当たり、種類の重ならない候補(同じ種類は先の一つだけ)。"""
+    picked: dict[str, OutfitDraft] = {}
     for draft in drafts:
-        kind = getattr(draft, key)
-        if kind in kinds and kind not in picked:
-            picked[kind] = draft
+        if draft.source in constants.OUTFIT_SOURCES and draft.source not in picked:
+            picked[draft.source] = draft
     return list(picked.values())
 
 
-def mark_origin(ai: AIClient, rng: random.Random, material: LooksMaterial, mark: DrawnMark) -> ChosenMark | None:
-    """候補が得られなければ None(その跡は付けない)。"""
-    request = MarkRequestSerialized(person=material, mark=mark)
+def mark_origins(ai: AIClient, rng: random.Random, material: LooksMaterial, count: int) -> list[MarkOriginDraft]:
+    """跡の残る由来から `count` 個までサイコロで選ぶ。跡の残る由来が無ければ空(跡を付けない)。"""
+    drafts = ai.generate(
+        "\n".join([OriginRequestSerialized.model_validate(material.model_dump()).model_dump_json(indent=2),
+                   f"この人物の体に跡を残しうる由来の候補を挙げる。候補の数: {constants.MARK_ORIGIN_CANDIDATE_COUNT} 個まで"]),
+        MarkOriginCandidates, system=_ORIGIN_SYSTEM, style_scope=StyleScope.CHARACTER)
+    if drafts is None:
+        return []
+    marking = list({(draft.cause, draft.age, draft.event): draft for draft in drafts.candidates
+                    if draft.leaves_mark and draft.event and draft.cause in constants.MARK_CAUSES
+                    and draft.age <= material.age}.values())
+    if not marking:
+        logger.info(f"跡の残る由来が無いので、跡を付けない(由来の候補 {len(drafts.candidates)} 件)")
+    return rng.sample(marking, min(count, len(marking)))
+
+
+def mark_feature(ai: AIClient, rng: random.Random, material: LooksMaterial, origin: MarkOriginDraft,
+                 taken_parts: list[str]) -> MarkFeatureDraft | None:
+    """由来から負いうる部位と形の候補を出させ、サイコロで一つ選ぶ。得られなければ None。"""
+    request = FeatureRequestSerialized(person=material, origin=origin, taken_parts=taken_parts)
     drafts = ai.generate(
         "\n".join([request.model_dump_json(indent=2),
-                   f"この跡の由来の候補を出す。候補の数: {constants.MARK_ORIGIN_CANDIDATE_COUNT}"]),
-        MarkOriginCandidates, system=_MARK_SYSTEM, style_scope=StyleScope.CHARACTER)
+                   f"この出来事で負った跡の部位と形の候補を出す。候補の数: {constants.MARK_FEATURE_CANDIDATE_COUNT}"]),
+        MarkFeatureCandidates, system=_FEATURE_SYSTEM, style_scope=StyleScope.CHARACTER)
     if drafts is None:
         return None
-    candidates = [draft for draft in _distinct(drafts.candidates, constants.MARK_CAUSES, "cause")
-                  if draft.age <= material.age and draft.event and draft.look]
+    candidates = list({draft.part: draft for draft in drafts.candidates
+                       if draft.part and draft.look and draft.kind in constants.MARK_KINDS
+                       and draft.part not in taken_parts}.values())
     if not candidates:
-        logger.warning(f"跡の由来の候補が得られなかった: {mark.part}の{mark.kind}(AI の候補 {len(drafts.candidates)} 件"
-                       f"、歳 {[draft.age for draft in drafts.candidates]}、今の歳 {material.age})")
+        logger.warning(f"跡の部位と形の候補が得られなかった: {origin.event}")
         return None
-    return ChosenMark(drawn=mark, origin=rng.choice(candidates))
+    return rng.choice(candidates)
+
+
+def marks(ai: AIClient, rng: random.Random, material: LooksMaterial) -> list[ChosenMark]:
+    count = _weighted(rng, constants.MARK_COUNT_WEIGHTS)
+    chosen: list[ChosenMark] = []
+    for origin in mark_origins(ai, rng, material, count) if count else []:
+        feature = mark_feature(ai, rng, material, origin, [mark.feature.part for mark in chosen])
+        if feature is not None:
+            chosen.append(ChosenMark(origin=origin, feature=feature))
+    return chosen
 
 
 def outfit(ai: AIClient, rng: random.Random, material: LooksMaterial, marks: list[ChosenMark]) -> OutfitDraft | None:
@@ -280,7 +330,7 @@ def outfit(ai: AIClient, rng: random.Random, material: LooksMaterial, marks: lis
         OutfitCandidates, system=_OUTFIT_SYSTEM, style_scope=StyleScope.CHARACTER)
     if drafts is None:
         return None
-    candidates = [draft for draft in _distinct(drafts.candidates, constants.OUTFIT_SOURCES, "source") if draft.items]
+    candidates = [draft for draft in _distinct_sources(drafts.candidates) if draft.items]
     if not candidates:
         logger.warning("装いの候補が得られなかった")
         return None
@@ -288,11 +338,11 @@ def outfit(ai: AIClient, rng: random.Random, material: LooksMaterial, marks: lis
 
 
 def looks(ai: AIClient, rng: random.Random, material: LooksMaterial) -> Looks:
-    marks = [chosen for mark in drawn_marks(rng) if (chosen := mark_origin(ai, rng, material, mark)) is not None]
-    chosen = Looks(marks=marks, outfit=outfit(ai, rng, material, marks))
+    drawn = marks(ai, rng, material)
+    chosen = Looks(marks=drawn, outfit=outfit(ai, rng, material, drawn))
     logger.info("跡と装い:\n"
-                + "".join(f"    {mark.drawn.part}の{mark.drawn.kind}({mark.origin.cause}、{mark.origin.age}歳): "
-                          f"{mark.origin.event} / {mark.origin.look}\n" for mark in chosen.marks)
+                + "".join(f"    {mark.feature.part}の{mark.feature.kind}({mark.origin.cause}、{mark.origin.age}歳): "
+                          f"{mark.origin.event} / {mark.feature.look}\n" for mark in chosen.marks)
                 + (f"    装い({chosen.outfit.source}):\n" if chosen.outfit else "")
                 + "".join(f"      {item.name}: {item.look} / {item.origin}\n"
                           for item in (chosen.outfit.items if chosen.outfit else [])))
