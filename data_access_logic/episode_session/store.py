@@ -34,8 +34,9 @@ NARRATION = "語り"
 ANSWER_FIELDS = ("thought", "action", "speech", "aim")
 TURN_KEYS = {"character_id", "time", "request", "witness_ids"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns"}
-OUTCOME_KEYS = {"histories", "met", "worn", "removed", "moved_to", "learned", "motivations"}
+OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "motivations"}
 MET_KEYS = {"name", "relation", "history"}
+TIE_KEYS = {"name", "history"}
 MOTIVATION_KEYS = {"id", "strength", "text"}
 
 
@@ -233,7 +234,7 @@ class SessionStore:
 
     def close(self, character_id: int, value: dict[str, Any]) -> dict[str, Any]:
         """人物役が、演じ終えた話の自分の差分を書く(`data_access_logic/episode/outcomes.py` の `CharacterOutcome` の形)。
-        知り合った相手は名前で受け、登場人物の id に直す。モチベーションの増減(`motivations`)は、本人の行の id(新しい思いは null)・
+        知り合った相手と、すでに関係のある相手(`ties`)は名前で受け、登場人物の id に直す。モチベーションの増減(`motivations`)は、本人の行の id(新しい思いは null)・
         強さ(果たした・消えたなら 0)・内容(強さが変わっただけなら null)で受け、人物モードの増減(`MotivationChange`)の形に直す。
         書き直せば置き換わる。"""
         session = self.load()
@@ -248,12 +249,18 @@ class SessionStore:
                 raise ValueError(f"met の相手「{partner.get('name')}」は登場人物でない。登場人物: {'・'.join(ids)}")
             met.append({"character_id": ids[partner["name"]], "relation": partner.get("relation"),
                         "history": partner.get("history")})
+        ties = []
+        for partner in value.get("ties") or []:
+            _check_keys(partner, TIE_KEYS, "ties の相手")
+            if partner.get("name") not in ids:
+                raise ValueError(f"ties の相手「{partner.get('name')}」は登場人物でない。登場人物: {'・'.join(ids)}")
+            ties.append({"character_id": ids[partner["name"]], "history": partner.get("history")})
         motivations = []
         for change in value.get("motivations") or []:
             _check_keys(change, MOTIVATION_KEYS, "motivations の行")
             motivations.append({"character_id": character_id, "motivation_id": change.get("id"),
                                 "strength": change.get("strength"), "text": change.get("text")})
-        outcome = {**value, "character_id": character_id, "met": met, "motivations": motivations}
+        outcome = {**value, "character_id": character_id, "met": met, "ties": ties, "motivations": motivations}
         _write(self._outcome_path(character_id), outcome)
         return outcome
 
