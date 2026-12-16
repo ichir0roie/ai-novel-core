@@ -906,6 +906,12 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
 /* 乗せた(開いた)札と線で結んだ札。開いた札の縁取りより弱くし、両方に当たれば開いた札の縁取りを出す */
 .overview .timeline-item.related { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); z-index: 2; }
 .overview .timeline-item.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
+/* 画面の左右にはみ出した札の、始まり(名前の前)と終わり(見えている所の右端)の日付 */
+.overview-date { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+.overview-date.start { margin-right: 0.6em; }
+.overview-date.start::before { content: "◀ "; font-size: 0.6rem; }
+.overview-date.end { position: absolute; top: 0; }
+.overview-date.end::after { content: " ▶"; font-size: 0.6rem; }
 /* プロットの札に乗せたときのカード */
 .hover-card {
   position: fixed; z-index: 50; pointer-events: none; width: max-content; max-width: min(420px, calc(100vw - 16px));

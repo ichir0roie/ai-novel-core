@@ -27,14 +27,12 @@ type CardProps = {
   showStory: boolean;
   /** 歳と関係は、どのプロットでも開いたプロット・話の開始の時点で数える */
   at: unknown;
-  /** プロットの文を出すか。話の画面では時刻・場所・人物だけを出し、文はプロットの画面で読む */
-  withText?: boolean;
   /** 行と一緒に受けた名前(`RecordResponse.labels`)。人物の選択肢(上限 2000 件)に無い人物の名前に使う */
   labels?: Labels;
 };
 
 /** プロット一件のカード。閲覧専用で、直すのはそのプロットの画面 */
-export function PlotCard({ plot, label, showStory, at, withText = true, labels }: CardProps) {
+export function PlotCard({ plot, label, showStory, at, labels }: CardProps) {
   const openPage = useOpenPage();
   const characterIds = (plot.character_ids as number[] | null) ?? [];
   const mentionedIds = (plot.mentioned_character_ids as number[] | null) ?? [];
@@ -75,12 +73,13 @@ export function PlotCard({ plot, label, showStory, at, withText = true, labels }
           <>
             <dt>{T.upperPlot.mentioned}</dt>
             <dd>
-              {mentionedIds.map((id, i) => (
-                <span key={id}>
-                  {i > 0 && " / "}
-                  <OptionName table="character" id={id} fallback={labels?.mentioned_character_ids?.[String(id)]} />
-                </span>
-              ))}
+              {/* 登場人物と同じく、名前を押すとその人物をプロットの開始の時点で見るモーダルを開く */}
+              <EpisodeCharacterRelations
+                characterIds={mentionedIds}
+                start={at}
+                fallbackLabels={labels?.mentioned_character_ids}
+                namesOnly
+              />
             </dd>
           </>
         )}
@@ -108,11 +107,9 @@ export function PlotCard({ plot, label, showStory, at, withText = true, labels }
           </>
         )}
       </dl>
-      {withText && (
-        <div className="plot-card-text markdown-preview">
-          {text === "" ? <span className="hint">{T.record.emptySection}</span> : <ReactMarkdown remarkPlugins={markdownPlugins}>{text}</ReactMarkdown>}
-        </div>
-      )}
+      <div className="plot-card-text markdown-preview">
+        {text === "" ? <span className="hint">{T.record.emptySection}</span> : <ReactMarkdown remarkPlugins={markdownPlugins}>{text}</ReactMarkdown>}
+      </div>
     </div>
   );
 }

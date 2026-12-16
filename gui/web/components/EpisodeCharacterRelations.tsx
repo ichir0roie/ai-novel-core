@@ -20,16 +20,24 @@ type Props = {
   fallbackLabels?: Record<string | number, string>;
   /** 初めは名前と歳だけを一行に並べ、ボタンを押すと関係ごとの並びに開く。話のページで下のプロットを押し縮めないため */
   collapsible?: boolean;
+  /** 名前と歳だけを並べ、関係は出さない(開くボタンも出さない)。名前だけ出る人物に使う */
+  namesOnly?: boolean;
 };
 
 /** 話の登場人物ごとに、話の開始の時点の歳と、その時点の登場人物どうしの関係を並べる(閲覧専用)。
  * 名前を押すと、その人物を話の開始の時点で見るモーダル(`CharacterSheetModal`)を開く。 */
-export default function EpisodeCharacterRelations({ characterIds, start, fallbackLabels, collapsible = false }: Props) {
+export default function EpisodeCharacterRelations({
+  characterIds,
+  start,
+  fallbackLabels,
+  collapsible = false,
+  namesOnly = false,
+}: Props) {
   const characters = useOptions("character");
   const [relations, setRelations] = useState<Relation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState(!collapsible);
+  const [expanded, setExpanded] = useState(!collapsible && !namesOnly);
 
   useEffect(() => {
     if (!expanded || relations) return;
@@ -59,7 +67,7 @@ export default function EpisodeCharacterRelations({ characterIds, start, fallbac
   if (characterIds.length === 0) return <span className="hint">{T.episodeCharacters.none}</span>;
 
   const sheet = viewing !== null && <CharacterSheetModal characterId={viewing} time={start} onClose={() => setViewing(null)} />;
-  const toggle = collapsible && (
+  const toggle = collapsible && !namesOnly && (
     <button type="button" className="episode-relations-toggle" onClick={() => setExpanded(!expanded)}>
       {T.episodeSheet.toggleRelations(expanded)}
     </button>

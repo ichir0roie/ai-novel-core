@@ -74,6 +74,10 @@ const PLOT_LABEL_MAX = 260;
 const EVENT_LABEL_MAX = 140;
 // 札の帯の最低の長さ(px。左右の TREE_MARGIN を含む)。期間の無い一点の札・ごく短い札もこの長さで描く
 const BAR_MIN_PX = 2 * TREE_MARGIN + 10;
+// 左右にはみ出した札の終わりの日付を出すのに、名前のほかに見えていてほしい幅(px)
+const END_DATE_ROOM = 90;
+/** 札の端に出す日付。0 時ちょうどなら日付だけ、それ以外は分まで */
+const shortStamp = (stamp: string) => (stamp.endsWith(" 00:00:00") ? stamp.slice(0, -9) : stamp.replace(/:\d\d$/, ""));
 // プロットの札に乗せてから、プロットのカードを出すまでの間(ms)
 const PLOT_TIP_DELAY = 400;
 
@@ -634,8 +638,28 @@ export default function OverviewPage() {
     return () => element.removeEventListener("wheel", onWheel);
   }, [scrollRef, data]);
 
+  // 札の欄の見えている横の範囲(px)。左右にはみ出した札の端に、始まり・終わりの日付を出すのに使う
+  const [visible, setVisible] = useState({ left: 0, width: 0 });
+  const measureVisible = useCallback(() => {
+    const element = scrollRef.current;
+    if (element)
+      setVisible((v) =>
+        v.left === element.scrollLeft && v.width === element.clientWidth ? v : { left: element.scrollLeft, width: element.clientWidth },
+      );
+  }, [scrollRef]);
+  // 右の枠を開くと、縮尺は変えずに見える幅だけが狭まるので、大きさも測り直す
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    measureVisible();
+    const observer = new ResizeObserver(measureVisible);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [scrollRef, measureVisible, data]);
+
   const onScroll = () => {
     const element = scrollRef.current;
+    measureVisible();
     if (!element || box.viewport === 0) return;
     setScreen(Math.floor(element.scrollLeft / box.viewport));
   };
@@ -1137,10 +1161,9 @@ export default function OverviewPage() {
   ];
   const eventTip = (event: OverviewEvent) => (parentIds.has(event.id) ? [T.overview.arc, ...eventLines(event)] : eventLines(event));
 
-  /** マウスを乗せたプロットの札に出すカード。プロットの行(溜めた変更を当てた値)を、名前と値の並びと本文で出す */
+  /** マウスを乗せたプロットの札に出すカード。プロットの行(溜めた変更を当てた値)を、名前と値の並びと本文で出す。親子は札の線で見えるので出さない */
   const renderPlotCard = (plot: OverviewPlot) => {
     const characterList = (ids: number[]) => ids.map((id) => names.get(id) ?? `#${id}`).join(", ");
-    const plotList = (ids: number[]) => ids.map((id) => T.nameId(plotById.get(id)?.name, id)).join(", ");
     const props: [string, string | null][] = [
       [T.overview.card.period, T.span(plot.start, plot.end) || plot.start],
       [T.overview.card.story, storyLabel(plot.story_id)],
@@ -1154,8 +1177,6 @@ export default function OverviewPage() {
       [T.overview.plotCharacters, characterList(plot.character_ids)],
       [T.overview.plotMentioned, characterList(plot.mentioned_character_ids)],
       [T.overview.card.groups, plot.social_group_ids.map(groupLabel).join(", ")],
-      [T.overview.card.parents, plotList(plot.parent_plot_ids)],
-      [T.overview.card.children, plotList(childIds.get(plot.id) ?? [])],
     ];
     return (
       <div className="overview-plot-card">
@@ -1229,10 +1250,38 @@ export default function OverviewPage() {
       <span className="timeline-target"> → {T.span(range.start, range.end) || range.start}</span>
     );
 
+    /**
+     * 札の帯が見えている所の左右からはみ出していれば、はみ出した側の日付。始まりは名前の前(見えている所の左端)に、
+     * 終わりは見えている所の右端に出す。label は名前の長さで、終わりは名前と重ならないだけの幅が見えているときだけ出す
+     */
+    const clippedDates = (start: string, end: string | null, at: number, bar: number, label: number) => {
+      if (visible.width === 0) return { start: null, end: null };
+      const [from, to] = [at + TREE_MARGIN, at + bar - TREE_MARGIN];
+      const right = visible.left + visible.width;
+      const shown = Math.min(to, right) - Math.max(from, visible.left);
+      return {
+        start: from < visible.left ? shortStamp(start) : null,
+        end: end !== null && to > right && shown > label + END_DATE_ROOM ? shortStamp(end) : null,
+        // 終わりの日付を置く、札の右端から見えている所の右端までの長さ
+        endInset: to - right,
+      };
+    };
+    const startDate = (date: string | null) => date && <span className="overview-date start">{date}</span>;
+    const endDate = (dates: { end: string | null; endInset?: number }) =>
+      dates.end && (
+        <span className="overview-date end" style={{ right: (dates.endInset ?? 0) + 4 }}>
+          {dates.end}
+        </span>
+      );
+
     const renderPlot = (plot: OverviewPlot, at: number, bar: number, lane: number) => {
       const preview = dragPreview(plot.id, plot);
       const dragging = drag?.id === plot.id;
       const [shownAt, shownBar] = preview ? [preview.at, preview.bar] : [at, bar];
+      const outside = labelOutside(shownBar, plotMinLength(plot));
+      const dates = outside
+        ? { start: null, end: null }
+        : clippedDates(preview?.range.start ?? plot.start, preview ? preview.range.end : plot.end, shownAt, shownBar, plotMinLength(plot));
       return (
         <div
           key={plotKey(plot.id)}
@@ -1242,7 +1291,7 @@ export default function OverviewPage() {
             "overview-plot",
             plot.episode_posted ? "posted" : plot.episode_written ? "unposted" : "",
             plot.end ? "" : "point",
-            labelOutside(shownBar, plotMinLength(plot)) ? "outside" : "",
+            outside ? "outside" : "",
             plot.in_story ? "" : "overview-other-plot",
             plotEdit?.id === plot.id ? "selected" : "",
             related.has(plotKey(plot.id)) ? "related" : "",
@@ -1269,23 +1318,29 @@ export default function OverviewPage() {
             <Ports />
           </span>
           <span className="timeline-text" style={textStyle(shownBar, PLOT_LABEL_MAX)}>
+            {startDate(dates.start)}
             <span className="overview-id">pl{plot.id}</span>
             {plot.name}
             {preview && target(preview.range)}
             {dropHint(plot.id)}
           </span>
+          {endDate(dates)}
         </div>
       );
     };
 
-    const renderEvent = (event: OverviewEvent, at: number, bar: number, lane: number) => (
+    const renderEvent = (event: OverviewEvent, at: number, bar: number, lane: number) => {
+      const label = labelLength(eventKey(event.id), event.name, EVENT_LABEL_MAX);
+      const outside = labelOutside(bar, label);
+      const dates = outside ? { start: null, end: null } : clippedDates(event.start, event.end, at, bar, label);
+      return (
       <div
         key={eventKey(event.id)}
         className={[
           "timeline-item",
           "overview-event",
           event.end ? "" : "point",
-          labelOutside(bar, labelLength(eventKey(event.id), event.name, EVENT_LABEL_MAX)) ? "outside" : "",
+          outside ? "outside" : "",
           selected?.id === event.id ? "selected" : "",
           related.has(eventKey(event.id)) ? "related" : "",
         ].join(" ")}
@@ -1303,11 +1358,14 @@ export default function OverviewPage() {
         }}
       >
         <span className="timeline-text" style={textStyle(bar, EVENT_LABEL_MAX)}>
+          {startDate(dates.start)}
           <span className="overview-id">ev{event.id}</span>
           {event.name}
         </span>
+        {endDate(dates)}
       </div>
-    );
+      );
+    };
 
     /**
      * 足すプロットの仮の札。枠の始まり・終わりの所に、押した行に置く。掴んで横に動かすと時刻、左端・右端を掴むと期間が変わり、枠の時刻にも入る。
