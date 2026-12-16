@@ -60,7 +60,7 @@ class CharacterBirthMaterial(Material):
     plot_text: str | None = None
 
 
-def _born_location(born_location: BirthLocationMaterial | None) -> dict[str, Any] | None:
+def born_location_for_prompt(born_location: BirthLocationMaterial | None) -> dict[str, Any] | None:
     if born_location is None:
         return None
     return {
@@ -109,7 +109,7 @@ class CharacterBirthMaterialSerialized(CharacterBirthMaterial):
     def _for_prompt(self) -> dict[str, Any]:
         return {
             "現在の時刻": str(self.time),
-            "出身": _born_location(self.born_location),
+            "出身": born_location_for_prompt(self.born_location),
             "この場所・時刻に関連する筋書き": "\n\n".join(story.text for story in self.stories if story.text) or None,
             "この時刻より後に始まる設定(まだ無い)": later_ideas_for_prompt(self.later_ideas),
             "体現する要素": self.element,
@@ -158,7 +158,7 @@ class CharacterNameMaterialSerialized(CharacterNameMaterial):
             "決まっている名字": self.parameters.family_name if self.parameters else None,
             "ミーム": self.memes,
             "行動原理": self.principle,
-            "居場所": _born_location(self.born_location),
+            "居場所": born_location_for_prompt(self.born_location),
             "同じ場所にいる人物・対象の名": self.avoided_names,
             "作者が付けたい名": self.hint_name,
         }
@@ -238,7 +238,6 @@ class PersonContentDraft(BaseModel):
     sex: str = Field(description="性別。「男」「女」に限らない")
     height: float = Field(gt=0, description="背丈(cm)")
     build: str = Field(description="体格。1文")
-    outfit: str = Field(description="装い。ふだんの身なりと、人目に見える持ち物・傷・印を1文で。人に隠している物・印は書かない")
     first_person: str = Field(description="一人称")
     second_person: str = Field(description="二人称。この人物が相手を呼ぶときの言葉")
     third_person: str = Field(description="三人称。この人物が他者に付ける呼び方(敬称)")
@@ -252,7 +251,7 @@ class PersonContentDraft(BaseModel):
     def _age(cls, value: Any) -> Any:
         return _not_negative(value)
 
-    @field_validator("text", "principle", "sex", "build", "outfit", "first_person", "second_person", "third_person",
+    @field_validator("text", "principle", "sex", "build", "first_person", "second_person", "third_person",
                      "tone", "dialect")
     @classmethod
     def _stripped(cls, value: str) -> str:
@@ -387,14 +386,24 @@ class CharacterWriting(Material):
     histories: list[CharacterHistoryRow]
 
 
+class WornCreation(Material):
+    """生んだ人物に足す装いの物一つ(種別「装い」のスキル)。"""
+
+    name: str
+    # スキルの本文(作者だけが読む由来)
+    text: str
+    # 身に着けた(跡を負った)時からの姿の行
+    history: CharacterSkillHistoryRow
+
+
 class CharacterCreation(Material):
     """生んだ人物・対象として足す値。"""
 
     name: str
     kind: str
     writing: CharacterWriting
-    # 生んだ時刻からの装い(装いのスキルの来歴の行)。人物以外・装いの無い人物は空
-    outfit: CharacterSkillHistoryRow | None = None
+    # 装いの物(人目に見える跡と身に着けている物)。人物以外は空
+    worn: list["WornCreation"] = []
     main_character: bool
     parameters: CharacterParameterValues
     birth: Stamp

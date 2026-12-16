@@ -14,6 +14,40 @@ NAME_CANDIDATE_COUNT = 10
 # 人物の名の元にする意味の語を AI に挙げさせる数。この中からサイコロで `NAME_MEANING_PICK_RANGE` 個選ぶ
 NAME_MEANING_COUNT = 10
 NAME_MEANING_PICK_RANGE = (1, 2)
+# data_access_logic/character/looks
+# 体に残る跡(傷・欠損・歪み)の数の重み。部位・跡の形はサイコロで決め、由来は AI に候補を出させてサイコロで選ぶ
+MARK_COUNT_WEIGHTS = {0: 6, 1: 3, 2: 1}
+MARK_KIND_WEIGHTS = {"傷跡": 5, "欠損": 2, "歪み・こわばり": 2}
+# (部位, 左右がある, ふだん服に隠れる)。欠損は失いうる部位だけから選ぶ
+MARK_PARTS = (
+    ("額", False, False), ("眉", True, False), ("まぶた", True, False), ("頬", True, False), ("鼻筋", False, False),
+    ("唇", False, False), ("顎", False, False), ("耳", True, False), ("首筋", True, False), ("喉", False, False),
+    ("肩", True, True), ("上腕", True, True), ("肘", True, True), ("前腕", True, False), ("手首", True, False),
+    ("手の甲", True, False), ("手のひら", True, False), ("指", True, False), ("胸", False, True), ("脇腹", True, True),
+    ("腹", False, True), ("背", False, True), ("腰", False, True), ("太腿", True, True), ("膝", True, True),
+    ("脛", True, True), ("足首", True, False), ("足の甲", True, True), ("頭皮", False, False),
+)
+LOST_PARTS = (
+    ("指先", True, False), ("指一本", True, False), ("指二本", True, False), ("耳の一部", True, False),
+    ("片目", True, False), ("歯", False, False), ("鼻先", False, False), ("手首から先", True, False),
+    ("肘から先", True, False), ("足の指", True, True), ("膝から下", True, False), ("髪の一部(頭皮ごと)", False, False),
+)
+# 跡の由来の種類。AI はこの中から互いに違う種類で候補を出す
+MARK_CAUSES = (
+    "戦場", "決闘・喧嘩", "獣・狩り", "仕事の道具・事故", "火・熱・薬品", "水・寒さ", "転落・落馬・崩落",
+    "病・毒", "刑罰・拷問・私刑", "手当て・外科の跡", "儀礼・誓い・自ら付けた", "子どもの頃の遊び・いたずら",
+    "生まれつき・お産", "家の中の暴力",
+)
+MARK_ORIGIN_CANDIDATE_COUNT = 10
+# 装いの由来の種類。AI はこの中から互いに違う種類で候補を出す
+OUTFIT_SOURCES = (
+    "生業の必要", "気候・土地", "身分・掟(着てよい物・いけない物)", "信仰・まじない", "形見・贈り物",
+    "昔の所属・仕事の名残", "懐具合(繕い・古着・借り物)", "土地の素材・染め・職人", "体・跡への配慮",
+    "見せたい自分・好み", "家・一族の印", "旅・よその土地で得た物", "この時代・この町の流行と、それへの反発",
+)
+OUTFIT_CANDIDATE_COUNT = 10
+# 装いの候補一つが持つ物(身に着けている物・人目に見える持ち物)の数
+WORN_ITEM_RANGE = (2, 4)
 
 NON_PERSON_KINDS = ("国", "組織", "商会", "氏族", "集団", "物")
 

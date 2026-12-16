@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """人物・人物以外の対象(国・組織・集団・物)を一件生む。中身(説明・年齢・口調)→ 関係する設定と世界との食い違いの検め
-(`consistency.py`)→ 名付け(`naming.py`)、の順に AI に決めさせる。
+(`consistency.py`)→ 人物なら体の跡と装い(`looks.py`)→ 名付け(`naming.py`)、の順に AI に決めさせる。
 
 名前は中身が決まったあとに、その内容と居場所から候補を出させ、同じ場所・世界にいる人物・対象の名を避けてサイコロで選ぶ。
 
@@ -25,9 +25,10 @@ from data_access_logic.character.form import CharacterForm, CharacterParameterFo
 from data_access_logic.character.generator_models import (
     BirthLocationMaterial, BirthSources, CharacterBirthMaterialSerialized, CharacterContent, CharacterCreation,
     CharacterNameMaterialSerialized, CharacterWriting, CompletionTarget, HistoryItemDraft, NearbyCharacter, NonPersonContentDraft,
-    PersonContentDraft, PersonNameDraft, StoryElementsDraft, StoryElementsRequestSerialized,
+    PersonContentDraft, PersonNameDraft, StoryElementsDraft, StoryElementsRequestSerialized, WornCreation,
 )
 from data_access_logic.character.histories import add_history, histories_at
+from data_access_logic.character.looks import Looks, LooksMaterial, looks
 from data_access_logic.character.models import CharacterParameterValues
 from data_access_logic.character.naming import named
 from data_access_logic.character.parameters import overlay, parameter_row, parameters_at
@@ -277,6 +278,11 @@ def character_creation(
     person = material.person
     parameters = decided.parameters
     fixed = reconciled(ai, material, decided.kind, decided.age, decided.content, ideas)
+    chosen = (looks(ai, rng, LooksMaterial(
+        time=material.time, age=decided.age, sex=parameters.sex, height=parameters.height, build=parameters.build,
+        text=fixed.text, history=list(fixed.history), born_location=material.born_location, hint_text=material.hint_text,
+    )) if person else Looks(marks=[]))
+    fixed = Reconciled(text=fixed.text, principle=fixed.principle, history=[*fixed.history, *chosen.history()])
     draft = named(ai, rng, CharacterNameMaterialSerialized(
         kind=decided.kind, text=fixed.text, age=decided.age, parameters=parameters if person else None,
         born_location=material.born_location, memes=[drawn.text for drawn in material.memes],
@@ -289,10 +295,12 @@ def character_creation(
         parameters.family_name = parameters.family_name or draft.family_name or None
 
     writing = _writing(fixed, material.memes, material.time, decided.age, name)
-    # 装いは列で持たず、来歴の行を一つ持つ装いのスキルで持つ。いつから身に着けているかは分からないので、生んだ年の年だけにする
-    # (生んだ時刻にすると、人物には「ついさっき」身に着けた物に見える。`character/time_sense.py`)
-    outfit = (CharacterSkillHistoryRow(start=Stamp(material.time.year), description=decided.content.outfit)
-              if isinstance(decided.content, PersonContentDraft) and decided.content.outfit else None)
+    # 装いは列で持たず、来歴の行を一つ持つ装いのスキルで物ごとに持つ。身に着けた時が分からない物は生んだ年の年だけにする
+    # (生んだ時刻にすると、人物には「ついさっき」身に着けた物に見える。`character/time_sense.py`)。跡は負った年から
+    born_year = material.time.year - decided.age
+    worn = [WornCreation(name=thing.name, text=fill_name_placeholder(thing.origin, name), history=CharacterSkillHistoryRow(
+        start=Stamp(born_year + thing.age if thing.age is not None else material.time.year),
+        description=fill_name_placeholder(thing.look, name))) for thing in chosen.worn()]
 
     location_label = (f"{material.born_location.name}(id={material.born_location.id})" if material.born_location else "不明")
     logger.info(f"{material.time} 生成: {name} 種別={decided.kind} 出自={location_label} 年齢={decided.age}\n"
@@ -302,7 +310,7 @@ def character_creation(
         name=name,
         kind=decided.kind,
         writing=writing,
-        outfit=outfit,
+        worn=worn,
         main_character=bool(form and form.main_character),
         parameters=parameters,
         birth=Stamp(material.time.year - decided.age),
@@ -327,9 +335,9 @@ def save_character(s: Session, creation: CharacterCreation) -> Character:
     record.histories = replaced_histories([], creation.writing.histories, CharacterHistory, owner=record)
     s.add(record)
     s.flush()
-    if creation.outfit is not None:
-        s.add(CharacterSkill(character_id=record.id, kind=OUTFIT_KIND, name=creation.outfit.description, text="",
-                             histories=replaced_histories([], [creation.outfit], CharacterSkillHistory, owner=record)))
+    for thing in creation.worn:
+        s.add(CharacterSkill(character_id=record.id, kind=OUTFIT_KIND, name=thing.name, text=thing.text,
+                             histories=replaced_histories([], [thing.history], CharacterSkillHistory, owner=record)))
     if creation.born_location_id is not None:
         s.add(CharacterLocation(character_id=record.id, location_id=creation.born_location_id,
                                 start=record.start, end=record.end))
