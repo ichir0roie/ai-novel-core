@@ -114,10 +114,10 @@ def test_looks_wears_visible_marks_and_keeps_covered_ones_in_history():
         WornItemDraft(name="", look="名の無い物", origin="捨てる"),
     ]))
 
-    # 見える跡と身に着けている物は装いの物に、服に隠れる跡は来歴に見え方ごと置く
+    # 見える跡と身に着けている物は装いの物に置き、どの跡も来歴にどこにどう残ったかを添える
     assert [(thing.name, thing.look, thing.origin, thing.age) for thing in chosen.worn()] == [
         ("額の傷跡", "額に白い筋", "石垣から落ちた。", 8), ("母の帯", "色の褪せた藍の帯", "亡くした母の形見", None)]
-    assert [(item.age, item.text) for item in chosen.history()] == [(8, "石垣から落ちた。"), (20, "鞭打たれた。背に鞭の跡")]
+    assert [(item.age, item.text) for item in chosen.history()] == [(8, "石垣から落ちた。額に白い筋"), (20, "鞭打たれた。背に鞭の跡")]
 
 
 def test_looks_runs_marks_then_outfit():

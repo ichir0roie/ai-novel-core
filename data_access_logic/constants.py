@@ -35,7 +35,7 @@ OUTFIT_SOURCES = (
 )
 OUTFIT_CANDIDATE_COUNT = 10
 # 装いの候補一つが持つ物(身に着けている物・人目に見える持ち物)の数
-WORN_ITEM_RANGE = (2, 4)
+WORN_ITEM_RANGE = (3, 5)
 
 NON_PERSON_KINDS = ("国", "組織", "商会", "氏族", "集団", "物")
 
