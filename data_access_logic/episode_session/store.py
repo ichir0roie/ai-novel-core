@@ -37,6 +37,8 @@ ANSWER_FIELDS = ("mode", "thought", "action", "speech", "aim")
 INTUITION = "直感"
 DELIBERATION = "熟考"
 MOVE_MODES = (INTUITION, DELIBERATION)
+# 熟考の手の thought の頭に書く、立ち止まる理由。どれにも当たらない手は直感にする
+DELIBERATION_REASONS = ("初めて", "難しい", "量る", "ぶつかる")
 TURN_KEYS = {"character_id", "time", "request", "witness_ids"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns"}
 OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "motivations"}
@@ -86,8 +88,14 @@ def _check_mode(answer: dict[str, str | None]) -> None:
     filled = [name for name in ("thought", "aim") if (answer.get(name) or "").strip()]
     if mode == INTUITION and filled:
         raise ValueError(f"直感の手に {'・'.join(filled)} は書かない(行動とセリフだけ。考えて決めた手なら熟考にする)")
-    if mode == DELIBERATION and not (answer.get("thought") or "").strip():
-        raise ValueError("熟考の手は thought に考えた筋と、相手がどう受け取るかの見込みを書く(考えずに動いた手なら直感にする)")
+    if mode == DELIBERATION:
+        thought = (answer.get("thought") or "").strip()
+        if not thought:
+            raise ValueError("熟考の手は thought に考えた筋と、相手がどう受け取るかの見込みを書く(考えずに動いた手なら直感にする)")
+        if not any(thought.startswith((f"{reason}:", f"{reason}：")) for reason in DELIBERATION_REASONS):
+            reasons = "・".join(f"「{reason}:」" for reason in DELIBERATION_REASONS)
+            raise ValueError(f"熟考の手は thought の頭に、立ち止まる理由を {reasons} のどれかで書く"
+                             "(どれにも当たらない、いつものこと・簡単なことなら直感にする)")
 
 
 class SessionStore:

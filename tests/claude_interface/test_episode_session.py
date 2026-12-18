@@ -700,7 +700,7 @@ def test_session_turns():
     with pytest.raises(ValueError, match="まだ番が来ていない"):
         session.answer(hanako_turn, {"mode": "直感", "action": "手を振り返す"})
 
-    session.answer(taro_turn, {"mode": "熟考", "thought": "久しぶりだ", "action": "手を振る", "speech": "よう"})
+    session.answer(taro_turn, {"mode": "熟考", "thought": "初めて:久しぶりだ", "action": "手を振る", "speech": "よう"})
     assert session.turn(HANAKO)["status"] == "turn"
     with pytest.raises(ValueError, match="action が空"):
         session.answer(hanako_turn, {"mode": "直感", "speech": "おう"})
@@ -719,13 +719,13 @@ def test_session_turns():
 def test_answers_are_written_one_file_per_record():
     session = _staged()
     [turn] = session.add({"witness_ids": [], "turns": [{"character_id": TARO, "request": "一手"}]})
-    session.answer(turn.id, {"mode": "熟考", "thought": "見ておきたい", "action": "見上げる", "aim": "空を見る"})
+    session.answer(turn.id, {"mode": "熟考", "thought": "初めて:見ておきたい", "action": "見上げる", "aim": "空を見る"})
 
     # 行のファイルは語り部だけが書き、一手は行ごとのファイルに入る(同時に動く人物役が書き合わない)
     rows = json.loads((session.dir / "session.json").read_text(encoding="utf-8"))["records"]
     assert rows[0]["action"] is None
     assert json.loads((session.dir / "answers" / f"{turn.id}.json").read_text(encoding="utf-8")) == {
-        "mode": "熟考", "thought": "見ておきたい", "action": "見上げる", "speech": None, "aim": "空を見る"}
+        "mode": "熟考", "thought": "初めて:見ておきたい", "action": "見上げる", "speech": None, "aim": "空を見る"}
     assert session.load().records[0].action == "見上げる"
 
 
@@ -743,7 +743,10 @@ def test_answer_checks_the_mode():
     # 熟考の手は内心を持つ
     with pytest.raises(ValueError, match="熟考の手は thought に"):
         session.answer(second, {"mode": "熟考", "action": "考えこむ"})
-    session.answer(second, {"mode": "熟考", "thought": "雨が来る前に帰るか。花子は待っているだろう", "action": "歩き出す"})
+    # 熟考の手は、立ち止まる理由を頭に書く
+    with pytest.raises(ValueError, match="立ち止まる理由"):
+        session.answer(second, {"mode": "熟考", "thought": "雨が来る前に帰るか", "action": "歩き出す"})
+    session.answer(second, {"mode": "熟考", "thought": "量る:雨が来る前に帰るか。花子は待っているだろう", "action": "歩き出す"})
 
     assert [played["mode"] for played in session.played(TARO)] == ["直感", "熟考"]
     assert [record.mode for record in session.load().records] == ["直感", "熟考", None]
@@ -769,7 +772,7 @@ def test_narration_and_moves_reach_the_witnesses_once():
     # 語りの行は手番に数えず、見聞きする人物の番に届く
     assert session.turn(TARO)["record"] == {"id": taro_turn, "いま": {"日付": "4月1日", "時間帯": "昼", "時刻": "12時ごろ"},
                                             "seen": ["市に鐘が鳴った"], "request": "鐘を聞いての一手"}
-    session.answer(taro_turn, {"mode": "熟考", "thought": "花子だ", "action": "手を振る", "speech": "よう", "aim": "気づかせる"})
+    session.answer(taro_turn, {"mode": "熟考", "thought": "初めて:花子だ", "action": "手を振る", "speech": "よう", "aim": "気づかせる"})
     [hanako_turn] = _ids(session.add({"witness_ids": [TARO], "turns": [{"character_id": HANAKO, "request": "返事"}]}))
     # ほかの人物の一手は行動とセリフだけが名前付きで届き、内心・狙いは届かない
     assert session.turn(HANAKO)["record"]["seen"] == ["市に鐘が鳴った", "テスト太郎: 手を振る「よう」"]
@@ -833,9 +836,9 @@ def test_moves_returns_the_moves_without_the_requests():
 
     # 待たずに、埋まっていない行を返す
     assert episode_session.moves(session, narration - 1) == {"answers": [], "pending": [taro_turn, hanako_turn]}
-    session.answer(taro_turn, {"mode": "熟考", "thought": "鐘だ", "action": "見上げる"})
+    session.answer(taro_turn, {"mode": "熟考", "thought": "初めて:鐘だ", "action": "見上げる"})
     assert episode_session.moves(session, narration - 1) == {
-        "answers": [{"id": taro_turn, "character": "テスト太郎", "mode": "熟考", "thought": "鐘だ", "action": "見上げる", "speech": None,
+        "answers": [{"id": taro_turn, "character": "テスト太郎", "mode": "熟考", "thought": "初めて:鐘だ", "action": "見上げる", "speech": None,
                      "aim": None}],
         "pending": [hanako_turn]}
     assert episode_session.moves(session, taro_turn)["answers"] == []
@@ -1004,7 +1007,7 @@ def test_clear_from_a_record_replays_from_there():
     first, second, third = _ids(session.add({"witness_ids": [], "turns": [
         {"character_id": TARO, "request": "市に着いた"}, {"character_id": HANAKO, "request": "太郎が来た"},
         {"character_id": TARO, "request": "花子が笑った"}]}))
-    session.answer(first, {"mode": "熟考", "thought": "混んでいる", "action": "辺りを見回す", "speech": "さて"})
+    session.answer(first, {"mode": "熟考", "thought": "初めて:混んでいる", "action": "辺りを見回す", "speech": "さて"})
     session.answer(second, {"mode": "直感", "action": "笑う"})
 
     assert session.clear(second) == 2
@@ -1012,7 +1015,7 @@ def test_clear_from_a_record_replays_from_there():
     assert not (session.dir / "answers" / f"{second}.json").exists()
     # 起こし直した人物役は、残った自分の手番だけを読む(時刻とほかの人物の行は入らない)
     assert session.played(TARO) == [{
-        "id": first, "seen": [], "request": "市に着いた", "mode": "熟考", "thought": "混んでいる", "action": "辺りを見回す", "speech": "さて",
+        "id": first, "seen": [], "request": "市に着いた", "mode": "熟考", "thought": "初めて:混んでいる", "action": "辺りを見回す", "speech": "さて",
         "aim": None}]
     assert session.played(HANAKO) == []
     with pytest.raises(ValueError, match="セッションの行でない"):
