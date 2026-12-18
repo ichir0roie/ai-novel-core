@@ -26,7 +26,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from data_access_logic.episode_session.store import ANSWER_FIELDS, Record, SessionStore
+from data_access_logic.episode_session.store import ANSWER_FIELDS, MOVE_MODES, Record, SessionStore
 from data_access_logic.logs import configure_logging
 
 
@@ -212,6 +212,8 @@ def main() -> None:
     answer = commands.add_parser("answer", help="自分の番の行に一手を入れる")
     answer.add_argument("--episode", type=int, required=True)
     answer.add_argument("--record", type=int, required=True)
+    answer.add_argument("--mode", required=True, choices=MOVE_MODES,
+                        help="直感(いつものこと・簡単なこと・とっさ。内心と狙いを書かない)か熟考(新しいこと・難しいこと。内心を書く)")
     answer.add_argument("--action", required=True)
     answer.add_argument("--thought")
     answer.add_argument("--speech")
@@ -323,8 +325,8 @@ def run(args: argparse.Namespace) -> Any:
             return read_turn(SessionStore(args.episode), args.character, args.record, _TURN_OPEN_SECONDS)
         case "answer":
             store = SessionStore(args.episode)
-            record = store.answer(args.record, {"thought": args.thought, "action": args.action, "speech": args.speech,
-                                                "aim": args.aim})
+            record = store.answer(args.record, {"mode": args.mode, "thought": args.thought, "action": args.action,
+                                                "speech": args.speech, "aim": args.aim})
             return _answer(record, store.load().cast)
         case "appearance":
             return call("character.read_appearance.ReadAppearance",

@@ -31,7 +31,12 @@ ROOT = Path(__file__).resolve().parents[2] / ".cache" / "episode_session"
 CHARACTER = "人物"
 NARRATION = "語り"
 
-ANSWER_FIELDS = ("thought", "action", "speech", "aim")
+ANSWER_FIELDS = ("mode", "thought", "action", "speech", "aim")
+# 一手の種類。直感は繰り返し・いつものこと・簡単なこと・とっさの手で、行動とセリフだけを持つ。熟考は新しいこと・難しいことで、
+# 内心(考えた筋と相手の受け取り方の見込み)を持つ。本文に起こすとき、心の声にするのは熟考の手だけ
+INTUITION = "直感"
+DELIBERATION = "熟考"
+MOVE_MODES = (INTUITION, DELIBERATION)
 TURN_KEYS = {"character_id", "time", "request", "witness_ids"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns"}
 OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "motivations"}
@@ -51,6 +56,8 @@ class Record:
     character_id: int | None = None
     # 前の手番と同時に動く手番
     simultaneous: bool = False
+    # 一手の種類(`MOVE_MODES`)。種類を持つ前に入った一手は None
+    mode: str | None = None
     thought: str | None = None
     action: str | None = None
     speech: str | None = None
@@ -69,6 +76,18 @@ class SessionState:
     # 消した行の id を使い直さない(止めた人物役が古い行の id に一手を入れないように)
     next_id: int = 1
     records: list[Record] = field(default_factory=list)
+
+
+
+def _check_mode(answer: dict[str, str | None]) -> None:
+    mode = answer.get("mode")
+    if mode not in MOVE_MODES:
+        raise ValueError(f"mode は {'か'.join(MOVE_MODES)}(いま: {mode!r})")
+    filled = [name for name in ("thought", "aim") if (answer.get(name) or "").strip()]
+    if mode == INTUITION and filled:
+        raise ValueError(f"直感の手に {'・'.join(filled)} は書かない(行動とセリフだけ。考えて決めた手なら熟考にする)")
+    if mode == DELIBERATION and not (answer.get("thought") or "").strip():
+        raise ValueError("熟考の手は thought に考えた筋と、相手がどう受け取るかの見込みを書く(考えずに動いた手なら直感にする)")
 
 
 class SessionStore:
@@ -195,9 +214,10 @@ class SessionStore:
                                              "request": own.request}}
 
     def answer(self, record_id: int, answer: dict[str, str | None]) -> Record:
-        """人物役が、自分の番の要求の行に一手(内心・行動・セリフ・狙い)を入れる。"""
+        """人物役が、自分の番の要求の行に一手(種類・内心・行動・セリフ・狙い)を入れる。"""
         if not (answer.get("action") or "").strip():
             raise ValueError("action が空(動かないときも「なし」などと書く)")
+        _check_mode(answer)
         session = self.load()
         record = next((record for record in session.records if record.id == record_id), None)
         if record is None:
@@ -225,7 +245,8 @@ class SessionStore:
     def text(self) -> str:
         """本文の材料で設定と照らす語を挙げる元(`episode/brief.py`)。行の要求・語りと一手を手番の順に並べたもの。"""
         return "\n".join(text for record in self.load().records
-                         for text in (record.request, *(getattr(record, name) for name in ANSWER_FIELDS)) if text)
+                         for text in (record.request, *(getattr(record, name) for name in ANSWER_FIELDS if name != "mode"))
+                         if text)
 
     def actor_time(self, character_id: int) -> str | None:
         """人物役がいる時刻。その人物の時刻の入った一番新しい手番の行の時刻(無ければ None。話の時刻で読む)。"""
