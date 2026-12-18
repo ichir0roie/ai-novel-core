@@ -219,7 +219,7 @@ def main() -> None:
 
     close = commands.add_parser(
         "close", help="演じ終えた話の、自分の差分を書く(JSON: histories・met(name・relation・history)・worn(name・description)・"
-                      "removed・moved_to・motivations(id・strength・text))")
+                      "removed・moved_to・habits(situation・partner・text・replaces)・motivations(id・strength・text))")
     close.add_argument("--episode", type=int, required=True)
     close.add_argument("--character", type=int, required=True)
     close.add_argument("--outcome", required=True, help="差分の JSON の文字列")

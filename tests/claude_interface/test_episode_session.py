@@ -10,10 +10,12 @@ from ai.claude_code import ai_client
 from data_access_logic import constants
 from data_access_logic.character.commit_character import CommitCharacter
 from data_access_logic.character.commit_character_motivation import CommitCharacterMotivation
+from data_access_logic.character.commit_character_nuance import CommitCharacterNuance
 from data_access_logic.character.commit_character_relation import CommitCharacterRelation
 from data_access_logic.character.delete_character import DeleteCharacter
 from data_access_logic.character.form import (
-    CharacterCreateForm, CharacterMotivationCreateForm, CharacterRelationCreateForm, CharacterRelationUpdateForm,
+    CharacterCreateForm, CharacterMotivationCreateForm, CharacterNuanceCreateForm, CharacterRelationCreateForm,
+    CharacterRelationUpdateForm,
     CharacterSkillCreateForm, CharacterUpdateForm, KnowledgeChange, KnowledgeForm,
 )
 from data_access_logic.character.read_appearance import ReadAppearance
@@ -44,7 +46,7 @@ from data_access_logic.idea.record import IdeaHistoryRow
 from data_access_logic.idea.update_idea import UpdateIdea
 from data_access_logic.knowers import KnowerRow
 from db.schema import (
-    PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterRelation, Episode, Event,
+    PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterNuance, CharacterRelation, Episode, Event,
     EventCharacter, Idea, IdeaHistory, Stamp, get_env_session,
 )
 from tool import episode_session
@@ -855,6 +857,41 @@ def test_apply_writes_the_actors_outcomes(world, mock_ai, monkeypatch: pytest.Mo
     with get_env_session() as s:
         assert s.scalars(select(CharacterHistory).where(
             CharacterHistory.character_id == taro, CharacterHistory.description == "市で花子に声をかけた")).one()
+
+
+def test_close_and_apply_write_the_actors_habits(world, mock_ai, shown, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
+    taro, hanako = world.character_ids
+    old = shown(CommitCharacterNuance(CharacterNuanceCreateForm(
+        character_id=taro, situation="花子に頼むとき", target_character_id=hanako, text="長々と前置きする")))["id"]
+    session = SessionStore(world.episode_id)
+    episode_session.stage(session)
+    [turn] = session.add({"witness_ids": [hanako], "turns": [{"character_id": taro, "request": "頼む"}]})
+    session.answer(turn.id, {"action": "目で合図する", "speech": "頼む"})
+    with pytest.raises(ValueError, match="登場人物でない"):
+        session.close(taro, {"habits": [{"situation": "s", "partner": "話に出ない人", "text": "t", "replaces": None}]})
+    with pytest.raises(ValueError, match="知らない欄"):
+        session.close(taro, {"habits": [{"scene": "s", "text": "t"}]})
+
+    outcome = session.close(taro, {"habits": [
+        {"situation": "花子に頼むとき", "partner": "テスト花子", "text": "目で合図するだけで済ませる", "replaces": old},
+        {"situation": "市を歩くとき", "partner": None, "text": "人波の端を選ぶ", "replaces": None}]})
+
+    # 名前で受けた相手は id に直し、癖の増減の形で持つ
+    assert "habits" not in outcome
+    assert outcome["nuance_changes"][0] == {
+        "character_id": taro, "kind": "癖", "situation": "花子に頼むとき", "target_character_id": hanako,
+        "text": "目で合図するだけで済ませる", "replaces_nuance_id": old}
+    applied = episode_session.apply(session)
+
+    assert sorted(applied["nuances"]) == [
+        "テスト太郎: 市を歩くとき → 人波の端を選ぶ", "テスト太郎: 花子に頼むとき → 目で合図するだけで済ませる"]
+    time = Stamp.parse("1200/04/01 12:00:01")
+    with get_env_session() as s:
+        rows = {row.text: row for row in s.scalars(select(CharacterNuance).where(CharacterNuance.character_id == taro))}
+        # 変わった癖は前の行を話の差分の時刻で終え、変わった後の行を足す
+        assert rows["長々と前置きする"].end == time
+        assert (rows["目で合図するだけで済ませる"].start, rows["目で合図するだけで済ませる"].target_character_id) == (time, hanako)
 
 
 def _motivate(shown, character_id: int, start: str, strength: int, text: str, end: str | None = None) -> int:

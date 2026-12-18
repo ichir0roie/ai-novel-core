@@ -52,7 +52,7 @@ def test_rejects_habit_without_situation_and_belief_with_situation(world):
 
 def test_knowledge_gives_own_nuances_at_the_time(shown, world):
     taro, hanako = world.character_ids
-    _commit(character_id=taro, situation="礼を言われたとき", text="話をそらす")
+    habit = _commit(character_id=taro, situation="礼を言われたとき", text="話をそらす")
     _commit(character_id=taro, kind="思い込み", text="ただでくれる物には勘定がついている")
     _commit(character_id=taro, situation="先の話", text="まだ起きていない癖", start="1250/01/01")
     _commit(character_id=hanako, situation="花子の場面", text="花子の癖")
@@ -60,7 +60,8 @@ def test_knowledge_gives_own_nuances_at_the_time(shown, world):
     result = shown(ReadKnowledge(episode_id=world.episode_id, character_id=taro))
 
     me = result["自分"]
-    assert me["癖(場面ごとの振る舞い)"] == [{"場面": "礼を言われたとき", "振る舞い": "話をそらす"}]
+    # 話を締めるときに変わった癖を id で指せるよう、癖id を添える
+    assert me["癖(場面ごとの振る舞い)"] == [{"癖id": habit["id"], "場面": "礼を言われたとき", "振る舞い": "話をそらす"}]
     assert me["思い込み"] == ["ただでくれる物には勘定がついている"]
     # ほかの人物の癖は、知っている人物にも渡さない
     assert "花子の癖" not in str(result)

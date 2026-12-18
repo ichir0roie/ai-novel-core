@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from data_access_logic.character.time_sense import TimeSense
+from db.schema import NuanceKind
 from db.stamp import Calendar, Stamp, StampError, using_calendar
 
 ROOT = Path(__file__).resolve().parents[2] / ".cache" / "episode_session"
@@ -34,9 +35,10 @@ NARRATION = "語り"
 ANSWER_FIELDS = ("thought", "action", "speech", "aim")
 TURN_KEYS = {"character_id", "time", "request", "witness_ids"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns"}
-OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "motivations"}
+OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "habits", "motivations"}
 MET_KEYS = {"name", "relation", "history"}
 TIE_KEYS = {"name", "history"}
+HABIT_KEYS = {"situation", "partner", "text", "replaces"}
 MOTIVATION_KEYS = {"id", "strength", "text"}
 
 
@@ -236,6 +238,7 @@ class SessionStore:
         """人物役が、演じ終えた話の自分の差分を書く(`data_access_logic/episode/outcomes.py` の `CharacterOutcome` の形)。
         知り合った相手と、すでに関係のある相手(`ties`)は名前で受け、登場人物の id に直す。モチベーションの増減(`motivations`)は、本人の行の id(新しい思いは null)・
         強さ(果たした・消えたなら 0)・内容(強さが変わっただけなら null)で受け、人物モードの増減(`MotivationChange`)の形に直す。
+        身についた癖(`habits`)は、相手を名前(限らなければ null)・変わった前の癖を `knowledge` の癖id で受け、癖の増減(`NuanceChangeDraft`)の形に直す。
         書き直せば置き換わる。"""
         session = self.load()
         if character_id not in session.cast:
@@ -255,12 +258,23 @@ class SessionStore:
             if partner.get("name") not in ids:
                 raise ValueError(f"ties の相手「{partner.get('name')}」は登場人物でない。登場人物: {'・'.join(ids)}")
             ties.append({"character_id": ids[partner["name"]], "history": partner.get("history")})
+        habits = []
+        for habit in value.get("habits") or []:
+            _check_keys(habit, HABIT_KEYS, "habits の行")
+            partner = habit.get("partner")
+            if partner is not None and partner not in ids:
+                raise ValueError(f"habits の相手「{partner}」は登場人物でない。相手を限らない癖は null。登場人物: {'・'.join(ids)}")
+            habits.append({"character_id": character_id, "kind": NuanceKind.HABIT.value, "situation": habit.get("situation") or "",
+                           "target_character_id": None if partner is None else ids[partner], "text": habit.get("text") or "",
+                           "replaces_nuance_id": habit.get("replaces")})
         motivations = []
         for change in value.get("motivations") or []:
             _check_keys(change, MOTIVATION_KEYS, "motivations の行")
             motivations.append({"character_id": character_id, "motivation_id": change.get("id"),
                                 "strength": change.get("strength"), "text": change.get("text")})
-        outcome = {**value, "character_id": character_id, "met": met, "ties": ties, "motivations": motivations}
+        rest = {key: item for key, item in value.items() if key != "habits"}
+        outcome = {**rest, "character_id": character_id, "met": met, "ties": ties, "nuance_changes": habits,
+                   "motivations": motivations}
         _write(self._outcome_path(character_id), outcome)
         return outcome
 

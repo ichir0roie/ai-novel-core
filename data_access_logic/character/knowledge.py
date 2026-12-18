@@ -398,7 +398,7 @@ class KnowledgeSerialized(Material):
                 "口調": parameters.tone, "方言": parameters.dialect, "人物像": me.text, "ミーム": me.meme,
                 "行動原理": me.principle, "性格": personality_for_prompt(parameters),
                 "癖(場面ごとの振る舞い)": [
-                    {**({"相手": nuance.target.name} if nuance.target is not None else {}),
+                    {"癖id": nuance.id, **({"相手": nuance.target.name} if nuance.target is not None else {}),
                      "場面": nuance.situation, "振る舞い": nuance.text}
                     for nuance in me.nuances if nuance.kind == NuanceKind.HABIT],
                 "思い込み": [nuance.text for nuance in me.nuances if nuance.kind == NuanceKind.BELIEF],
