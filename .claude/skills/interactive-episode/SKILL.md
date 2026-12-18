@@ -141,6 +141,7 @@ description: 作者(ユーザ)が場面・出来事・指示を一つずつ出�
    - 手順・コマンドの使い方・材料の扱い: スキル・エージェントの定義
    - 入口・ツールの挙動: ソースコード
    - この話だけのこと: 直さない(一覧に「この話だけ」と書いて外す)
+   - 直し案は、まず指摘を起こした行・重なる行を消す・まとめる案から考え、足す案はそのあとにする(`CLAUDE.md` の「まず消して解決できないか」)
 2. **認めたものを直す**
    - db の書き方の行: `ReadWritingStyle` で今の行を読み、`style_preference.commit_style_preference.CommitStylePreference`(`{'style_preference': {'scope': …, 'text': …}}`。範囲の行の末尾に足す)か `style_preference.update_style_preference.UpdateStylePreference`(`{'style_preference': {'id': …, 'text': …}}`)で、一覧で見せた文のとおりに直す
    - スキル・エージェントの定義・ソースコード: `CLAUDE.md` の「実装からプルリクまで」の順(変えた所を示して確かめを受ける)
