@@ -93,7 +93,7 @@ def test_session_turn_tells_now_and_the_gap_since_the_last_turn(long_day):
          "days_per_week": 7, "month_names": []})))
     [first] = session.add({"witness_ids": [], "turns": [
         {"character_id": long_day.character_id, "time": "1592/03/15 10:00", "request": "門をくぐる"}]})
-    session.answer(first.id, {"mode": "直感", "action": "くぐる"})
+    session.answer(first.id, {"action": "くぐる"})
     [second] = session.add({"witness_ids": [], "turns": [
         {"character_id": long_day.character_id, "time": "1592/03/15 25:00", "request": "宿を探す"}]})
 

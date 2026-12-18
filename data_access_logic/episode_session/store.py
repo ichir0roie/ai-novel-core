@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from data_access_logic.character.time_sense import TimeSense
+from db.schema import NuanceKind
 from db.stamp import Calendar, Stamp, StampError, using_calendar
 
 ROOT = Path(__file__).resolve().parents[2] / ".cache" / "episode_session"
@@ -31,19 +32,13 @@ ROOT = Path(__file__).resolve().parents[2] / ".cache" / "episode_session"
 CHARACTER = "人物"
 NARRATION = "語り"
 
-ANSWER_FIELDS = ("mode", "thought", "action", "speech", "aim")
-# 一手の種類。直感は繰り返し・いつものこと・簡単なこと・とっさの手で、行動とセリフだけを持つ。熟考は新しいこと・難しいことで、
-# 内心(考えた筋と相手の受け取り方の見込み)を持つ。本文に起こすとき、心の声にするのは熟考の手だけ
-INTUITION = "直感"
-DELIBERATION = "熟考"
-MOVE_MODES = (INTUITION, DELIBERATION)
-# 熟考の手の thought の頭に書く、立ち止まる理由。どれにも当たらない手は直感にする
-DELIBERATION_REASONS = ("初めて", "難しい", "量る", "ぶつかる")
+ANSWER_FIELDS = ("thought", "action", "speech", "aim")
 TURN_KEYS = {"character_id", "time", "request", "witness_ids"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns"}
-OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "motivations"}
+OUTCOME_KEYS = {"histories", "met", "ties", "worn", "removed", "moved_to", "learned", "habits", "motivations"}
 MET_KEYS = {"name", "relation", "history"}
 TIE_KEYS = {"name", "history"}
+HABIT_KEYS = {"situation", "partner", "text", "replaces"}
 MOTIVATION_KEYS = {"id", "strength", "text"}
 
 
@@ -58,8 +53,6 @@ class Record:
     character_id: int | None = None
     # 前の手番と同時に動く手番
     simultaneous: bool = False
-    # 一手の種類(`MOVE_MODES`)。種類を持つ前に入った一手は None
-    mode: str | None = None
     thought: str | None = None
     action: str | None = None
     speech: str | None = None
@@ -78,24 +71,6 @@ class SessionState:
     # 消した行の id を使い直さない(止めた人物役が古い行の id に一手を入れないように)
     next_id: int = 1
     records: list[Record] = field(default_factory=list)
-
-
-
-def _check_mode(answer: dict[str, str | None]) -> None:
-    mode = answer.get("mode")
-    if mode not in MOVE_MODES:
-        raise ValueError(f"mode は {'か'.join(MOVE_MODES)}(いま: {mode!r})")
-    filled = [name for name in ("thought", "aim") if (answer.get(name) or "").strip()]
-    if mode == INTUITION and filled:
-        raise ValueError(f"直感の手に {'・'.join(filled)} は書かない(行動とセリフだけ。考えて決めた手なら熟考にする)")
-    if mode == DELIBERATION:
-        thought = (answer.get("thought") or "").strip()
-        if not thought:
-            raise ValueError("熟考の手は thought に考えた筋と、相手がどう受け取るかの見込みを書く(考えずに動いた手なら直感にする)")
-        if not any(thought.startswith((f"{reason}:", f"{reason}：")) for reason in DELIBERATION_REASONS):
-            reasons = "・".join(f"「{reason}:」" for reason in DELIBERATION_REASONS)
-            raise ValueError(f"熟考の手は thought の頭に、立ち止まる理由を {reasons} のどれかで書く"
-                             "(どれにも当たらない、いつものこと・簡単なことなら直感にする)")
 
 
 class SessionStore:
@@ -222,10 +197,9 @@ class SessionStore:
                                              "request": own.request}}
 
     def answer(self, record_id: int, answer: dict[str, str | None]) -> Record:
-        """人物役が、自分の番の要求の行に一手(種類・内心・行動・セリフ・狙い)を入れる。"""
+        """人物役が、自分の番の要求の行に一手(内心・行動・セリフ・狙い)を入れる。"""
         if not (answer.get("action") or "").strip():
             raise ValueError("action が空(動かないときも「なし」などと書く)")
-        _check_mode(answer)
         session = self.load()
         record = next((record for record in session.records if record.id == record_id), None)
         if record is None:
@@ -253,8 +227,7 @@ class SessionStore:
     def text(self) -> str:
         """本文の材料で設定と照らす語を挙げる元(`episode/brief.py`)。行の要求・語りと一手を手番の順に並べたもの。"""
         return "\n".join(text for record in self.load().records
-                         for text in (record.request, *(getattr(record, name) for name in ANSWER_FIELDS if name != "mode"))
-                         if text)
+                         for text in (record.request, *(getattr(record, name) for name in ANSWER_FIELDS)) if text)
 
     def actor_time(self, character_id: int) -> str | None:
         """人物役がいる時刻。その人物の時刻の入った一番新しい手番の行の時刻(無ければ None。話の時刻で読む)。"""
@@ -265,6 +238,7 @@ class SessionStore:
         """人物役が、演じ終えた話の自分の差分を書く(`data_access_logic/episode/outcomes.py` の `CharacterOutcome` の形)。
         知り合った相手と、すでに関係のある相手(`ties`)は名前で受け、登場人物の id に直す。モチベーションの増減(`motivations`)は、本人の行の id(新しい思いは null)・
         強さ(果たした・消えたなら 0)・内容(強さが変わっただけなら null)で受け、人物モードの増減(`MotivationChange`)の形に直す。
+        身についた癖(`habits`)は、相手を名前(限らなければ null)・変わった前の癖を `knowledge` の癖id で受け、癖の増減(`NuanceChangeDraft`)の形に直す。
         書き直せば置き換わる。"""
         session = self.load()
         if character_id not in session.cast:
@@ -284,12 +258,23 @@ class SessionStore:
             if partner.get("name") not in ids:
                 raise ValueError(f"ties の相手「{partner.get('name')}」は登場人物でない。登場人物: {'・'.join(ids)}")
             ties.append({"character_id": ids[partner["name"]], "history": partner.get("history")})
+        habits = []
+        for habit in value.get("habits") or []:
+            _check_keys(habit, HABIT_KEYS, "habits の行")
+            partner = habit.get("partner")
+            if partner is not None and partner not in ids:
+                raise ValueError(f"habits の相手「{partner}」は登場人物でない。相手を限らない癖は null。登場人物: {'・'.join(ids)}")
+            habits.append({"character_id": character_id, "kind": NuanceKind.HABIT.value, "situation": habit.get("situation") or "",
+                           "target_character_id": None if partner is None else ids[partner], "text": habit.get("text") or "",
+                           "replaces_nuance_id": habit.get("replaces")})
         motivations = []
         for change in value.get("motivations") or []:
             _check_keys(change, MOTIVATION_KEYS, "motivations の行")
             motivations.append({"character_id": character_id, "motivation_id": change.get("id"),
                                 "strength": change.get("strength"), "text": change.get("text")})
-        outcome = {**value, "character_id": character_id, "met": met, "ties": ties, "motivations": motivations}
+        rest = {key: item for key, item in value.items() if key != "habits"}
+        outcome = {**rest, "character_id": character_id, "met": met, "ties": ties, "nuance_changes": habits,
+                   "motivations": motivations}
         _write(self._outcome_path(character_id), outcome)
         return outcome
 
