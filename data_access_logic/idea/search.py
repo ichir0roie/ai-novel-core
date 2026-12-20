@@ -95,7 +95,8 @@ def search(
 
     語ごとに、名前・呼び名に語が入っていれば `IDEA_NAME_SCORE` を、意味の近さが近い順に `IDEA_VECTOR_TOP` 件までのうち
     `IDEA_VECTOR_HIT` 以上ならその近さを足す。
-    `query_vectors` が無ければ、意味の近さの代わりに本文の部分一致に `_TEXT_SCORE` を足す。
+    名前にも意味にも当たらず、本文(基本の本文と呼び名の受け止め方)にだけ語が入っていれば `_TEXT_SCORE` を足す
+    (主題が別でも語に触れるアイデアを、「〇〇について」の探し方で拾う。意味の近さは主題が違うと届かない)。
     `location_id` / `time` を渡すと、その場所・時刻で効くアイデア(と呼び名の行)に絞る。
     `names_only` なら本文の部分一致を使わない(本文にだけ語の出るアイデアは、語の指す事柄と別物のことが多い)。
     意味の近さは `names_only` でも本文と比べる(言い換えの名前より、本文の方が語の指す事柄に近く出る)。
@@ -107,7 +108,7 @@ def search(
     for idea_draft in unique_ideas(keywords):
         spelled = spellings(idea_draft.keyword)
         vector = vectors.get(idea_draft.keyword)
-        with_text = vector is None and not names_only
+        with_text = not names_only
         named = {idea.id: idea for idea in s.scalars(dictionary_query.ideas_by_keywords_select(
             spelled, location_ids, time, with_text=with_text)).all()}
         near: dict[int, float] = {}

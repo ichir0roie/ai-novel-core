@@ -98,7 +98,8 @@ def resolve_ideas(
         candidates.setdefault(candidate.id, candidate)
         near += [NearIdea(keyword=idea_draft.keyword, idea_id=hit.idea.id, name=hit.idea.name,
                           similarity=hit.similarity or 0.0)
-                 for hit in hits if idea_draft.keyword in hit.keywords and hit.idea.id != candidate.id]
+                 for hit in hits if idea_draft.keyword in hit.keywords and hit.idea.id != candidate.id
+                 and hit.similarity is not None]
 
     dated_hits = _dated([hit.idea for hit in hits[:constants.IDEA_CONTEXT_LIMIT]], time)
     related = _related(s, dated_hits, time)

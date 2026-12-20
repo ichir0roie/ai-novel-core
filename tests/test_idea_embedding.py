@@ -77,6 +77,17 @@ def test_search_without_embedder_uses_names_and_text(world, monkeypatch):
     assert world.idea_id in found and found[world.idea_id]["similarity"] is None
 
 
+def test_search_keeps_text_only_hits_with_vectors(world, monkeypatch):
+    # 意味の近さに届かなくても、本文に語が入るアイデアは低い点で拾う(主題が別でも語に触れる行)
+    monkeypatch.setattr(constants, "IDEA_VECTOR_HIT", 1.1)
+    result = _call("idea.search_ideas.SearchIdeas", {
+        "keywords": [{"keyword": "用の技術", "kind": "技術"}], "location_id": world.location_id, "time": "1200/04/01"})
+
+    found = {idea["id"]: idea for idea in result}
+    assert world.idea_id in found
+    assert (found[world.idea_id]["score"], found[world.idea_id]["similarity"]) == (0.5, None)
+
+
 @pytest.mark.parametrize("bound", [True, False])
 def test_resolve_binds_only_near_enough_ideas(world, mock_embedder, monkeypatch, bound):
     draft = IdeaDraft(keyword="テスト魔導灯", description="都の技術", kind="技術", start="1100")
