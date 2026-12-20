@@ -8,7 +8,7 @@
 
     人物役: knowledge(起動のときは書き方と自分の手番も)/ ideas / played / turn / answer / close(演じ終えた話の自分の差分とモチベーションの増減。
             --outcome を省けば、欄の説明と来歴・関係の書き方)
-    語り部: resolve-knowledge(話・プロットに出てきたアイデアの呼び名・場所の来歴を、知った登場人物の知る相手に足す)/ knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / add-ideas / read / wants(プロットの行動・言う中身ごとの答え)
+    語り部: resolve-knowledge(話・プロットに出てきたアイデアの呼び名・場所の来歴を、知った登場人物の知る相手に足す)/ knower-gaps / stage(登場人物と知り合いの組を手番のファイルに写す)/ appearance / add / add-ideas / read
     本文を書いたあと: speech-check(人物役のセリフが本文にそのまま載っているか)/ apply(本文を確定したあと、人物役の差分・モチベーションの増減を db に入れる)
     演じ直す前・掛け合いを終えたとき: clear(--from で、その行から後だけ)
 
@@ -267,9 +267,6 @@ def main() -> None:
     answer.add_argument("--beat", nargs=2, action="append", required=True, metavar=("TYPE", "VALUE"),
                         help="action(行動)・speech(セリフ)・thought(内心)と、その文。起きた順に重ねる")
     answer.add_argument("--aim", help="狙い(一文)")
-    answer.add_argument("--verdict", nargs="+", action="append", metavar="STATUS [REASON]",
-                        help="要求のする行動・言う中身一つずつへの答え(順に)。as_is・reworded・changed・skipped。"
-                             "changed・skipped はその人物としてのわけを添える")
 
     close = commands.add_parser(
         "close", help="演じ終えた話の、自分の差分を書く。--outcome を省けば、差分の欄の説明と来歴・関係の書き方を返す")
@@ -328,9 +325,6 @@ def main() -> None:
     read.add_argument("--episode", type=int, required=True)
     read.add_argument("--after", type=int, help="この行の id より後だけを読む")
 
-    wants = commands.add_parser("wants", help="要求に書いたプロットの行動・言う中身ごとの、人物の答え(どおり・言い換えた・変えた・しなかった)")
-    wants.add_argument("--episode", type=int, required=True)
-
     speech = commands.add_parser("speech-check", help="人物役のセリフのうち、本文に字句のまま無いものを挙げる(手番のファイルを消す前に)")
     speech.add_argument("--episode", type=int, required=True)
     speech.add_argument("--text", required=True, help="本文のファイル")
@@ -371,8 +365,7 @@ def run(args: argparse.Namespace) -> Any:
             return read_turn(SessionStore(args.episode), args.character, _TURN_OPEN_SECONDS)
         case "answer":
             _, reply = SessionStore(args.episode).answer(
-                args.record, [{"type": kind, "value": text} for kind, text in args.beat], args.aim,
-                [{"status": verdict[0], "reason": " ".join(verdict[1:]) or None} for verdict in args.verdict or []])
+                args.record, [{"type": kind, "value": text} for kind, text in args.beat], args.aim)
             return {"reply": reply}
         case "appearance":
             return call("character.read_appearance.ReadAppearance",
@@ -394,8 +387,6 @@ def run(args: argparse.Namespace) -> Any:
         case "read":
             session = SessionStore(args.episode).load()
             return [_row(record, session.cast) for record in session.records if args.after is None or record.id > args.after]
-        case "wants":
-            return SessionStore(args.episode).wants()
         case "speech-check":
             return speech_check(SessionStore(args.episode), args.text)
         case "clear":

@@ -27,7 +27,7 @@ description: 話の本文(書きかけでよい)を、一般的なライトノ�
 | 講評の記録を作る | `style_preference.commit_style_preference.CommitStylePreference` | `{'style_preference': {'scope': '講評', 'text': …}}` |
 | 講評の記録を書き直す | `style_preference.update_style_preference.UpdateStylePreference` | `{'style_preference': {'id': …, 'text': …}}`(行まるごと置き換わる) |
 
-講評の行の id は、スキル `revise-episode` の手順 7 と同じく表の口で `scope=講評` に絞って読む。
+講評の行の id は、表の口で `scope=講評` に絞って読む(`.claude/docs/web-db.md` の「行を並べる・絞る」)。
 
 ## 読む観点
 

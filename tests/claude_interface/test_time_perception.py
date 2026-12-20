@@ -20,7 +20,7 @@ CALENDAR = {"name": "テスト長日暦", "offset": "5000/01/01", "hours_per_day
 
 
 def _play(session: SessionStore, record_id: int, move: dict) -> None:
-    session.answer(record_id, [{"type": "action", "value": move["action"]}], None, [])
+    session.answer(record_id, [{"type": "action", "value": move["action"]}], None)
 
 
 def _call(entrance_id: str, args: dict, story_id: int | None = None):

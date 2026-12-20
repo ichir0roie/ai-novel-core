@@ -12,7 +12,8 @@
 
 要求は、その人物にだけ見える・聞こえること(`sense`)・この手番でする行動と言う中身(`want`。プロットから来たもの)・返す範囲(`range`)に
 分けて持つ。人物役には見出しを付けずに一つの本文にして渡す(見出しを付けると、人物役は指図として受け取り、内心に指図が混ざった)。
-一手は、行動・セリフ・内心を起きた順に並べた `beats` と、狙い(`aim`)と、`want` 一つずつへの答え(`verdicts`)。
+一手は、行動・セリフ・内心を起きた順に並べた `beats` と、狙い(`aim`)。
+プロットから外れたかは、語り部がプロットと進行を突き合わせて決める(人物役に want ごとの答えを返させない)。
 ほかの人物には行動とセリフだけが、見聞きする人物から見た名前(知り合いなら名前か呼び名、知らない相手なら見た目の呼び名)で届く。
 
 行のファイルは語り部だけが書き、一手はその行の人物役だけが行ごとのファイルに書く。同時に動く人物役が一つのファイルを
@@ -33,7 +34,7 @@ from db.stamp import Calendar, Stamp, StampError, using_calendar
 
 ROOT = Path(__file__).resolve().parents[2] / ".cache" / "episode_session"
 # 行の形を変えたら上げる。形の違う古いファイルは読まずに断る(掛け合いのあいだだけのファイルなので、読み替えない)
-VERSION = 2
+VERSION = 3
 
 CHARACTER = "人物"
 NARRATION = "語り"
@@ -43,9 +44,6 @@ SPEECH = "speech"
 THOUGHT = "thought"
 BEAT_TYPES = (ACTION, SPEECH, THOUGHT)
 WANT_TYPES = (ACTION, SPEECH)
-# プロットの行動・言う中身(want)一つずつへの答え
-VERDICT_LABELS = {"as_is": "プロットどおり", "reworded": "言い換えた", "changed": "変えた", "skipped": "しなかった"}
-VERDICTS_WITH_REASON = ("changed", "skipped")
 
 TURN_KEYS = {"character_id", "time", "sense", "want", "range", "witness_ids", "seen_as", "said"}
 ADD_KEYS = {"narration", "witness_ids", "simultaneous", "time", "turns", "introduce"}
@@ -72,7 +70,6 @@ class Request:
 class Answer:
     beats: list[dict[str, str]]
     aim: str | None = None
-    verdicts: list[dict[str, str | None]] = field(default_factory=list)
 
     def shown(self) -> str:
         """ほかの人物に見える・聞こえる一手(行動とセリフ。内心は入れない)。"""
@@ -223,7 +220,7 @@ class SessionStore:
         if narration is not None and not turns and time is None:
             raise ValueError("手番を足さずに語りだけを足すときは、語りの時刻(time)が要る")
         requests = [_request(turn) for turn in turns]
-        saids = [None if turn.get("said") is None else _answer(turn["said"], None, [], []) for turn in turns]
+        saids = [None if turn.get("said") is None else _answer(turn["said"], None) for turn in turns]
         for turn, request, said in zip(turns, requests, saids):
             if "character_id" not in turn:
                 raise ValueError("turns の手番に、動く人物(character_id)が無い")
@@ -283,14 +280,11 @@ class SessionStore:
                     if record.character_id == character_id and record.answer is None), None)
         if own is None or own.id not in {record.id for record in _current_turns(session)}:
             return {"status": "waiting"}
-        # 要求は見出しの無い一続きの文で渡す(プロットの行を「作者の意図」の枠で渡すと、内心に物語の外が混ざった)。
-        # verdict を付ける行だけは、数と順が分かるように並べ直す
-        wants = [] if own.request is None else [item["value"] for item in own.request.want]
+        # 要求は見出しの無い一続きの文で渡す(プロットの行を「作者の意図」の枠で渡すと、内心に物語の外が混ざった)
         return {"status": "turn", "record": {"id": own.id, **_when_lines(session, own), "seen": _seen_lines(session, own),
-                                             "request": _request_text(own), **({"verdict を付ける行": wants} if wants else {})}}
+                                             "request": _request_text(own)}}
 
-    def answer(self, record_id: int, beats: list[dict[str, str]], aim: str | None,
-               verdicts: list[dict[str, str | None]]) -> tuple[Record, str]:
+    def answer(self, record_id: int, beats: list[dict[str, str]], aim: str | None) -> tuple[Record, str]:
         """人物役が、自分の番の要求の行に一手を入れる。入れた一手と、語り部に返す一行(`終わった <id>: …`)を返す。"""
         session = self.load()
         record = next((record for record in session.records if record.id == record_id), None)
@@ -303,7 +297,7 @@ class SessionStore:
         current = [row.id for row in _current_turns(session)]
         if record_id not in current:
             raise ValueError(f"id={record_id} はまだ番が来ていない(いまの番は id={current or None})")
-        record.answer = _answer(beats, aim, verdicts, [] if record.request is None else record.request.want)
+        record.answer = _answer(beats, aim)
         _write(self._answer_path(record_id), asdict(record.answer))
         return record, _reply(record)
 
@@ -315,23 +309,6 @@ class SessionStore:
                  **({"request": _request_text(record)} if _request_text(record) else {}),
                  "beats": record.answer.beats, **({"aim": record.answer.aim} if record.answer.aim else {})}
                 for record in session.records if record.character_id == character_id and record.answer is not None]
-
-    def wants(self) -> list[dict[str, Any]]:
-        """要求に書いたプロットの行動・言う中身ごとの、人物の答え(語り部のまとめと、確定のときのプロットの直しに)。"""
-        session = self.load()
-        rows = []
-        for record in session.records:
-            if record.request is None or not record.request.want:
-                continue
-            verdicts = [] if record.answer is None else record.answer.verdicts
-            for index, want in enumerate(record.request.want):
-                verdict = verdicts[index] if index < len(verdicts) else None
-                rows.append({"id": record.id, "character": session.cast.get(record.character_id or 0),
-                             "want": want["value"],
-                             "answer": None if verdict is None else VERDICT_LABELS[str(verdict["status"])],
-                             **({"reason": verdict["reason"]} if verdict and verdict.get("reason") else {}),
-                             **({"did": record.answer.shown()} if record.answer is not None else {})})
-        return rows
 
     def speeches(self) -> list[dict[str, Any]]:
         """人物の行のセリフを手番の順に(本文にそのまま載っているかを確かめるのに)。"""
@@ -459,30 +436,19 @@ def _request(turn: dict[str, Any]) -> Request:
                    range=turn.get("range") or "")
 
 
-def _answer(beats: list[dict[str, str]], aim: str | None, verdicts: list[dict[str, str | None]],
-            want: list[dict[str, str]]) -> Answer:
+def _answer(beats: list[dict[str, str]], aim: str | None) -> Answer:
     for beat in beats:
         if not isinstance(beat, dict) or beat.get("type") not in BEAT_TYPES or not str(beat.get("value") or "").strip():
             raise ValueError(f"beat {beat} は {{\"type\": {'|'.join(BEAT_TYPES)}, \"value\": 空でない文}} でない")
     if not any(beat["type"] in WANT_TYPES for beat in beats):
         raise ValueError("行動かセリフの beat が無い(動かないときも、行動に「黙って見ている」などと書く)")
-    if len(verdicts) != len(want):
-        raise ValueError(f"要求のする行動・言う中身は {len(want)} つあるので、verdict を同じ数だけ順に付ける(今は {len(verdicts)} つ)")
-    for verdict in verdicts:
-        if verdict.get("status") not in VERDICT_LABELS:
-            raise ValueError(f"verdict の {verdict.get('status')} は {'|'.join(VERDICT_LABELS)} のどれでもない")
-        if verdict["status"] in VERDICTS_WITH_REASON and not (verdict.get("reason") or "").strip():
-            raise ValueError(f"verdict が {verdict['status']} なら、その人物としてのわけを付ける")
-    return Answer(beats=[{"type": beat["type"], "value": beat["value"]} for beat in beats], aim=aim or None,
-                  verdicts=[{"status": verdict["status"], "reason": verdict.get("reason") or None} for verdict in verdicts])
+    return Answer(beats=[{"type": beat["type"], "value": beat["value"]} for beat in beats], aim=aim or None)
 
 
 def _reply(record: Record) -> str:
-    """人物役が語り部に返す一行。変えた・しなかったプロットの行動・言う中身があれば、わけを添える。"""
+    """人物役が語り部に返す一行。"""
     assert record.answer is not None
-    notes = [f"{VERDICT_LABELS[str(verdict['status'])]}: {verdict['reason']}" for verdict in record.answer.verdicts
-             if verdict["status"] in VERDICTS_WITH_REASON]
-    return f"終わった {record.id}" + (f"({'／'.join(notes)})" if notes else "") + f": {record.answer.shown()}"
+    return f"終わった {record.id}: {record.answer.shown()}"
 
 
 def _request_text(record: Record) -> str:
