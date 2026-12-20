@@ -267,6 +267,7 @@ def main() -> None:
     answer.add_argument("--beat", nargs=2, action="append", required=True, metavar=("TYPE", "VALUE"),
                         help="action(行動)・speech(セリフ)・thought(内心)と、その文。起きた順に重ねる")
     answer.add_argument("--aim", help="狙い(一文)")
+    answer.add_argument("--to", help="一手を向けた相手の呼び名(seen に出る名前)。その相手に番が渡る。誰にも向かない一手なら省く(番は語り部に戻る)")
 
     close = commands.add_parser(
         "close", help="演じ終えた話の、自分の差分を書く。--outcome を省けば、差分の欄の説明と来歴・関係の書き方を返す")
@@ -365,7 +366,7 @@ def run(args: argparse.Namespace) -> Any:
             return read_turn(SessionStore(args.episode), args.character, _TURN_OPEN_SECONDS)
         case "answer":
             _, reply = SessionStore(args.episode).answer(
-                args.record, [{"type": kind, "value": text} for kind, text in args.beat], args.aim)
+                args.record, [{"type": kind, "value": text} for kind, text in args.beat], args.aim, args.to)
             return {"reply": reply}
         case "appearance":
             return call("character.read_appearance.ReadAppearance",

@@ -9,6 +9,8 @@
 人物役は自分の番に、前の自分の番から後の、自分が見聞きする語りとほかの人物の一手を、要求といっしょに受け取る。
 番の行の時刻は、年を抜いた今の時刻(「いま」)と、前の自分の番からの隔たり(「前の番から」)にして渡す(`character/time_sense.py`)。
 同じ組のほかの人物の一手は、同時に動いたので受け取らない(次の自分の番で受け取る)。
+人物役は一手を入れるときに、一手を向けた相手(`to`)を名指しできる。相手がその場にいれば、その相手の番の行をすぐ足し(掛け合いを
+語り部が一手ずつ組み直さずに続けるため)、名指しが無ければ番は語り部に戻る。
 
 要求は、その人物にだけ見える・聞こえること(`sense`)・この手番でする行動と言う中身(`want`。プロットから来たもの)・返す範囲(`range`)に
 分けて持つ。人物役には見出しを付けずに一つの本文にして渡す(見出しを付けると、人物役は指図として受け取り、内心に指図が混ざった)。
@@ -38,6 +40,10 @@ VERSION = 3
 
 CHARACTER = "人物"
 NARRATION = "語り"
+# 人物役が番を返す先として名指す、語り部の呼び名
+NARRATOR = "語り部"
+# 一手を向けられた相手に足す番の行の、返す範囲
+PASSED_RANGE = "この場での一手"
 
 ACTION = "action"
 SPEECH = "speech"
@@ -284,8 +290,12 @@ class SessionStore:
         return {"status": "turn", "record": {"id": own.id, **_when_lines(session, own), "seen": _seen_lines(session, own),
                                              "request": _request_text(own)}}
 
-    def answer(self, record_id: int, beats: list[dict[str, str]], aim: str | None) -> tuple[Record, str]:
-        """人物役が、自分の番の要求の行に一手を入れる。入れた一手と、語り部に返す一行(`終わった <id>: …`)を返す。"""
+    def answer(self, record_id: int, beats: list[dict[str, str]], aim: str | None,
+               to: str | None = None) -> tuple[Record, str]:
+        """人物役が、自分の番の要求の行に一手を入れる。入れた一手と、語り部に返す一行(`終わった <id>: …`)を返す。
+
+        `to` は一手を向けた相手の、人物役から見た呼び名(`seen` に出る名前)。その場にいる相手なら、その相手の番の行を足し、
+        返す一行に `→ 番: <名前>(行 <id>)` を添える。省くか `語り部` なら `→ 語り部` を添え、次は語り部が組む。"""
         session = self.load()
         record = next((record for record in session.records if record.id == record_id), None)
         if record is None:
@@ -297,9 +307,36 @@ class SessionStore:
         current = [row.id for row in _current_turns(session)]
         if record_id not in current:
             raise ValueError(f"id={record_id} はまだ番が来ていない(いまの番は id={current or None})")
-        record.answer = _answer(beats, aim)
-        _write(self._answer_path(record_id), asdict(record.answer))
-        return record, _reply(record)
+        answer = _answer(beats, aim)
+        to = (to or "").strip()
+        target = None if to in ("", NARRATOR) else _addressee(session, record, to)
+        record.answer = answer
+        _write(self._answer_path(record_id), asdict(answer))
+        passed = None
+        # 組の手番は人物役どうしが同時に答えるので、行のファイルを書き合わないよう、番を渡さずに語り部へ返す
+        if target is not None and len(current) == 1:
+            passed = self._pass_turn(session, record, target)
+        return record, _reply(record, None if passed is None else f"{session.cast[target]}(行 {passed.id})")
+
+    def _pass_turn(self, session: SessionState, record: Record, target: int) -> Record | None:
+        """一手を向けられた相手の番の行を足す。相手の番がもう開いていればそれを返し、見聞きする人物の誰かに
+        相手の見え方が決まっていなければ足さない(語り部が `seen_as` を付けて足す)。"""
+        waiting = next((row for row in session.records if row.character_id == target and row.answer is None), None)
+        if waiting is not None:
+            return waiting
+        witnesses = [id_ for id_ in dict.fromkeys([record.character_id, *record.witnesses]) if id_ is not None and id_ != target]
+        shown_as = {}
+        for witness_id in witnesses:
+            name = session.names.get(_key(witness_id, target)) or _last_shown_as(session, target, witness_id)
+            if not name:
+                return None
+            shown_as[witness_id] = name
+        passed = Record(id=session.next_id, kind=CHARACTER, character_id=target, time=record.time, witnesses=witnesses,
+                        request=Request(range=PASSED_RANGE), shown_as=shown_as)
+        session.next_id += 1
+        session.records.append(passed)
+        self._save(session)
+        return passed
 
     def played(self, character_id: int) -> list[dict[str, Any]]:
         """人物役が、自分がもう動いた手番(見聞きしたこと・要求と自分の一手)を、手番の順に読む。
@@ -432,6 +469,8 @@ def _request(turn: dict[str, Any]) -> Request:
     for item in want:
         if not isinstance(item, dict) or item.get("type") not in WANT_TYPES or not str(item.get("value") or "").strip():
             raise ValueError(f"want の行 {item} は {{\"type\": {'|'.join(WANT_TYPES)}, \"value\": 空でない文}} でない")
+        if item["type"] == SPEECH and any(mark in item["value"] for mark in "「」"):
+            raise ValueError(f"want の speech「{item['value']}」に「」がある。台詞の文言でなく、言う中身で書く(言い回しは人物役が決める)")
     return Request(sense=turn.get("sense") or "", want=[{"type": item["type"], "value": item["value"]} for item in want],
                    range=turn.get("range") or "")
 
@@ -445,10 +484,31 @@ def _answer(beats: list[dict[str, str]], aim: str | None) -> Answer:
     return Answer(beats=[{"type": beat["type"], "value": beat["value"]} for beat in beats], aim=aim or None)
 
 
-def _reply(record: Record) -> str:
-    """人物役が語り部に返す一行。"""
+def _reply(record: Record, passed: str | None = None) -> str:
+    """人物役が語り部に返す一行。番を渡した相手(`名前(行 <id>)`)が無ければ、番は語り部に戻る。"""
     assert record.answer is not None
-    return f"終わった {record.id}: {record.answer.shown()}"
+    return f"終わった {record.id}: {record.answer.shown()} → {'番: ' + passed if passed else NARRATOR}"
+
+
+def _addressee(session: SessionState, record: Record, to: str) -> int:
+    """人物役が名指した相手の人物 id。その場で見聞きしている相手の、人物役から見た呼び名で引く。"""
+    me = record.character_id
+    assert me is not None
+    known = {}
+    for other in record.witnesses:
+        for name in (session.names.get(_key(me, other)), _last_shown_as(session, other, me)):
+            if name:
+                known[name] = other
+    if to not in known:
+        names = "・".join([*known, NARRATOR])
+        raise ValueError(f"--to の「{to}」は、この場で見聞きしている相手の呼び名に無い。使える名前: {names}")
+    return known[to]
+
+
+def _last_shown_as(session: SessionState, actor_id: int, witness_id: int) -> str | None:
+    """`witness_id` の人物から見た、`actor_id` の人物の一番新しい見え方。"""
+    return next((row.shown_as[witness_id] for row in reversed(session.records)
+                 if row.character_id == actor_id and witness_id in row.shown_as), None)
 
 
 def _request_text(record: Record) -> str:
