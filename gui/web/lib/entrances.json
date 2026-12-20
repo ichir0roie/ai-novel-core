@@ -1218,6 +1218,12 @@
           "required": true,
           "default": null,
           "annotation": "list[IdeaDraft]"
+        },
+        {
+          "name": "query_vectors",
+          "required": false,
+          "default": null,
+          "annotation": "QueryVectors | None"
         }
       ],
       "writes": true
@@ -1594,6 +1600,12 @@
           "required": false,
           "default": null,
           "annotation": "Stamp | str | None"
+        },
+        {
+          "name": "query_vectors",
+          "required": false,
+          "default": null,
+          "annotation": "QueryVectors | None"
         }
       ],
       "writes": true
@@ -1602,7 +1614,7 @@
       "id": "idea.search_ideas.SearchIdeas",
       "area": "idea",
       "name": "SearchIdeas",
-      "doc": "アイデアをあいまい検索する、claude が呼ぶ入口。",
+      "doc": "アイデアを語で探す入口。",
       "params": [
         {
           "name": "keywords",
@@ -1627,6 +1639,12 @@
           "required": false,
           "default": null,
           "annotation": "Stamp | str | None"
+        },
+        {
+          "name": "query_vectors",
+          "required": false,
+          "default": null,
+          "annotation": "QueryVectors | None"
         }
       ],
       "writes": false

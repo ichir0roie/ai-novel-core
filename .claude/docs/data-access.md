@@ -37,6 +37,7 @@
 - 列の定義は `db/schema.py` が唯一の正。列名・型は db に問い合わせず推測もせず、`db/schema.py` を Read して確かめる(`episode` の題は `title`。推測で書くと `UndefinedColumn` で落ちる)
 - NULL を持てる列で並べるときは NULL の向きを明示する(降順は `.nulls_last()`)。`DISTINCT` の結果を順番どおりに使うなら `order_by` を付ける
 - PostGIS の列は `db/postgres/postgis.py`(`.docs/postgres.md`)
+- ベクトルの列(pgvector)は `db/schema.py` の `VectorType`(`.docs/postgres.md` の「pgvector」)
 - すべての表は基底の `Base` から `created_at`(作った時刻)・`updated_at`(直した時刻)を持つ。どちらも db が入れる(既定値の `now()` と、PostgreSQL の関数 `set_updated_at` を呼ぶ表ごとのトリガー。`db/postgres/timestamps.py`)ので、コードから書かない。表を足すときのトリガーは `init_db` と alembic の autogenerate が自動で掛ける
 
 ### マイグレーション
@@ -62,6 +63,7 @@ AI へ渡す文面は db の行(書き方・作風)を土台にし、コード�
   - 全体と使う所の範囲(本文・プロット・人物・来歴・出来事・アイデア・ミーム・関係・場所・筋書き・人物役・語り部・推敲。`db/schema.py` の `StyleScope`。場所・筋書きは AI の生成には使わず、このセッションの Claude が書く前に読む)ごとに `style_preference` に一行。推敲の行は、これまでの推敲で直したことと直し方の記録で、スキル `revise-episode` が推敲のたびに整理して書き直す。作品ごとの決まり(本文の決まりと、世界の方針。人物がどこまで暴力をふるうか、手加減は理由のあるときだけ、など)は `story.instruction`(本文・人物役・語り部・出来事の範囲に足す)、話ごとの本文の決まりは `episode.instruction`(本文の範囲だけに足す)。どちらも空なら足さない
   - db の行に、材料の形・出力の欄・仕事の手順のような挙動の文を書かない
   - スキル・エージェントの定義にも書き方を書かない。文を書く所ごとに、その範囲の行を読んで従う(スキルは `ReadWritingStyle`・`ReadEpisodeBrief` の「書き方」、手番の語り部は `ReadWritingStyle` の語り部の範囲(話の id を渡して作品の指示も読む)、人物役・対話役は `tool.episode_session style`)。語り部の範囲には、語り・要求の言い回しと、場面の運び方の好み(手番の絞り方・プロットの台詞の促し方・状況の起こし方)を置き、手番の JSON の形・コマンド・番の送り方は挙動としてスキルに残す。材料・仕組みに関わる決まり(材料の言い回しを写さない、端役に名前を付けないなど)は挙動として残す
+  - 文面を直すときは引き算で直す。困った振る舞いが出たら、同じ趣旨の文が db の各範囲の行・スキル・エージェントの何か所にあるかを grep で全部並べ、一か所(当たる範囲の行。皆に効くなら全体の行)に書き直してまとめ、ほかは消す。禁止と悪い例を足すのでなく、目指す形を一行で言い、悪い例と良い例を一つずつ並べる(悪い例だけだと、似た形を全部避けにいく)。直したあとの文面が前より長くならないかを見る
   - 足すのは GUI の `style_preference` の画面、作品・話の画面の `instruction`、入口 `style_preference.commit_style_preference.CommitStylePreference`(範囲の行の末尾に足す) / `update_style_preference.UpdateStylePreference`
 - 足す順は 全体の行 → その範囲の行。人物役・語り部・出来事の範囲は 全体の行 → 作品の指示(祖先から) → その範囲の行、本文の範囲は 全体の行 → 作品の指示 → 本文の行 → 推敲の行 → 話の指示(`data_access_logic/readme.md` の「出来事の生成・話の材料」)
   - 作品は、`ReadWritingStyle` では渡した `story_id`(無ければ `episode_id` の話の作品)、`generate` では入口が文脈に立てた作品(`db/story_scope.py`)。作品が決まらなければ作品の指示は足さない

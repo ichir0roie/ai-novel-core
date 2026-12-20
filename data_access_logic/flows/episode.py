@@ -16,6 +16,7 @@ from data_access_logic.episode.models import EpisodeBriefSerialized
 from data_access_logic.episode.outcomes import AppliedOutcomes
 from data_access_logic.episode_session.store import SessionStore
 from data_access_logic.flows.summary import rewrite_episode_summaries
+from data_access_logic.flows.embedding import query_vectors
 from data_access_logic.idea.search import keywords_of
 from data_access_logic.step import RowId
 from data_access_logic.caller import call
@@ -53,4 +54,4 @@ def read_episode_brief(episode_id: int, ai: AIClient = ai_client) -> EpisodeBrie
     sources = [*targets.word_sources, *([session] if session.strip() else [])]
     keywords = [keyword for text in sources for keyword in keywords_of(text, ai, targets.start)]
     return EpisodeBriefSerialized.model_validate(call(episode_steps.episode_brief, episode_steps.BriefForm(
-        episode_id=episode_id, keywords=keywords)))
+        episode_id=episode_id, keywords=keywords, query_vectors=query_vectors(keywords))))

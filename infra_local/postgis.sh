@@ -17,17 +17,34 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
     apt-get update -qq >&2
     apt-get install -y -qq postgresql postgis >&2
   fi
+  if ! ls /usr/share/postgresql/*/extension/vector.control >/dev/null 2>&1; then
+    export DEBIAN_FRONTEND=noninteractive
+    major=$(ls /usr/lib/postgresql | sort -n | tail -1)
+    apt-get update -qq >&2
+    apt-get install -y -qq "postgresql-$major-pgvector" >&2
+  fi
   service postgresql start >&2
   psql_on() { runuser -u postgres -- psql -d "$1" -v ON_ERROR_STOP=1 -qtAc "$2"; }
   is_ready() { pg_isready -q -h 127.0.0.1 -p "$port"; }
 else
   port=55432
   container=novel-postgis
+  # イメージの名前は Dockerfile の中身のハッシュで付ける。Dockerfile を直すと名前が変わり、下でビルドし直してコンテナを作り直す
+  dockerfile=infra_local/postgis.Dockerfile
+  image=novel-postgis:$(sha256sum "$dockerfile" | cut -c1-12)
+  if ! docker image inspect "$image" >/dev/null 2>&1; then
+    docker build -q -t "$image" -f "$dockerfile" infra_local >&2
+  fi
+  # 古いイメージのコンテナは消して作り直す。db の中身はボリューム(novel-postgis-data)に残る
+  if docker container inspect "$container" >/dev/null 2>&1 \
+      && [ "$(docker container inspect -f '{{.Config.Image}}' "$container")" != "$image" ]; then
+    docker rm -f "$container" >&2
+  fi
   if ! docker container inspect "$container" >/dev/null 2>&1; then
     docker run -d --name "$container" --restart unless-stopped \
       -e POSTGRES_USER="$user" -e POSTGRES_PASSWORD="$password" \
       -p "127.0.0.1:$port:5432" -v novel-postgis-data:/var/lib/postgresql/data \
-      postgis/postgis:16-3.5 >&2
+      "$image" >&2
   elif [ "$(docker container inspect -f '{{.State.Running}}' "$container")" != true ]; then
     docker start "$container" >&2
   fi

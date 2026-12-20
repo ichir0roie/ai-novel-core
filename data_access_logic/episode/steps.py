@@ -13,7 +13,7 @@ from data_access_logic.episode.outcomes import AppliedOutcomes, OutcomesForm, Re
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
 from data_access_logic.episode.models import EpisodeBrief
 from data_access_logic.episode.record import EpisodeRecord
-from data_access_logic.idea.models import IdeaDraft
+from data_access_logic.idea.models import IdeaDraft, QueryVectors
 from data_access_logic.step import RowId, db_step
 from data_access_logic.summary_targets import SummaryTargets
 from data_access_logic.query import common_query
@@ -24,6 +24,8 @@ class BriefForm(BaseModel):
     episode_id: int
     # プロット・話のセッションの行・今の本文から AI が挙げた、アイデアと照らす語
     keywords: list[IdeaDraft]
+    # 語と同じ順の問いのベクトル(`flows/embedding.query_vectors`)
+    query_vectors: QueryVectors | None = None
 
 
 @db_step
@@ -33,7 +35,7 @@ def brief_targets(s: Session, form: RowId) -> brief.BriefTargets:
 
 @db_step
 def episode_brief(s: Session, form: BriefForm) -> EpisodeBrief:
-    return brief.episode_brief(s, form.episode_id, form.keywords)
+    return brief.episode_brief(s, form.episode_id, form.keywords, form.query_vectors)
 
 
 @db_step

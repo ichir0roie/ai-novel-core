@@ -1,31 +1,33 @@
 #!/usr/bin/env python3
-"""アイデアのあいまい検索。キーワードとその言い換えで、名前・本文を部分一致で引く。
+"""アイデアの検索。語が名前・呼び名に入っているか(部分一致)と、語と行の意味の近さ(埋め込み)を合わせて引く。
 
-言い換えは `keywords_of` で AI に作らせるか、呼び出し側(claude)が自分で付けて渡す。
+意味の近さは、探す語の問いのベクトル(`QueryVectors`。流れ・画面の SSR が作る)を渡されたときだけ比べる。渡されなければ、
+名前と本文の部分一致だけで引く(API の Lambda は埋め込みを作れない)。
 """
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from data_access_logic import constants
 from data_access_logic.ai_client import AIClient
-from data_access_logic.idea.models import IdeaHit, IdeaDraft, IdeaDraftsByAI, normalized, unique_ideas
+from data_access_logic.idea.models import IdeaHit, IdeaDraft, IdeaDraftsByAI, QueryVectors, normalized, unique_ideas
 from data_access_logic.query import common_query, dictionary_query
-from db.schema import Idea
+from db.schema import EmbeddingPart, Idea
 from db.stamp import Stamp
 
-_NAME_SCORE = 3
-_VARIANT_NAME_SCORE = 2
-_TEXT_SCORE = 1
+# 埋め込みが無いときに、本文にだけ語が入っていたアイデアに付ける点
+_TEXT_SCORE = 0.5
 
 _SYSTEM = """\
-渡す文から、世界の設定資料(用語集)と照らし合わせるべき語を抜き出し、それぞれに検索用の言い換えを付ける。
+渡す文から、世界の設定資料(用語集)と照らし合わせるべき語を抜き出す。
 - 抜き出すのは、その世界に固有の、または世界の設定に関わる語(技術・道具・現象・病や体質・制度・身分・種族・組織の種類・信仰・歴史上の出来事・作中の呼び名など)。
 - 人名と固有の場所の名前、設定上の意味を帯びていない日常の語は抜き出さない。
-- 文が語として出さずに描いている設定上の事柄(症状の描写なら、その原因の体質や病)も、その事柄を指す語を keyword にしてよい。- start は、文の時刻に初めて現れた事柄ならその時刻、「十年前から」ならそこから数えた年。"""
+- 文が語として出さずに描いている設定上の事柄(症状の描写なら、その原因の体質や病)も、その事柄を指す語を keyword にしてよい。
+- start は、文の時刻に初めて現れた事柄ならその時刻、「十年前から」ならそこから数えた年。"""
 
 
 def keywords_of(text: str, ai: AIClient, time: Stamp | None = None) -> list[IdeaDraft]:
-    """`text` から、アイデアと照らす語とその言い換えを AI に挙げさせる。答えなければ空。
+    """`text` から、アイデアと照らす語を AI に挙げさせる。答えなければ空。
 
     `time`(文の時刻)を渡すと、それと文の中身から語ごとの `start` / `end` を決めさせる。
     """
@@ -63,45 +65,71 @@ def _contains(haystack: str | None, needle: str) -> bool:
     return needle.casefold() in normalized(haystack).casefold()
 
 
-def _spelled(idea: IdeaDraft) -> tuple[list[str], list[str]]:
-    keyword = spellings(idea.keyword)
-    variants = [spelling for variant in idea.variants for spelling in spellings(variant) if spelling not in keyword]
-    return keyword, list(dict.fromkeys(variants))
-
-
-def _score(idea: Idea, keyword: list[str], variants: list[str]) -> int:
+def _name_hit(idea: Idea, spelled: list[str]) -> bool:
     # 場所・時代を問わず、作中の呼び名(idea_history)にも本質と同じ強さで当たる
-    names = [idea.name, *(history.name for history in idea.histories)]
-    if any(_contains(name, spelling) for name in names for spelling in keyword):
-        return _NAME_SCORE
-    if any(_contains(name, spelling) for name in names for spelling in variants):
-        return _VARIANT_NAME_SCORE
-    texts = [idea.text, *(history.detail or "" for history in idea.histories)]
-    if any(_contains(text, spelling) for text in texts for spelling in keyword + variants):
-        return _TEXT_SCORE
-    return 0
+    return any(_contains(name, spelling) for name in [idea.name, *(history.name for history in idea.histories)]
+               for spelling in spelled)
+
+
+def _text_hit(idea: Idea, spelled: list[str]) -> bool:
+    return any(_contains(text, spelling) for text in [idea.text, *(history.detail or "" for history in idea.histories)]
+               for spelling in spelled)
+
+
+def _vectors_by_keyword(keywords: list[IdeaDraft], query_vectors: QueryVectors | None) -> dict[str, list[float]]:
+    if query_vectors is None:
+        return {}
+    if len(query_vectors.vectors) != len(keywords):
+        raise ValueError(f"問いのベクトルの数が語の数と合わない(語 {len(keywords)} 件、ベクトル {len(query_vectors.vectors)} 件)")
+    found: dict[str, list[float]] = {}
+    for draft, vector in zip(keywords, query_vectors.vectors):
+        found.setdefault(draft.keyword, vector)
+    return found
 
 
 def search(
     s: Session, keywords: list[IdeaDraft], location_id: int | None = None, time: Stamp | None = None,
-    limit: int | None = None, names_only: bool = False,
+    limit: int | None = None, names_only: bool = False, query_vectors: QueryVectors | None = None,
 ) -> list[IdeaHit]:
-    """キーワードと言い換えで引いたアイデアを、当たり方の強い順に返す。
+    """語で引いたアイデアを、点の高い順に返す。
 
-    名前にキーワードが入っていれば 3、言い換えが入っていれば 2、本文にだけ入っていれば 1 を、キーワードごとに足す。
-    `location_id` / `time` を渡すと、その場所・時刻で効くアイデアに絞る。`names_only` なら、本文にだけ当たったものは返さない。
+    語ごとに、名前・呼び名に語が入っていれば `IDEA_NAME_SCORE` を、意味の近さが近い順に `IDEA_VECTOR_TOP` 件までのうち
+    `IDEA_VECTOR_HIT` 以上ならその近さを足す。
+    `query_vectors` が無ければ、意味の近さの代わりに本文の部分一致に `_TEXT_SCORE` を足す。
+    `location_id` / `time` を渡すと、その場所・時刻で効くアイデア(と呼び名の行)に絞る。
+    `names_only` なら本文の部分一致を使わない(本文にだけ語の出るアイデアは、語の指す事柄と別物のことが多い)。
+    意味の近さは `names_only` でも本文と比べる(言い換えの名前より、本文の方が語の指す事柄に近く出る)。
     """
     location_ids = common_query.idea_scope_ids(s, location_id) if location_id is not None else None
-    scores: dict[int, tuple[Idea, int, list[str]]] = {}
+    vectors = _vectors_by_keyword(keywords, query_vectors)
+    parts = list(EmbeddingPart)
+    found: dict[int, IdeaHit] = {}
     for idea_draft in unique_ideas(keywords):
-        keyword, variants = _spelled(idea_draft)
-        for idea in s.scalars(dictionary_query.ideas_by_keywords_select(
-                keyword + variants, location_ids, time)).all():
-            score = _score(idea, keyword, variants)
-            if not score or (names_only and score == _TEXT_SCORE):
+        spelled = spellings(idea_draft.keyword)
+        vector = vectors.get(idea_draft.keyword)
+        with_text = vector is None and not names_only
+        named = {idea.id: idea for idea in s.scalars(dictionary_query.ideas_by_keywords_select(
+            spelled, location_ids, time, with_text=with_text)).all()}
+        near: dict[int, float] = {}
+        if vector is not None and query_vectors is not None:
+            near = {idea_id: similarity for idea_id, similarity in s.execute(dictionary_query.ideas_by_vector_select(
+                vector, query_vectors.model, parts, location_ids, time).limit(constants.IDEA_VECTOR_TOP)).all()
+                if similarity >= constants.IDEA_VECTOR_HIT}
+        for idea_id in dict.fromkeys([*named, *near]):
+            idea = named.get(idea_id) or s.get_one(Idea, idea_id)
+            name_hit = _name_hit(idea, spelled)
+            similarity = near.get(idea_id)
+            score = (constants.IDEA_NAME_SCORE if name_hit else 0.0) + (similarity or 0.0)
+            if similarity is None and not name_hit and with_text and _text_hit(idea, spelled):
+                score = _TEXT_SCORE
+            if not score:
                 continue
-            _, total, matched = scores.get(idea.id, (idea, 0, []))
-            scores[idea.id] = (idea, total + score, [*matched, idea_draft.keyword])
-    ranked = sorted(scores.values(), key=lambda found: (-found[1], found[0].id))
-    hits = [IdeaHit(idea=idea, score=score, keywords=matched) for idea, score, matched in ranked]
-    return hits[:limit]
+            hit = found.setdefault(idea_id, IdeaHit(idea=idea, score=0.0, keywords=[]))
+            hit.score += score
+            hit.keywords.append(idea_draft.keyword)
+            if name_hit or (similarity or 0.0) >= constants.IDEA_VECTOR_SAME:
+                hit.bound.append(idea_draft.keyword)
+            if similarity is not None:
+                hit.similarity = max(hit.similarity or 0.0, similarity)
+    ranked = sorted(found.values(), key=lambda hit: (-hit.score, hit.idea.id))
+    return ranked[:limit]

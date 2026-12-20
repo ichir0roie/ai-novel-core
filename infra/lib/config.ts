@@ -13,6 +13,8 @@ export interface DeployConfig {
     bastion?: { instanceId: string; instanceConnectEndpointId: string };
     functionSubnetIds?: string[];
   };
+  // 手元で開発する人の、既にある IAM ユーザの名前。あれば、そのユーザに開発に要る権限(踏み台・db・埋め込み)の管理ポリシーを付ける
+  developer?: { userName: string };
 }
 
 export const parameterPrefix = "/novel";
@@ -63,6 +65,11 @@ export function describeDbInstance(instanceIdentifier: string): ExistingDb {
     masterSecretArn: instance.MasterUserSecret.SecretArn,
   };
 }
+
+// 意味の近さで探すための埋め込みのモデル(Amazon Bedrock)。python の既定(ai/bedrock/embedder.py)と同じものにする
+export const embedding = {
+  modelId: "cohere.embed-v4:0",
+};
 
 // API のイメージは CI(.github/workflows/deploy-api.yml)が <sha> と main の tag で push する。CDK は main を指すだけで建てない
 export const api = {

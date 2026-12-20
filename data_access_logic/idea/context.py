@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 from data_access_logic import constants
 from data_access_logic.idea.alias import called
 from data_access_logic.idea.classification import find_or_create_classification
-from data_access_logic.idea.models import IdeaContextSerialized, IdeaMaterial, IdeaDraft, RelatedIdeaMaterial, unique_ideas
+from data_access_logic.idea.models import (
+    IdeaContextSerialized, IdeaMaterial, IdeaDraft, NearIdea, QueryVectors, RelatedIdeaMaterial, unique_ideas,
+)
 from data_access_logic.idea.search import search, spellings
 from data_access_logic.query import common_query
 from db.schema import Character, Idea, IdeaHistory, Location
@@ -72,23 +74,31 @@ def _related(s: Session, hits: list[IdeaMaterial], time: Stamp | None) -> list[I
 
 def resolve_ideas(
     s: Session, keywords: list[IdeaDraft], location_id: int | None, time: Stamp | None, names_only: bool = False,
+    query_vectors: QueryVectors | None = None,
 ) -> IdeaContextSerialized:
-    """洗い出した語をアイデアと照らし、当たらなかった固有の語を候補として足す。
-    `names_only` なら、名前・呼び名に当たったアイデアだけを当たりにする(`search`)。
+    """洗い出した語をアイデアと照らし、既にあるアイデアに結べなかった固有の語を候補として足す。
+    結ぶのは、語が名前・呼び名に入っているか、意味が同じものとみなすほど近い(`IDEA_VECTOR_SAME`)ときだけ。それより遠い当たりは
+    材料には載せるが結ばず、候補を足して `near` に並べる(作者が `MergeIdea` で畳むかを決める)。
+    `names_only` なら、本文と比べない(`search`)。`query_vectors` は語と同じ順の問いのベクトル。
 
     足す候補の効く期間は、履歴の行の語の `start` / `end`(時期のはっきりしない語は `time` から)。
     """
+    hits = search(s, keywords, location_id, time, names_only=names_only, query_vectors=query_vectors)
     idea_drafts = unique_ideas(keywords)
-    hits = search(s, idea_drafts, location_id, time, names_only=names_only)
 
-    matched = {keyword for hit in hits for keyword in hit.keywords}
+    bound = {keyword for hit in hits for keyword in hit.bound}
     candidates: dict[int, Idea] = {}
+    near: list[NearIdea] = []
     for idea_draft in idea_drafts:
-        if idea_draft.keyword in matched or not idea_draft.coined:
+        if idea_draft.keyword in bound or not idea_draft.coined:
             continue
         candidate = _candidate(s, idea_draft, location_id, time)
-        if candidate is not None:
-            candidates.setdefault(candidate.id, candidate)
+        if candidate is None:
+            continue
+        candidates.setdefault(candidate.id, candidate)
+        near += [NearIdea(keyword=idea_draft.keyword, idea_id=hit.idea.id, name=hit.idea.name,
+                          similarity=hit.similarity or 0.0)
+                 for hit in hits if idea_draft.keyword in hit.keywords and hit.idea.id != candidate.id]
 
     dated_hits = _dated([hit.idea for hit in hits[:constants.IDEA_CONTEXT_LIMIT]], time)
     related = _related(s, dated_hits, time)
@@ -98,4 +108,6 @@ def resolve_ideas(
         hits=dated_hits,
         candidates=list(candidates.values()),
         related=[RelatedIdeaMaterial(idea=idea, history=histories.get(idea.id)) for idea in related],
+        bound=[hit.idea for hit in hits if hit.bound],
+        near=near,
     )

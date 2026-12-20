@@ -8,6 +8,8 @@ class SessionIdeas(Material):
     added: list[str]
     # 足さなかった語(既にあるアイデアに当たったか、人物・場所の名前)
     kept: list[str]
+    # 足した語と、意味は近いが別のものとして残した既存のアイデア(「語 ≒ アイデアの名前」)
+    near: list[str] = []
 
 
 class KnowerCover(Material):

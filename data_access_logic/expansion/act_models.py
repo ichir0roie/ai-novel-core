@@ -19,6 +19,7 @@ from data_access_logic.character.time_sense import TimeSense
 from data_access_logic.event.models import EventSerialized
 from data_access_logic.event.progress_models import NuanceChangeDraft
 from data_access_logic.event.record import EventRecord
+from data_access_logic.idea.models import QueryVectors
 from data_access_logic.location.models import LocationMaterial
 from data_access_logic.material import Material, Timestamp
 from db import story_scope
@@ -724,6 +725,8 @@ class DaySaveForm(BaseModel):
     participant_ids: list[int]
     destinations: list[LocationMaterial]
     outcome: DayOutcomeDraft
+    # 一日の事柄(`outcome.ideas` の先頭から `ACT_NEW_IDEA_LIMIT` 件)と同じ順の問いのベクトル(`flows/embedding.query_vectors`)
+    idea_vectors: QueryVectors | None = None
 
 
 class DaySaved(BaseModel):

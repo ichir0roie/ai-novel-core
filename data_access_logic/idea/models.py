@@ -46,16 +46,14 @@ def normalized(text: str | None) -> str:
 
 # kind を付けずに渡された語を、自動で足すときの種別
 DEFAULT_KIND = "概念"
-# 一字の言い換えは、ほかの語の一部(「官」と「器官」など)に当たりすぎる。
-_MIN_VARIANT_LETTERS = 2
 
 
 class IdeaDraft(Material):
     """下書きから挙げたアイデア。claude が渡すものも、AI が挙げたもの(`IdeaDraftByAI`)も、この形で扱う。
     既存のアイデアに当たらなければ、この中身で候補のアイデアとして足す。"""
 
+    # 言い換え(前の `variants`)は持たない。言い換え・表記揺れは意味の近さ(埋め込み)で拾う
     keyword: str
-    variants: list[str] = []
     description: str = ""
     # 無ければ true(claude が自分で選んで渡した語は、固有の語として扱う)
     coined: bool = True
@@ -70,11 +68,6 @@ class IdeaDraft(Material):
         if not keyword:
             raise ValueError("keyword が空")
         return keyword
-
-    @field_validator("variants", mode="before")
-    @classmethod
-    def _variants(cls, value: Any) -> list[str]:
-        return [normalized(variant) for variant in value or [] if isinstance(variant, str)]
 
     @field_validator("description", mode="before")
     @classmethod
@@ -101,8 +94,6 @@ class IdeaDraft(Material):
 
     @model_validator(mode="after")
     def _consistent(self) -> "IdeaDraft":
-        self.variants = [variant for variant in dict.fromkeys(self.variants)
-                         if len(variant) >= _MIN_VARIANT_LETTERS and variant != self.keyword]
         if self.start is not None and self.end is not None and self.end <= self.start:
             self.end = None
         return self
@@ -124,8 +115,6 @@ class IdeaDraftByAI(IdeaDraft):
     model_config = ConfigDict(extra="forbid")
 
     keyword: str = Field(description="語")
-    variants: list[str] = Field(description=(
-        "keyword の表記揺れ・同義語・上位語。2〜6 個。keyword を組み立てている 2〜3 字の核の語を必ず含める。1 字の語は使わない"))
     description: str = Field(description="この文の中でその語が何を指しているかの一文")
     coined: bool = Field(description="その語がこの世界・作品に固有の語(作中の呼び名・造語・固有の技術や制度の名)なら true、一般の語なら false")
     kind: str = Field(description="その語の種別。「技術」「制度」「概念」「呼称」「現象」「施設」「時代」などの短い語で一つ")
@@ -205,6 +194,23 @@ def whole_idea_for_prompt(whole: WholeIdeaMaterial) -> dict[str, Any]:
     }
 
 
+class QueryVectors(BaseModel):
+    """探す語ごとの問いのベクトル(語と同じ順)と、作ったモデル。流れ・画面の SSR が作って db の段・入口に渡す
+    (`data_access_logic/flows/embedding.py`)。無ければ名前の一致だけで探す。"""
+
+    model: str
+    vectors: list[list[float]]
+
+
+class NearIdea(BaseModel):
+    """候補として足した語と、意味は近いが同じものとまではみなさなかった既存のアイデア。作者が `MergeIdea` で畳むかを決める。"""
+
+    keyword: str
+    idea_id: int
+    name: str
+    similarity: float
+
+
 class IdeaContextMaterial(Material):
     # 下書きの語が当たったアイデア
     hits: list[IdeaMaterial]
@@ -212,6 +218,9 @@ class IdeaContextMaterial(Material):
     candidates: list[IdeaMaterial]
     # 清書に渡す。hits(時期の決まったもの)とその上位
     related: list[RelatedIdeaMaterial]
+    # 語が名前で、または同じものとみなすほど近くで当たったアイデア(知る相手を足してよい当たり)
+    bound: list[IdeaMaterial] = []
+    near: list[NearIdea] = []
 
 
 class IdeaContextSerialized(IdeaContextMaterial):
@@ -226,5 +235,9 @@ class IdeaHit(Material):
     """当たったアイデアと、当たり方の強さ・当たった語。"""
 
     idea: IdeaMaterial
-    score: int
+    score: float
     keywords: list[str]
+    # 名前・呼び名に入っていたか、同じものとみなすほど近かった語(`keywords` の一部)
+    bound: list[str] = []
+    # 語ごとの意味の近さの一番高いもの。埋め込みで比べなければ None
+    similarity: float | None = None

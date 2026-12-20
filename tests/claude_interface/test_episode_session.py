@@ -391,7 +391,7 @@ def test_add_ideas(shown, world):
         IdeaDraft(keyword="テスト花子", description="人の名前", kind="呼称")]))
 
     # 当たらなかった語だけを候補として足し、既にある語と人名は足さない。アイデアの本文は返さない
-    assert result == {"added": ["テスト追加語"], "kept": ["テスト魔導", "テスト花子"]}
+    assert result == {"added": ["テスト追加語"], "kept": ["テスト魔導", "テスト花子"], "near": []}
     with get_env_session() as s:
         idea = s.scalars(select(Idea).where(Idea.name == "テスト追加語").order_by(Idea.id.desc())).first()
         assert idea is not None and (idea.kind, idea.text) == ("物品", "市で売る干し菓子")
@@ -626,7 +626,7 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
         # 設定の語は、話のセッションの行に出た語だけを挙げたことにする
         if output is IdeaDraftsByAI:
             sources.append(prompt)
-            return output(ideas=[IdeaDraftByAI(keyword="テスト術", variants=[], description="灯をともす術", coined=True,
+            return output(ideas=[IdeaDraftByAI(keyword="テスト術", description="灯をともす術", coined=True,
                                                kind="技術", start=None, end=None)] if "テスト術" in prompt else [])
         return mock_ai.generate(prompt, output, *args, **kwargs)
     monkeypatch.setattr(ai_client, "generate", generate)
@@ -1129,7 +1129,7 @@ def test_read_episode_brief_ideas_by_name_only(shown, world, mock_ai, monkeypatc
 
     def generate(prompt, output, *args, **kwargs):
         if output is IdeaDraftsByAI:
-            return output(ideas=[IdeaDraftByAI(keyword="テスト術", variants=[], description="灯をともす術", coined=True,
+            return output(ideas=[IdeaDraftByAI(keyword="テスト術", description="灯をともす術", coined=True,
                                                kind="技術", start=None, end=None)])
         return mock_ai.generate(prompt, output, *args, **kwargs)
     monkeypatch.setattr(ai_client, "generate", generate)
@@ -1183,7 +1183,7 @@ def test_read_episode_brief_without_lower_ideas_and_summaries(shown, world, mock
     def generate(prompt, output, *args, **kwargs):
         asked.append(output)
         if output is IdeaDraftsByAI:
-            return output(ideas=[IdeaDraftByAI(keyword="テスト魔導", variants=["テスト術"], description="都の技術",
+            return output(ideas=[IdeaDraftByAI(keyword="テスト魔導", description="都の技術",
                                                coined=False, kind="技術", start=None, end=None)])
         return mock_ai.generate(prompt, output, *args, **kwargs)
     monkeypatch.setattr(ai_client, "generate", generate)

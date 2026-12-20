@@ -8,6 +8,7 @@ import { databaseName, type DeployConfig, describeDbInstance, parameterPrefix } 
 export interface NovelData {
   vpc: ec2.IVpc;
   db: { endpoint: string; port: number; securityGroupId: string; resourceId: string };
+  bastion: { instanceId: string; instanceConnectEndpointId: string };
 }
 
 interface NovelDataStackProps extends StackProps {
@@ -81,7 +82,7 @@ export class NovelDataStack extends Stack {
       });
     }
 
-    this.data = { vpc, db };
+    this.data = { vpc, db, bastion };
   }
 
   // 公開 IP の無い踏み台へは、EC2 Instance Connect Endpoint 越しに ssh する(料金は掛からない)

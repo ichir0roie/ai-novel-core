@@ -16,6 +16,7 @@ from data_access_logic.character.form import CharacterForm
 from data_access_logic.character.generator_models import BirthSources
 from data_access_logic.character.record import CharacterRecord, GeneratedCharacter
 from data_access_logic.idea import steps as idea_steps
+from data_access_logic.flows.embedding import query_vectors
 from data_access_logic.idea.search import keywords_of
 from data_access_logic.step import RowId, RowIds
 from db.schema import CHARACTER_KIND_PERSON
@@ -48,8 +49,9 @@ def generate(
         ai, rng, _sources(born_location_id, time, person), time, person, form, plot_text, elements)
     if decided is None:
         return None
+    keywords = keywords_of(decided.content.text, ai, time)
     ideas = call(idea_steps.resolve_ideas, idea_steps.ResolveForm(
-        keywords=keywords_of(decided.content.text, ai, time), location_id=born_location_id, time=time))
+        keywords=keywords, location_id=born_location_id, time=time, query_vectors=query_vectors(keywords)))
     return call(character_steps.save_character, generator.character_creation(ai, rng, decided, ideas, born_location_id, form))
 
 
@@ -57,8 +59,9 @@ def _complete_text(ai: AIClient, rng: random.Random, character_id: int) -> Chara
     target = call(character_steps.completion_target, RowId(id=character_id))
     material, content = generator.completion_content(
         ai, rng, target, _sources(target.born_location_id, target.time, target.person))
+    keywords = keywords_of(content.text, ai, target.time)
     ideas = call(idea_steps.resolve_ideas, idea_steps.ResolveForm(
-        keywords=keywords_of(content.text, ai, target.time), location_id=target.born_location_id, time=target.time))
+        keywords=keywords, location_id=target.born_location_id, time=target.time, query_vectors=query_vectors(keywords)))
     return call(character_steps.save_completed_text, character_steps.CompletedTextForm(
         id=character_id, writing=generator.completed_text(ai, target, material, content, ideas)))
 

@@ -33,7 +33,7 @@ from data_access_logic.expansion.act_models import (
 from data_access_logic.idea.context import resolve_ideas
 from data_access_logic.plot.chain import plot_chain
 from data_access_logic.plot.timing import PLOT_END, PLOT_START, plot_span, plot_title, plots_select, start_order
-from data_access_logic.idea.models import IdeaDraft
+from data_access_logic.idea.models import IdeaDraft, QueryVectors
 from data_access_logic.query import common_query, expansion_query, world_creation_query
 from data_access_logic.summary_targets import SummaryTargets
 from db.schema import (
@@ -588,10 +588,13 @@ def _add_ideas(s: Session, form: DaySaveForm, participant_ids: set[int]) -> list
     """一日で生まれた・広まった事柄を、アイデアと照らして(無ければ候補として足し)、この場所・時刻からの呼び名の行を、知った人物を
     知る相手にして足す。"""
     idea_ids = []
-    for draft in form.outcome.ideas[:constants.ACT_NEW_IDEA_LIMIT]:
+    vectors = form.idea_vectors
+    for index, draft in enumerate(form.outcome.ideas[:constants.ACT_NEW_IDEA_LIMIT]):
+        query = None if vectors is None else QueryVectors(model=vectors.model, vectors=[vectors.vectors[index]])
         context = resolve_ideas(s, [IdeaDraft(keyword=draft.keyword, kind=draft.kind, description=draft.description,
-                                              start=form.time)], form.location_id, form.time)
-        found = [*context.candidates, *context.hits]
+                                              start=form.time)], form.location_id, form.time, query_vectors=query)
+        # 意味が近いだけの当たりに知る相手を付けると、別の事柄の秘密まで知ったことになる。結べた当たりと候補にだけ付ける
+        found = [*context.candidates, *context.bound]
         if not found:
             logger.warning(f"事柄「{draft.keyword}」をアイデアにできなかった(人名・地名と重なるなど)")
             continue

@@ -22,7 +22,7 @@ from data_access_logic.episode.material import known_locations, load_episode, lo
 from data_access_logic.episode.event_links import links_select
 from data_access_logic.episode.past import cast_appearances
 from data_access_logic.idea.context import resolve_ideas
-from data_access_logic.idea.models import IdeaDraft
+from data_access_logic.idea.models import IdeaDraft, QueryVectors
 from data_access_logic.idea.whole import whole_ideas
 from data_access_logic.location.reading import location_path_at
 from data_access_logic.plot.chain import plot_chain
@@ -81,7 +81,8 @@ def brief_targets(s: Session, episode_id: int) -> BriefTargets:
                         word_sources=[text for text in (episode.plot_text, episode.main_text) if text.strip()])
 
 
-def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> EpisodeBriefSerialized:
+def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft],
+                  query_vectors: QueryVectors | None = None) -> EpisodeBriefSerialized:
     """出来事の要約は作り直さず、そのまま読む。`keywords` の語をアイデアと照らし、名前・呼び名に当たったものとその上位を
     設定に渡す(本文にだけ語の出るアイデアは、語の指す事柄と別物のことが多いので渡さない)。
     当たらなかった造語は候補として足し、設定に入れる(`resolve_ideas`)。"""
@@ -91,7 +92,7 @@ def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> Epi
     location_id = episode.location_id
     characters = cast_characters(episode)
     mentioned = mentioned_in(episode)
-    context = resolve_ideas(s, keywords, location_id, time, names_only=True)
+    context = resolve_ideas(s, keywords, location_id, time, names_only=True, query_vectors=query_vectors)
     idea_ids = [*(related.idea.id for related in context.related), *(candidate.id for candidate in context.candidates)]
     upper_plots = sorted(plot_chain(s, episode.plot_id, with_self=False), key=start_order)
     return EpisodeBriefSerialized(

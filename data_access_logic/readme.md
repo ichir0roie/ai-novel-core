@@ -97,6 +97,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 出来事の種(`event_seed`) | `ExtractEventSeeds`※ | `UpdateEventSeed` | | |
 | アイデア(`idea`) | `CommitIdea`・`ResolveIdeas`(当たらない語は候補で足す) | `UpdateIdea`・`MergeIdea` | `DeleteIdea` | `SearchIdeas`・`ResolveIdeas` |
 | アイデアの履歴(呼び名) | `AppendIdeaHistory` | `UpdateIdeaHistory` | `DeleteIdeaHistory` | |
+| 埋め込み(`embedding`。意味の近さで探すベクトル) | `RefreshEmbeddings`※(古い・無い分を全部作り直す) | | (出どころの行を消せば消える) | |
 | 場所(`location`) | `CommitLocation`・`CreateRandomLocation` | `UpdateLocation` | `DeleteLocation` | `ListLocations`・`ListNeighbors` |
 | 場所の来歴 | `AppendLocationHistory` | `UpdateLocationHistory` | `DeleteLocationHistory` | |
 | ミーム(`meme`) | `CommitMeme` | `UpdateMeme`・`RefreshGeneratedContent`※ | `DeleteMeme` | `DrawMemes` |
@@ -122,8 +123,8 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「誠実で行動力の高い素体を並べて」「こういう性格の実在の人物は?」 | `character.find_base_characters.FindBaseCharacters(BaseCharacterSearchForm(story_id=…, traits={"誠実性": "高", "行動力": "必"}, words=[], sex=None, limit=20))`。作品に置いた人物(実在の人物などの素体)を、望む段階に近い順に返す(軸ごとの段階の隔たりの和 `distance` の小さい順、同じなら一致した軸 `matched` の多い順)。軸は性格の 15 軸と影響力・食欲・睡眠欲・性欲で、列名か日本語の名で渡す。決めていない性格の軸は「並」として数える。`words` はどれも名前・芯・ミーム・行動原理に含む人物に絞る。返す芯・ミーム・行動原理と全部の軸の段階 `levels` を、新しい人物を作る材料にする |
 | 「人物同士の関係は?」               | `character.list_character_relations.ListCharacterRelations(character_id=None)`   |
 | 「出来事の一覧」                     | `event.list_events.ListEvents()`(全件)。絞るなら `event.read_events.ReadEvents(time=…)` か、`ReadEvents(location_id=…)` / `ReadEvents(character_id=…)` / `ReadEvents(event_id=…)`(どの表の id かを名前で渡す) |
-| 「このアイデアは何?」「アイデアを調べて」 | `idea.search_ideas.SearchIdeas(keywords, location_id=None, limit=None, time=None)`。名前・本文(基本の本文と作中の呼び名の両方)の部分一致のあいまい検索。`keywords` は `IdeaDraft(keyword=…, variants=[…])`(`variants` は言い換え)のリスト。当たり方の強い順に返す。中間段が足した候補のアイデアも返す。`location_id` は現在地から最上位までの場所に、`time` はその時刻に効く(履歴の行の `start` <= time < `end`。`start` の空いた行は数えない)アイデアに絞る。`called` はその場所・時刻での作中の呼び名 |
-| 「この下書きに関わる設定は?」(中間段を自分で回す) | `idea.resolve_ideas.ResolveIdeas(ideas, location_id=None, time=None)`。下書きから洗い出した語(`IdeaDraft`。`keyword` / `variants` / `description` / `kind` / `start` / `end`)をアイデアと照らし、当たったものと上位(下位は付けない)を返す。当たらなかった語は候補として足す(下の「中間段」)。候補の効く期間は、履歴の行に入れる語の `start` / `end`。`start` は `time` と下書きの中身からある程度はっきり言えるときだけ付け(言えなければ省く。省けば `time` から効く)、`end` は分かるときだけ付ける。`time` は出来事の時刻。`time` を渡すと、`start` の決まった履歴の行がその時刻に掛からないアイデア(時期が未定のものを含む)は `ideas` に入れない。呼び名に当たったら本質のアイデアにそろえ、作中の呼び名を `called` に付ける |
+| 「このアイデアは何?」「アイデアを調べて」 | `idea.search_ideas.SearchIdeas(keywords, location_id=None, limit=None, time=None)`。名前・呼び名(基本の名前と作中の呼び名の両方)の部分一致と、意味の近さ(埋め込み。下の「アイデアの埋め込み」)を合わせて探す。`keywords` は `IdeaDraft(keyword=…, description=…)` のリスト。言い換えは渡さなくてよい(意味の近さで拾う)。`description` を添えると、意味の近さが語の指す事柄に寄る。点の高い順に返し、`similarity` に意味の近さ(0〜1)を付ける。中間段が足した候補のアイデアも返す。`location_id` は現在地から最上位までの場所に、`time` はその時刻に効く(履歴の行の `start` <= time < `end`。`start` の空いた行は数えない)アイデアに絞る。`called` はその場所・時刻での作中の呼び名 |
+| 「この下書きに関わる設定は?」(中間段を自分で回す) | `idea.resolve_ideas.ResolveIdeas(ideas, location_id=None, time=None)`。下書きから洗い出した語(`IdeaDraft`。`keyword` / `description` / `kind` / `start` / `end`)をアイデアと照らし、当たったものと上位(下位は付けない)を返す。既にあるアイデアに結べなかった語は候補として足す(下の「中間段」)。結ぶのは、語が名前・呼び名に入っているか、意味が同じものとみなすほど近い(`constants.IDEA_VECTOR_SAME`)ときだけで、それより遠い近いアイデアは `near` に返す(畳むかは作者が `MergeIdea` で決める)。候補の効く期間は、履歴の行に入れる語の `start` / `end`。`start` は `time` と下書きの中身からある程度はっきり言えるときだけ付け(言えなければ省く。省けば `time` から効く)、`end` は分かるときだけ付ける。`time` は出来事の時刻。`time` を渡すと、`start` の決まった履歴の行がその時刻に掛からないアイデア(時期が未定のものを含む)は `ideas` に入れない。呼び名に当たったら本質のアイデアにそろえ、作中の呼び名を `called` に付ける |
 | 「この候補をあのアイデアにまとめて」 | `idea.merge_idea.MergeIdea(source_id, target_id)`。結んだ本文と source の履歴(呼び名)を付け替えてから source を消す |
 | 「判断待ちの一覧」                   | `review.list_pending_reviews.ListPendingReviews()`。本文に残った TODO |
 | 「場所を足して」                     | `location.create_random_location.CreateRandomLocation()` で下書き → 内容を決めて `location.commit_location.CommitLocation(location)` |
@@ -345,6 +346,11 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 - `detail` は呼び名についての注釈(作中でどう受け止められているか)。無くてもよい
 - 行を知るのは知る相手(`knowers`)だけ。効く場所・期間は、アイデアの効く範囲と作中の呼び名(`called`)を決めるのにだけ使い、そこに住む人物が知るかどうかには関わらない
 - `CommitIdea` / `UpdateIdea` は `histories` を受け取る。`UpdateIdea` に渡すと配列をまるごと置き換える。一行だけ直すのは `UpdateIdeaHistory`
+- アイデアの埋め込み: 名前(`種別: 名前`)・本文(`名前: 本文`)を一本ずつ、呼び名の行は行ごとに `呼び名: 受け止め方` を一本、Bedrock の埋め込み(`embedding` の表)に持つ。
+  語でアイデアを探す入口(`SearchIdeas`・`ResolveIdeas`・`AddIdeas`)は db だけの入口のままで、問いのベクトル(`query_vectors`)を受け取る。
+  手元と web のセッションでは、呼ぶ口(`interface.call`・`web_session/flows.run`)が古い埋め込みを作り直してから語を埋め込み、足して呼ぶ(`embedding/fill.py`)ので、Claude は語だけを渡す。
+  画面は SSR の口(`gui/web/app/api/embeddings`)で作って渡す。API の Lambda は Bedrock に届かないので、ベクトルが無ければ名前と本文の部分一致だけで探す。
+  古さは埋め込んだ文の sha256 で見分け、検索の前に古い分だけ作り直す(どこから行を直しても、書く側に作り直しを任せない)
 - `SearchIdeas` の名前・本文検索、`data_access_logic/idea/search.py`、`data_access_logic/idea/context.py`(中間段)、清書に渡す「関係する設定」
   (`IdeaContextSerialized`)は、いずれもアイデアの `histories` を見て、当てはまる場所・時代の
   履歴があればその `name` で呼び、`detail` を「作中での受け止め方」として添える。当てはまる履歴が無ければ本質の `name` をそのまま使う

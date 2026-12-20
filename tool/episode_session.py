@@ -42,6 +42,10 @@ _TURN_OPEN_SECONDS = 20
 
 def call(entrance_id: str, args: dict[str, Any]) -> Any:
     if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        if entrance_id == "episode_session.add_ideas.AddIdeas":
+            # 語の問いのベクトルをこのセッションで作って足す(`embedding/fill.py`)。ほかの入口は表の定義を読まずに速く呼ぶ
+            from web_session.flows import run
+            return run(entrance_id, args)
         from web_session.transport import run_entrance
         return run_entrance(entrance_id, args)
     from gui.api import interface

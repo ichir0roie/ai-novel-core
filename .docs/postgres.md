@@ -13,14 +13,14 @@ db は PostgreSQL + PostGIS。本番は AWS の RDS ただ一つで、開発と�
 
 ## 空の db を作る
 
-PostGIS の入ったサーバー(RDS for PostgreSQL・ローカルの `postgresql-16-postgis-3` など)に対して、リポジトリのルートで:
+PostGIS と pgvector の入ったサーバー(RDS for PostgreSQL・ローカルの `postgresql-16-postgis-3` と `postgresql-16-pgvector` など)に対して、リポジトリのルートで:
 
 ```
 .venv/bin/python -m db.postgres.init_db --url 'postgresql+psycopg://novel:***@host:5432/novel' --create-database
 ```
 
 - `--create-database` は、URL の db が無ければ同じサーバーの `postgres` db に繋いで `CREATE DATABASE`(UTF8)する
-- `CREATE EXTENSION postgis` → `schema.py` の全表 → マスター(`personality_level`)→ PostGIS の生成列 → alembic を head に stamp
+- `CREATE EXTENSION postgis`・`CREATE EXTENSION vector` → `schema.py` の全表 → マスター(`personality_level`)→ PostGIS の生成列 → alembic を head に stamp
 - 表が一つでもあれば止まる。作り直すなら db ごと消してからやり直す
 - 過去のマイグレーション(SQLite 向けに積んできた `batch_alter_table`)は流さない。今の形を `schema.py` から作る
 - AWS の db へは、URL を自分で書かずに踏み台越しにマスターで流す:
@@ -34,7 +34,7 @@ db(`novel_dev`)が無ければ上の `init_db --create-database` で作って、
 | 動く所 | サーバー | URL |
 | --- | --- | --- |
 | Claude Code on the web(`CLAUDE_CODE_REMOTE=true`) | apt で入れた既定のクラスタ(初回は入れるのに 1 分半ほど) | `postgresql+psycopg://novel:novel@127.0.0.1:5432/novel_dev` |
-| それ以外(手元の端末) | Docker のコンテナ `novel-postgis`(`postgis/postgis:16-3.5`、中身はボリューム `novel-postgis-data`) | `postgresql+psycopg://novel:novel@127.0.0.1:55432/novel_dev` |
+| それ以外(手元の端末) | Docker のコンテナ `novel-postgis`(`postgis/postgis:16-3.5` に pgvector を足した `infra_local/postgis.Dockerfile` のイメージ、中身はボリューム `novel-postgis-data`) | `postgresql+psycopg://novel:novel@127.0.0.1:55432/novel_dev` |
 
 SessionStart フックは呼ばない。`DEM_DEV_DATABASE_URL` が渡されていなければ、テスト(`tool.test`)が要ったときにこれを呼んで用意する。手で使うときは
 `DEM_DEV_DATABASE_URL=${DEM_DEV_DATABASE_URL:-$(infra_local/postgis.sh .venv/bin/python)}` で受ける。`DEM_DATABASE_URL`(本番)は変えないので、
@@ -121,6 +121,16 @@ WHERE area.geom_shape IS NOT NULL;
 ```
 
 alembic の autogenerate は、これらの列・索引と PostGIS の `spatial_ref_sys` を消そうとしない(`db/alembic/env.py` の `include_object`)。
+
+## pgvector
+
+意味の近さで行を探すための埋め込み(`embedding` の表)は、pgvector の `vector(1024)` の列に持つ。
+
+- 型は `db/schema.py` の `VectorType`。python では float の list で、db とは `[0.1,0.2]` の文字列の形で受け渡す。pgvector の python パッケージは numpy を引き込んで API のイメージを太らせるので使わない
+- 近さは `Embedding.embedding.cosine_distance(ベクトル)`(演算子 `<=>`。0 が同じ向き)
+- 索引は張らない。行が数千なので全件と比べても速く、索引(HNSW)だと場所・時刻の where で絞ったときに当たりを取りこぼす
+- 開発用のコンテナは `infra_local/postgis.sh` が Dockerfile の中身のハッシュでイメージを名付けてビルドし、イメージが違えばコンテナを作り直す(中身はボリュームに残る)
+- RDS では、表を作るロール(`novel_migrator`)が拡張を作れない。初めて当てる前に、マスターで一度 `CREATE EXTENSION vector` を流す
 
 ## SQLite との違いで直したところ
 

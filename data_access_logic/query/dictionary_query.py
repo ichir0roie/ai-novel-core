@@ -7,7 +7,7 @@ from sqlalchemy import ColumnElement, Select, and_, false, func, or_, select, tr
 from sqlalchemy.orm import aliased
 
 from data_access_logic.query.period import alive_at, dated_alive_at
-from db.schema import Idea, IdeaHistory
+from db.schema import Embedding, EmbeddingPart, Idea, IdeaHistory
 from db.stamp import Stamp
 
 
@@ -60,18 +60,18 @@ def histories_select(essence_ids: Collection[int], location_ids: Collection[int]
 
 
 def ideas_by_keywords_select(keywords: Collection[str], location_ids: Collection[int] | None = None,
-                             time: Stamp | None = None) -> Select:
-    """名前か本文(基本の本文、その場所・時代の作中の呼び名 `IdeaHistory`)に
-    `keywords` のどれかを含むアイデア。呼び名を左外部結合するので、呼び名の無いアイデアも
-    (基本の本文で当たれば)漏れない。"""
+                             time: Stamp | None = None, with_text: bool = True) -> Select:
+    """名前(と `with_text` なら本文)に `keywords` のどれかを含むアイデア。名前・本文は、基本の名前・本文と、
+    その場所・時代の作中の呼び名 `IdeaHistory` の名前・受け止め方。呼び名を左外部結合するので、呼び名の無いアイデアも
+    (基本の名前・本文で当たれば)漏れない。"""
     keywords = [keyword for keyword in keywords if keyword]
     if not keywords:
         return select(Idea).where(false())
     essence_hit = or_(*(Idea.name.contains(keyword, autoescape=True) for keyword in keywords),
-                      *(Idea.text.contains(keyword, autoescape=True) for keyword in keywords))
+                      *(Idea.text.contains(keyword, autoescape=True) for keyword in keywords if with_text))
     history_hit = and_(
         or_(*(IdeaHistory.name.contains(keyword, autoescape=True) for keyword in keywords),
-           *(IdeaHistory.detail.contains(keyword, autoescape=True) for keyword in keywords)),
+           *(IdeaHistory.detail.contains(keyword, autoescape=True) for keyword in keywords if with_text)),
         history_in_scope(location_ids, time))
     # 呼び名の行で当たっても、アイデアそのものが場所・時代の外なら返さない
     return (select(Idea)
@@ -79,6 +79,25 @@ def ideas_by_keywords_select(keywords: Collection[str], location_ids: Collection
             .where(or_(essence_hit, history_hit), idea_in_scope(location_ids, time))
             .distinct()
             .order_by(Idea.id))
+
+
+def ideas_by_vector_select(vector: list[float], model: str, parts: Collection[EmbeddingPart],
+                           location_ids: Collection[int] | None = None, time: Stamp | None = None) -> Select:
+    """`(アイデアの id, 一番近い部分のコサイン類似度)` を、近い順に。比べるのは `model` の埋め込みのうち `parts` の部分で、
+    呼び名の行はその場所・時代で効くものだけ(場所も時刻も渡さなければ全部)。アイデアそのものが場所・時代の外なら返さない。
+    索引は張らず全件と比べる(数千行なら速く、近似の索引だと where で絞ったときに当たりを取りこぼす)。"""
+    idea_id = func.coalesce(Embedding.idea_id, IdeaHistory.idea_id)
+    similarity = func.max(1 - Embedding.embedding.cosine_distance(vector))
+    histories = true() if location_ids is None and time is None else history_in_scope(location_ids, time)
+    return (select(Idea.id, similarity)
+            .select_from(Embedding)
+            .outerjoin(IdeaHistory, IdeaHistory.id == Embedding.idea_history_id)
+            .join(Idea, Idea.id == idea_id)
+            .where(Embedding.model == model, Embedding.part.in_(list(parts)),
+                   or_(Embedding.idea_history_id.is_(None), histories),
+                   idea_in_scope(location_ids, time))
+            .group_by(Idea.id)
+            .order_by(similarity.desc(), Idea.id))
 
 
 def first_start(location_ids: Collection[int]) -> ColumnElement:

@@ -46,6 +46,8 @@ from data_access_logic.expansion.act_models import (
 )
 from data_access_logic.expansion.form import ExpansionCreateForm, ExpansionFinishForm
 from data_access_logic.flows import character as character_flow
+from data_access_logic.flows.embedding import query_vectors
+from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.flows.summary import refresh
 from data_access_logic.story import steps as story_steps
 from data_access_logic.story.steps import ScopeForm
@@ -601,7 +603,9 @@ def _record(ai: AIClient, rng: random.Random, walker: _Walker, plan: DayPlan, wa
     with expanding(expansion_id):
         saved = call(expansion_steps.save_day, DaySaveForm(
             actor_id=walker.id, time=time, end=day_end, location_id=location_id, participant_ids=list(walker.met),
-            destinations=material.destinations, outcome=outcome))
+            destinations=material.destinations, outcome=outcome, idea_vectors=query_vectors([
+                IdeaDraft(keyword=draft.keyword, kind=draft.kind, description=draft.description)
+                for draft in outcome.ideas[:constants.ACT_NEW_IDEA_LIMIT]])))
         created = []
         for draft in outcome.new_characters:
             record = character_flow.generate(ai, rng, saved.newcomer_location_id, time, draft.person,

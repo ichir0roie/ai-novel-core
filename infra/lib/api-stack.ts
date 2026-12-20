@@ -7,7 +7,9 @@ import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as ssm from "aws-cdk-lib/aws-ssm";
 import type { Construct } from "constructs";
-import { api, appDatabaseUser, databaseName, migration, migrationDatabaseUser, parameterPrefix } from "./config.js";
+import {
+  api, appDatabaseUser, databaseName, embedding, migration, migrationDatabaseUser, parameterPrefix,
+} from "./config.js";
 import type { NovelData } from "./data-stack.js";
 
 interface NovelApiStackProps extends StackProps {
@@ -85,6 +87,8 @@ export class NovelApiStack extends Stack {
       description: "Amplify SSR (gui/web) calls novel-api function URL",
     });
     grantInvokeViaFunctionUrl(amplifyComputeRole, fn.functionArn);
+    // 関数は NAT の無い VPC にいて Bedrock に届かないので、埋め込みは画面の SSR(gui/web/app/api/embeddings)が作って関数に渡す
+    amplifyComputeRole.addToPolicy(embeddingInvokeStatement(this.region));
 
     new ssm.StringParameter(this, "FunctionUrlParameter", {
       parameterName: `${parameterPrefix}/api/function-url`,
@@ -134,6 +138,13 @@ export class NovelApiStack extends Stack {
     });
     new CfnOutput(this, "MigrationFunctionName", { value: migrationFunction.functionName });
   }
+}
+
+export function embeddingInvokeStatement(region: string): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: ["bedrock:InvokeModel"],
+    resources: [`arn:aws:bedrock:${region}::foundation-model/${embedding.modelId}`],
+  });
 }
 
 // 関数 URL を AWS_IAM で呼ぶには、InvokeFunctionUrl と(2025 年 10 月から)InvokeFunction の両方が要る。

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from data_access_logic.idea.context import resolve_ideas as resolve
-from data_access_logic.idea.models import IdeaContextMaterial, IdeaDraft
+from data_access_logic.idea.models import IdeaContextMaterial, IdeaDraft, QueryVectors
 from data_access_logic.step import db_step
 from db.stamp import Stamp
 
@@ -16,9 +16,11 @@ class ResolveForm(BaseModel):
     keywords: list[IdeaDraft]
     location_id: int | None
     time: Stamp | None
+    # 語と同じ順の問いのベクトル(`flows/embedding.query_vectors`)。無ければ名前の一致だけで照らす
+    query_vectors: QueryVectors | None = None
 
 
 @db_step
 def resolve_ideas(s: Session, form: ResolveForm) -> IdeaContextMaterial:
     """当たらなかった造語は候補として足す(この段の終わりに確定する)。"""
-    return resolve(s, form.keywords, form.location_id, form.time)
+    return resolve(s, form.keywords, form.location_id, form.time, query_vectors=form.query_vectors)

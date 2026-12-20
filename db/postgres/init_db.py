@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""空の PostgreSQL(+ PostGIS)に、`db/schema.py` の表を作る。リポジトリのルートから:
+"""空の PostgreSQL(+ PostGIS・pgvector)に、`db/schema.py` の表を作る。リポジトリのルートから:
 
     DEM_DATABASE_URL=postgresql+psycopg://user:pass@host:5432/novel \\
         .venv/bin/python -m db.postgres.init_db --create-database
@@ -62,6 +62,8 @@ def main(argv: list[str] | None = None) -> None:
 
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+        # 埋め込みの表(`embedding`)の vector 型。表を作る前に入れる
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         Base.metadata.create_all(conn)
         install_postgis(conn)
     seed_master_rows(engine)

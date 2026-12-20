@@ -176,6 +176,7 @@ DB_ENTRANCES = frozenset({
 CLAUDE_ENTRANCES = frozenset({
     "character.generate_character.GenerateCharacter",
     "character.generate_characters.GenerateCharacters",
+    "embedding.refresh_embeddings.RefreshEmbeddings",
     "episode.read_episode_brief.ReadEpisodeBrief",
     "episode.reflect_episode.ReflectEpisode",
     "episode.summarize_episodes.SummarizeEpisodes",
@@ -216,8 +217,10 @@ def db_entrance_class(entrance_id: str) -> type[Entrypoint]:
 def call(cls: type[Entrypoint], args: dict[str, Any], fallback_story_id: int | None = None) -> Any:
     """JSON で来た引数で入口を組み立てて `run()` を呼ぶ(dump 済みの結果)。引数の時刻は、引数から決めた暦(持ち主の行の暦か、作品の暦)で読む
     (`data_access_logic/story/scope.py`)。"""
+    from data_access_logic.embedding.fill import with_query_vectors
     from data_access_logic.story.scope import HISTORY_MODELS, args_scope
 
     module = cls.__module__.removeprefix("data_access_logic.")
     with args_scope(args if cls.STORY_FROM_ARGS else {}, fallback_story_id, HISTORY_MODELS.get(module)):
+        args = with_query_vectors(cls, args)
         return built(cls, args).run()

@@ -8,6 +8,7 @@ import pytest
 
 from tool.test import ensure_test_db  # schema より先に読む(db をテスト用の db に固定)
 from tool.test.mock_ai_client import MockAIClient
+from tool.test.mock_embedder import MockEmbedder
 from db.schema import (
     Character, CharacterHistory, CharacterParameter, CharacterLocation, CharacterRelation, CharacterRelationKnower, Episode,
     Event, EventCharacter, EventSeed, Idea, IdeaHistory, Location, Meme, MemeCategory, Oracle, Plot, PlotCharacter,
@@ -29,6 +30,15 @@ def mock_ai(monkeypatch: pytest.MonkeyPatch) -> MockAIClient:
     mock = MockAIClient(seed=0)
     monkeypatch.setattr(ai_client, "generate", mock.generate)
     monkeypatch.setattr(ai_client, "session", mock.session)
+    return mock
+
+
+@pytest.fixture(autouse=True)
+def mock_embedder(monkeypatch: pytest.MonkeyPatch) -> MockEmbedder:
+    """手元の既定は Bedrock を呼ぶので、偽物に差し替える(本物を呼ぶテストは `tests/bedrock/` で、印を付けて分ける)。"""
+    from data_access_logic import embedder
+    mock = MockEmbedder()
+    monkeypatch.setattr(embedder, "_default", lambda: mock)
     return mock
 
 

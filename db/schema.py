@@ -11,7 +11,8 @@ from datetime import datetime
 from urllib.parse import quote
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, DateTime, FetchedValue, Integer, String, DECIMAL, JSON, TypeDecorator,
+    BigInteger, Boolean, CheckConstraint, DateTime, FetchedValue, Float, Integer, String, DECIMAL, JSON, TypeDecorator,
+    cast,
     event,
     create_engine,
     ForeignKey,
@@ -40,6 +41,8 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy import func
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql.base import ischema_names
+from sqlalchemy.types import UserDefinedType
 from sqlalchemy.engine import make_url
 
 from db.polygon import parse_polygon
@@ -82,6 +85,42 @@ class PolygonType(TypeDecorator):
 
     def process_bind_param(self, value, dialect):
         return parse_polygon(value)
+
+
+class VectorType(UserDefinedType):
+    """pgvector の `vector(次元)`。python では float の list で持ち、db とは `[0.1,0.2]` の文字列の形で受け渡す。"""
+
+    # pgvector の python パッケージは numpy を引き込み、API(Lambda)のイメージを太らせるので使わない
+    cache_ok = True
+
+    def __init__(self, dimensions: int | None = None):
+        self.dimensions = dimensions
+
+    def get_col_spec(self, **kw):
+        return "vector" if self.dimensions is None else f"vector({self.dimensions})"
+
+    def bind_expression(self, bindvalue):
+        # 文字列のまま渡すと text として比べられ、`<=>` が見つからない
+        return cast(bindvalue, self)
+
+    def bind_processor(self, dialect):
+        def process(value):
+            return None if value is None else "[" + ",".join(repr(float(x)) for x in value) + "]"
+        return process
+
+    def result_processor(self, dialect, coltype):
+        def process(value):
+            return None if value is None else [float(x) for x in value[1:-1].split(",")]
+        return process
+
+    class comparator_factory(UserDefinedType.Comparator):
+        def cosine_distance(self, other):
+            """コサイン距離(1 - コサイン類似度)。0 が同じ向き、2 が逆向き。"""
+            return self.op("<=>", return_type=Float)(other)
+
+
+# 表を読み取る側(alembic の autogenerate・db の写し)にも vector の列を型として読ませる
+ischema_names["vector"] = VectorType
 
 
 class Base(DeclarativeBase):
@@ -1079,6 +1118,46 @@ class IdeaHistoryKnower(KnowerMixin, Base):
 
     history: Mapped[IdeaHistory] = relationship(back_populates="knowers", lazy="noload")
     knower: Mapped["Character"] = relationship(lazy="noload")
+
+
+# 埋め込みのベクトルの次元。埋め込みのモデル(`data_access_logic/embedding/`)はこの長さで返す。変えるときは表ごと作り直す
+EMBEDDING_DIMENSIONS = 1024
+EMBEDDING_SOURCE_CONSTRAINT = "uq_embedding_source"
+
+
+class EmbeddingPart(enum.StrEnum):
+    NAME = "名前"
+    TEXT = "本文"
+    CALLED = "呼び名"
+
+
+class Embedding(Base):
+    """行の文を、意味の近さで探すために埋め込んだベクトル。どの行のどの部分かは、出どころの外部キーの列のどれか一つと `part` で決まる。
+
+    アイデアは名前と本文を一本ずつ、アイデアの来歴(呼び名)は行ごとに一本持つ。出どころの行を消せば一緒に消える。
+    `source_hash` は埋め込んだ文の sha256。今の文と食い違うか行が無ければ古いとみなし、検索の前に作り直す
+    (どこから行を直しても、書く側に作り直しを任せずに済む)。
+    """
+
+    __tablename__ = "embedding"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(idea_id, idea_history_id) = 1", name="ck_embedding_one_source"),
+        CheckConstraint("(idea_history_id IS NOT NULL) = (part = '呼び名')", name="ck_embedding_part"),
+        # 名前は、作り直しの upsert(`embedding/steps.store_vectors`)が当たり先に使う
+        UniqueConstraint("idea_id", "idea_history_id", "part", "model", name=EMBEDDING_SOURCE_CONSTRAINT,
+                         postgresql_nulls_not_distinct=True),
+    )
+
+    idea_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("idea.id", ondelete="CASCADE"), index=True, comment="埋め込んだアイデア", sort_order=100)
+    idea_history_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("idea_history.id", ondelete="CASCADE"), index=True,
+        comment="埋め込んだアイデアの来歴(呼び名)の行", sort_order=110)
+    part: Mapped[str] = mapped_column(String, nullable=False, comment="埋め込んだ部分(名前・本文・呼び名)", sort_order=200)
+    model: Mapped[str] = mapped_column(String, nullable=False, comment="埋め込んだモデル", sort_order=210)
+    source_hash: Mapped[str] = mapped_column(String, nullable=False, comment="埋め込んだ文の sha256", sort_order=220)
+    embedding: Mapped[list[float]] = mapped_column(
+        VectorType(EMBEDDING_DIMENSIONS), nullable=False, comment="ベクトル", sort_order=300)
 
 
 class LocationHistoryKnower(KnowerMixin, Base):

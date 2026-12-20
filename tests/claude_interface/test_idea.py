@@ -69,10 +69,8 @@ def test_merge_idea(shown, world):
 
 def test_resolve_ideas(shown, world):
     result = shown(ResolveIdeas(
-        ideas=[IdeaDraft(keyword="テスト魔導", variants=["テスト術"], description="都の技術", coined=True, kind="技術",
-                         start="1100"),
-               IdeaDraft(keyword="テスト新語", variants=["テスト新語法"], description="まだ無い語", coined=True, kind="概念",
-                         start="1200", end="1300")],
+        ideas=[IdeaDraft(keyword="テスト魔導", description="都の技術", coined=True, kind="技術", start="1100"),
+               IdeaDraft(keyword="テスト新語", description="まだ無い語", coined=True, kind="概念", start="1200", end="1300")],
         location_id=world.location_id, time="1200/04/01"))
 
     assert world.idea_id in result["hits"]
@@ -97,7 +95,7 @@ def test_candidate_without_period_starts_at_the_text_time(shown, world):
 
 def test_search_ideas(shown, world):
     result = shown(SearchIdeas(
-        keywords=[IdeaDraft(keyword="テスト魔導", variants=["テスト術", "魔導炉"], description="都の技術", kind="技術")],
+        keywords=[IdeaDraft(keyword="テスト魔導", description="都の技術", kind="技術")],
         # 前の回の world のアイデア(同じ名前で、どこでも効く行を持つことがある)も当たるので、件数を絞らない
         location_id=world.location_id, time="1200/04/01"))
 
@@ -127,8 +125,8 @@ def test_idea_scope_follows_history_rows(shown, world):
         IdeaHistoryRow(start="1300/01/01", name="テスト後の技")])))
 
     result = shown(SearchIdeas(
-        keywords=[IdeaDraft(keyword="テスト村の技", variants=["テストどこでも技", "テスト後の技"], description="技",
-                            kind="技術")],
+        keywords=[IdeaDraft(keyword=name, description="技", kind="技術")
+                  for name in ("テスト村の技", "テストどこでも技", "テスト後の技")],
         location_id=world.location_id, time="1200/04/01"))
 
     found = {idea["id"] for idea in result}
@@ -140,7 +138,7 @@ def test_undated_ideas_are_left_out_at_a_time(shown, world):
     undated = shown(CommitIdea(IdeaCreateForm(name="テスト時期未定の技", kind="技術", text="いつからか分からない技",
                                               histories=[IdeaHistoryRow(name="テスト時期未定の技")])))
     bare = shown(CommitIdea(IdeaCreateForm(name="テスト履歴無しの技", kind="技術", text="行の無い技")))
-    keywords = [IdeaDraft(keyword="テスト時期未定の技", variants=["テスト履歴無しの技"], description="技", kind="技術")]
+    keywords = [IdeaDraft(keyword=name, description="技", kind="技術") for name in ("テスト時期未定の技", "テスト履歴無しの技")]
 
     at_time = {idea["id"] for idea in shown(SearchIdeas(keywords=keywords, location_id=world.location_id,
                                                         time="1200/04/01"))}
