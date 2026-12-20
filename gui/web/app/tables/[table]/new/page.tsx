@@ -82,7 +82,7 @@ export default function NewRecordPage() {
 
   useSaveShortcut(() => void submit(), meta !== undefined && value !== null && !busy);
 
-  if (NOT_CREATABLE.has(table)) return <div className="status info">{T.create.notCreatable(table)}</div>;
+  if (NOT_CREATABLE.has(table)) return <div className="status info">{T.create.notCreatable}</div>;
   if (!meta || value === null || scope === undefined) return <div className="status info">{T.loading}</div>;
 
   const content = (

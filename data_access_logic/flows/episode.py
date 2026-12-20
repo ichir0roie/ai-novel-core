@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 
 def reflect_episode(episode_id: int, ai: AIClient = ai_client) -> AppliedOutcomes:
     """`ReflectEpisode` に当たる。手番を回さずに書いた話の本文から、登場人物ごとの差分を AI に一度で書かせて入れる。
-    本文からセリフは拾わない(人物役が覚えるセリフは、手番で言ったものだけ)。
     手番を回した話は、人物役の差分を `ApplyOutcomes` で入れる(どちらも入れ方は `apply_outcomes`)。"""
     material = call(episode_steps.reflect_material, RowId(id=episode_id))
     if material is None:

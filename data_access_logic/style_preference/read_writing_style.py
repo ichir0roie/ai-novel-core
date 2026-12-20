@@ -21,5 +21,5 @@ class ReadWritingStyle(SessionEntrypoint):
         self.writing_style = writing_style or WritingStyleForm()
 
     def execute(self, s: Session) -> WritingStyleRecord:
-        return WritingStyleRecord(text=extras.writing_style(
-            s, self.writing_style.scope, self.writing_style.story_id, self.writing_style.episode_id))
+        form = self.writing_style
+        return WritingStyleRecord(text=extras.writing_style(s, form.scope, form.story_id, form.episode_id, form.with_common))

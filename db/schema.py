@@ -219,11 +219,6 @@ class Location(TextBase):
     start: Mapped[Stamp | None] = mapped_column(StampType, sort_order=310)
     end: Mapped[Stamp | None] = mapped_column(StampType, sort_order=320)
 
-    active_random_generation: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
-        comment="ランダム生成の対象にするか。出来事の生成で新設された子の場所は親の値を継ぐ。"
-        "場所を名指しする出来事の生成(GenerateEvent)はこの値を見ない")
-
     # 書き込みは常に parent_id を直に触るので読み取り専用にする(外すと、同じ外部キーを二重に書こうとして SQLAlchemy が警告する)
     parent: Mapped["Location | None"] = relationship(
         remote_side="Location.id", viewonly=True, lazy="noload")

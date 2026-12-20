@@ -195,7 +195,7 @@ export default function SkillsModal({ characterId, characterName, onClose }: Pro
                 meta={histories}
                 rows={(draft.value.histories as Rec[] | undefined) ?? []}
                 onChange={(rows) => edit(draft.key, "histories", rows)}
-                newRowKnowers={[{ knower_id: characterId, location_id: null, start: null }]}
+                newRowKnowers={[{ knower_id: characterId, start: null }]}
               />
             </div>
           ))}

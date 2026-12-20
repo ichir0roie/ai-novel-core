@@ -59,7 +59,7 @@ from db.expansion_scope import expanding
 
 logger = logging.getLogger(__name__)
 
-# 展開に残す、居合わせた相手とのやり取りの見出し。見取り図(`gui/api/overview.py`)がこの見出しから後を相手の行として読む
+# 展開に残す、居合わせた相手とのやり取りの見出し
 MET_HEAD = "居合わせた相手とのやり取り:"
 _SLEEP = "眠る"
 _FIXED = "予定"

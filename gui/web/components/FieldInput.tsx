@@ -120,10 +120,6 @@ type Props = {
   value: unknown;
   onChange: (value: unknown) => void;
   compact?: boolean;
-  disabled?: boolean;
-  /** 本文(section)欄の高さを、枠いっぱい(既定)ではなく中身の行数ぶんにする。
-   * すぐ下に続けて出す一覧(アイデアの呼び名など)のために空間を残したいときに使う。 */
-  autoHeight?: boolean;
   /** 本文(section)欄を、初めは枠に収まる行数だけ出して畳む(MarkdownField の collapsible) */
   collapsible?: boolean;
   /** 狭い画面で本文(section)欄を画面全体に広げたとき、✓ で閉じて保存する(OpenableText の onSave) */
@@ -134,7 +130,7 @@ type Props = {
   sectionLabel?: string;
 };
 
-function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
+function JsonInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
   const [text, setText] = useState(value == null ? "" : JSON.stringify(value, null, 2));
   const [error, setError] = useState<string | null>(null);
   // 親が値を差し替えたら(読み直し・戻す)、表示中の文字列も追従させる
@@ -158,15 +154,15 @@ function JsonInput({ value, onChange, disabled }: { value: unknown; onChange: (v
   };
   return (
     <>
-      <textarea className="mono" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} disabled={disabled} />
+      <textarea className="mono" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />
       {error && <span className="error">{T.invalidJson(error)}</span>}
     </>
   );
 }
 
-export default function FieldInput({ column, value, onChange, compact, disabled, autoHeight, collapsible, onSave, onRefresh, sectionLabel }: Props) {
-  const readonly = disabled || column.readonly;
-  if (readonly) {
+/** 本文(section)欄の高さは中身の行数ぶん(すぐ下に続けて出す一覧のために空間を残す) */
+export default function FieldInput({ column, value, onChange, compact, collapsible, onSave, onRefresh, sectionLabel }: Props) {
+  if (column.readonly) {
     return <div className="readonly">{value == null ? "—" : Array.isArray(value) || typeof value === "object" ? JSON.stringify(value) : String(value)}</div>;
   }
 
@@ -217,18 +213,14 @@ export default function FieldInput({ column, value, onChange, compact, disabled,
     return <JsonInput value={value} onChange={onChange} />;
   }
   if (column.type === "stamp") {
-    return <StampInput value={(value as string | null) ?? null} onChange={onChange} disabled={disabled} />;
+    return <StampInput value={(value as string | null) ?? null} onChange={onChange} />;
   }
   if (column.section && !compact) {
     const text = (value as string | null) ?? "";
     const editor = column.markdown === false ? (
-      autoHeight ? (
-        <AutoGrowTextarea className="section" value={text} onChange={onChange} />
-      ) : (
-        <textarea className="section" value={text} onChange={(e) => onChange(e.target.value)} />
-      )
+      <AutoGrowTextarea className="section" value={text} onChange={onChange} />
     ) : (
-      <MarkdownField value={text} onChange={onChange} autoHeight={autoHeight} collapsible={collapsible} />
+      <MarkdownField value={text} onChange={onChange} collapsible={collapsible} />
     );
     return (
       <OpenableText

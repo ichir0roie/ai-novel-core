@@ -112,17 +112,27 @@ export const listRecords = (table: string, params: URLSearchParams) =>
 export const getRecord = (table: string, id: number | string) =>
   api<RecordResponse>(`/api/tables/${table}/records/${id}`);
 
+/** アイデアの文を書いたら、古い・無い埋め込みを作り直す(`app/api/embeddings/refresh`)。保存は待たせず、
+ * 失敗しても古い埋め込みは次の保存で作り直されるので、画面には出さない */
+function refreshEmbeddings(table: string, data: Rec): void {
+  if (table !== "idea" || Object.keys(data).every((key) => key === "parent_idea_id")) return;
+  fetch("/api/embeddings/refresh", { method: "POST", cache: "no-store", headers: storyHeaders() }).catch(() => undefined);
+}
+
+async function saveRecord(table: string, path: string, method: string, data: Rec): Promise<RecordResponse> {
+  const result = await api<RecordResponse>(path, { method, body: JSON.stringify(data) });
+  refreshEmbeddings(table, data);
+  return result;
+}
+
 export const createRecord = (table: string, data: Rec) =>
-  trackSaving(api<RecordResponse>(`/api/tables/${table}/records`, { method: "POST", body: JSON.stringify(data) }));
+  trackSaving(saveRecord(table, `/api/tables/${table}/records`, "POST", data));
 
 export const updateRecord = (table: string, id: number | string, data: Rec) =>
-  trackSaving(api<RecordResponse>(`/api/tables/${table}/records/${id}`, { method: "PATCH", body: JSON.stringify(data) }));
+  trackSaving(saveRecord(table, `/api/tables/${table}/records/${id}`, "PATCH", data));
 
-export const getOptions = (table: string, q?: string) => {
-  const params = new URLSearchParams({ limit: "2000" });
-  if (q) params.set("q", q);
-  return api<components["schemas"]["OptionList"]>(`/api/tables/${table}/options?${params}`);
-};
+export const getOptions = (table: string) =>
+  api<components["schemas"]["OptionList"]>(`/api/tables/${table}/options?limit=2000`);
 
 /** 読んだときの値から変わった欄だけを返す(入口は「渡した欄だけ直す」)。 */
 export function diff(initial: Rec, current: Rec): Rec {

@@ -103,7 +103,7 @@ export const T = {
     fullscreen: "Full screen (Esc to close)",
     refresh: "Reload this text from db",
     // 狭い画面で本文の欄を画面全体に広げたときの見出し
-    sectionTitles: { plot_text: "プロット", main_text: "本文" } as Record<string, string>,
+    sectionTitles: { main_text: "本文" } as Record<string, string>,
     edit: "Edit",
     expand: "Click to show all",
     collapse: "Click to fold",
@@ -163,23 +163,11 @@ export const T = {
     title: (label: string) => `New ${label}`,
     cancel: "Cancel",
     add: "Add",
-    notCreatable: (table: string) =>
-      table === "episode"
-        ? "Episodes are created from a plot: open a plot and press Create episode."
-        : `${table} cannot be added here.`,
+    notCreatable: "Episodes are created from a plot: open a plot and press Create episode.",
   },
 
   endpoints: {
     title: "Call endpoint",
-    area: {
-      world: "Read world",
-      story: "Stories / episodes",
-      randomizer: "Add / edit / delete",
-      idea: "Idea staging",
-      meme: "Memes",
-      review: "Review",
-      fact_check: "Fact check",
-    } as Record<string, string>,
     writesDb: "writes db",
     running: "Running…",
     run: "Run",
@@ -220,7 +208,6 @@ export const T = {
 
   episodeCharacters: {
     button: (n: number) => `Characters (${n})`,
-    modalTitle: "Characters in this episode",
     eventModalTitle: "Characters in this event",
     plotModalTitle: "Characters in this plot",
     plotMentionedModalTitle: "Characters only mentioned in this plot",
@@ -643,7 +630,6 @@ export const T = {
           points: [
             "行を押すと開く。+ Add で新しい行の欄を開く。",
             "Tree / List で表示を切り替える。Tree は親子を、List はただの表を出す。",
-            "AI の札の付いた行は、AI が確かめを経ずに足した行。開いて直すと自分の行になる。",
           ],
         },
         {
@@ -681,7 +667,7 @@ export const T = {
         {
           heading: "そのほかのボタン",
           points: [
-            "左のリンクから関わる画面へ移る: 人物の関係のグラフ・スキル、場所を中心にした地図、作品の道のりの地図とタイムライン、話の一覧。",
+            "欄の下のボタンから関わる画面へ移る: 人物の関係のグラフ・スキル、場所を中心にした地図、作品の道のりの地図と Overview、話の一覧。",
             "AI instruction(作品・話): その作品・話で AI が書くときに足す指示。空なら何も足さない。",
             "Organize knowledge(人物): その人物がどの人物・アイデア・場所を、いつから知るかを決める。先にこの画面を保存か Revert しておく。",
             "話: ◀ Prev / Next ▶ で作品の中を時刻の順に移る。話のプロットのカードに時刻・場所・登場人物・名前だけ出る人物と、プロットの本文(マークダウンのプレビュー)を出す。人物の名前を押すと、その人物を話の開始の時点で見るモーダルを開く(直すのはカードの Open plot で開くプロットの画面)。「In this episode's time & place」に、その話の時刻・場所の出来事を出す。",
@@ -758,7 +744,7 @@ export const T = {
           "人物。人物のように動くもの(国・組織・商会・氏族・集団・物)も入る(kind で分ける)。",
           "text: 人物の芯(経歴・立場・性格)。どの話・出来事にも渡し、関係のある人物が知る。",
           "appearance: 見て分かること。meme: 持つミーム。principle: その人物を動かすもの(行動原理)。plot: その人物について進めたい筋書き。",
-          "main_character: ランダム生成と人物モード(auto)は、メインキャラクターでない人物だけを動かす。",
+          "main_character: 出来事の生成が場所に居合わせた人物を集めるときは、メインキャラクターを外す。人物モード(auto)では、メインキャラクターの影響力を「高」より下に扱わない。",
           "end: 死んだ・無くなった時刻。生きているあいだは空。",
           "histories: 出来事ごとの来歴で、行ごとに knowers を持つ。parameters: ある時刻からの性格と影響力。locations: どこに、いつから住むか。",
         ],
@@ -804,7 +790,6 @@ export const T = {
           "位置: 世界線 W・惑星 P・経度 / 緯度 / 高度、または輪郭(GeoJSON の polygon。地図に面で描く)。",
           "area: 単位は決めないが、子は親より狭く、兄弟を足しても親を超えない。",
           "sample_region / sample_culture / sample_era: 地理・暮らし・技術の水準の手がかりにする実在の地域・文化・時代。名前をそのまま使うものではない。",
-          "active_random_generation: ランダム生成がこの場所を選んでよいか。",
         ],
       },
       idea: {
@@ -851,7 +836,7 @@ export const T = {
         {
           heading: "使い方",
           points: [
-            "左で入口を選ぶ。入口は分野ごとにまとまっている: 世界を読む・作品と話・足す/直す/消す・アイデアの仮置き・ミーム・確かめ・事実の確かめ。",
+            "左で入口を選ぶ。入口は分野(data_access_logic の直下のフォルダ: character・episode・idea など)ごとにまとまっている。",
             "検索欄は id と説明で絞る。",
             "引数を入れて Run を押す。辞書と配列は JSON で書く(例: {\"id\": 3}、[1, 2])。JSON で読めないものは文字列のまま渡す。",
             "「writes db」の付いた入口はデータを変える。本物の db に書くので、引数を確かめてから押す。",
@@ -879,7 +864,7 @@ export const T = {
         {
           heading: "絞り込み",
           points: [
-            "Chapter: 見渡す章。章を付けずに開くと(Menu・トップの Views から)、Menu の Story で選んでいる作品を開く。作品の一覧(story)の各行の Overview、作品のページ・話のページの Overview からは、その作品を開いて来る。",
+            "Chapter: 見渡す章。章を付けずに開くと(Menu・トップの Views から)、Menu の Story で選んでいる作品を開く。作品の一覧(story)の各行の Overview、作品のページの Overview からは、その作品を開いて来る。",
             "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数。",
             "Scale: 画面の幅に見せる期間。Squeeze empty stretches: 札の無い広い区間を細い帯に詰める。",
             "ホイールは、上の時間の軸に乗せて回すと横へ送る。札の欄の上では縦にスクロールし(行が見える高さに収まるときは横へ送る)、Shift を押しながら回すと横へ送る。",
@@ -917,7 +902,7 @@ export const T = {
         {
           heading: "道のりの地図",
           points: [
-            "作品か話から開くと、作品の話の場所を作品の順に番号を振って出す。続けて同じ場所の話は同じ番号にまとめる。",
+            "作品から開くと、作品の話の場所を作品の順に番号を振って出す。続けて同じ場所の話は同じ番号にまとめる。",
             "別の惑星の話と、地図に置けない場所の話は、地図の下に一覧で出す。",
           ],
         },

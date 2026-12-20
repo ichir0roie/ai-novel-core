@@ -27,7 +27,6 @@ class LocationFactory(factory.Factory):
     sample_era = None
     start = None
     end = None
-    active_random_generation = False
 
 
 def build_location(**overrides) -> LocationCreateForm:

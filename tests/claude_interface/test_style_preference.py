@@ -153,6 +153,9 @@ def test_acting_scope_adds_story_instructions_of_the_episode(shown, world):
     assert in_episode not in text
     assert episode_only not in text
     assert in_parent not in without_episode and acting in without_episode
+    # 全体の行をもう読んだ人物役は、範囲の行だけを読める
+    bare = shown(ReadWritingStyle(WritingStyleForm(scope=StyleScope.ACTING, with_common=False)))["text"]
+    assert everywhere not in bare and acting in bare
 
 
 @pytest.mark.parametrize("scope", [StyleScope.NARRATOR, StyleScope.EVENT])

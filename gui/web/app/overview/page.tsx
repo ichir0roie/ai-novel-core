@@ -512,7 +512,7 @@ export default function OverviewPage() {
     return [...plots].sort((a, b) => at(a) - at(b) || a.id - b.id);
   }, [plots, calendar]);
   const events = useMemo(
-    () => (data?.events ?? []).filter((event) => event.size.total >= filter.minSize),
+    () => (data?.events ?? []).filter((event) => event.character_ids.length >= filter.minSize),
     [data, filter],
   );
   const names = useMemo(
@@ -1157,7 +1157,7 @@ export default function OverviewPage() {
     T.nameId(event.name, event.id),
     T.span(event.start, event.end) || event.start,
     event.location_name ?? "",
-    T.overview.size(event.size.total),
+    T.overview.size(event.character_ids.length),
     event.character_ids.map((id) => names.get(id)).join(", "),
   ];
   const eventTip = (event: OverviewEvent) => (parentIds.has(event.id) ? [T.overview.arc, ...eventLines(event)] : eventLines(event));

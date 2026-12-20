@@ -22,13 +22,12 @@ _POLYGON = {"type": "Polygon", "coordinates": [[[135.0, 34.0], [135.2, 34.0], [1
 
 def test_commit_location(shown, world):
     result = shown(CommitLocation(LocationCreateForm(
-        name="テスト港", kind="港", text="テスト用の港", active_random_generation=True, parent_id=world.planet_id,
+        name="テスト港", kind="港", text="テスト用の港", parent_id=world.planet_id,
         location_world=1, location_planet=world.planet_id, location_longitude=135.1, location_latitude=34.1,
         location_altitude=2, polygon=_POLYGON, area=50, environment="海辺", sample_region="北欧",
         sample_culture="漁労", sample_era="近世", start="1200/01/01", end="2000/01/01")))
 
     assert (result["name"], result["kind"], result["text"]) == ("テスト港", "港", "テスト用の港")
-    assert result["active_random_generation"] is True
     assert (result["parent_id"], result["location_planet"]) == (world.planet_id, world.planet_id)
     assert (result["location_longitude"], result["location_latitude"], result["location_altitude"]) == (135.1, 34.1, 2)
     assert result["polygon"] == _POLYGON
@@ -68,13 +67,12 @@ def test_list_locations(shown, world):
 
 def test_update_location(shown, world):
     result = shown(UpdateLocation(LocationUpdateForm(
-        id=world.neighbor_id, name="テスト山村", kind="山村", text="山あいの村", active_random_generation=True,
-        parent_id=world.planet_id, location_world=2, location_planet=world.planet_id, location_longitude=136.2,
+        id=world.neighbor_id, name="テスト山村", kind="山村", text="山あいの村", parent_id=world.planet_id,
+        location_world=2, location_planet=world.planet_id, location_longitude=136.2,
         location_latitude=35.7, location_altitude=600, polygon=_POLYGON, area=200, environment="高地",
         sample_region="アルプス", sample_culture="牧畜", sample_era="中世", start="1160/01/01", end="2800/01/01")))
 
     assert (result["name"], result["kind"], result["text"]) == ("テスト山村", "山村", "山あいの村")
-    assert result["active_random_generation"] is True
     assert (result["location_world"], result["location_longitude"], result["location_latitude"]) == (2, 136.2, 35.7)
     assert (result["location_altitude"], result["area"]) == (600, 200)
     assert result["polygon"] == _POLYGON

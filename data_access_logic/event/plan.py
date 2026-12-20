@@ -25,8 +25,7 @@ def _current_location_id(character: Character, time: Stamp) -> int | None:
 
 
 def _present_characters(s: Session, location_id: int, time: Stamp) -> list[Character]:
-    """その場所・時刻に居合わせて手の空いたサブキャラクター。場所を名指しされるので、
-    ランダム生成の対象か(active_random_generation)は見ない。"""
+    """その場所・時刻に居合わせて手の空いたサブキャラクター。"""
     busy_ids = set(s.scalars(world_creation_query.busy_character_ids_select(time)).all())
     characters = s.scalars(
         world_creation_query.alive_characters_select(time)

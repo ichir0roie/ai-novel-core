@@ -124,7 +124,6 @@ class LocationFactory(_ModelFactory):
 
     start = _optional_stamp()
     end = _end_after_start()
-    active_random_generation = factory.Faker("pybool")
 
 
 class CharacterFactory(_ModelFactory):

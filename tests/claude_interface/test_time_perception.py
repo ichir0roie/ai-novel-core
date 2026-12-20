@@ -19,6 +19,10 @@ CALENDAR = {"name": "テスト長日暦", "offset": "5000/01/01", "hours_per_day
             "months": [{"days": 31}] * 12}
 
 
+def _play(session: SessionStore, record_id: int, move: dict) -> None:
+    session.answer(record_id, [{"type": "action", "value": move["action"]}], None, [])
+
+
 def _call(entrance_id: str, args: dict, story_id: int | None = None):
     return interface.call(interface.entrance_class(entrance_id), args, story_id)
 
@@ -88,14 +92,14 @@ def test_knowledge_tells_now_and_how_old_things_are_in_the_story_calendar(long_d
 def test_session_turn_tells_now_and_the_gap_since_the_last_turn(long_day):
     session = SessionStore(long_day.episode_id)
     session.clear()
-    session.set_stage({long_day.character_id: "テスト長日の娘"}, [], json.loads(json.dumps(
+    session.set_stage({long_day.character_id: "テスト長日の娘"}, {}, json.loads(json.dumps(
         {"name": "テスト長日暦", "offset": "5000/01/01 00:00:00", "month_days": [31] * 12, "hours_per_day": 27,
          "days_per_week": 7, "month_names": []})))
     [first] = session.add({"witness_ids": [], "turns": [
-        {"character_id": long_day.character_id, "time": "1592/03/15 10:00", "request": "門をくぐる"}]})
-    session.answer(first.id, {"action": "くぐる"})
+        {"character_id": long_day.character_id, "time": "1592/03/15 10:00", "range": "門をくぐる"}]})
+    _play(session, first.id, {"action": "くぐる"})
     [second] = session.add({"witness_ids": [], "turns": [
-        {"character_id": long_day.character_id, "time": "1592/03/15 25:00", "request": "宿を探す"}]})
+        {"character_id": long_day.character_id, "time": "1592/03/15 25:00", "range": "宿を探す"}]})
 
     turn = session.turn(long_day.character_id)["record"]
 
@@ -119,11 +123,11 @@ def test_steps_carry_times_as_western_text(long_day):
 def test_turn_times_are_checked_when_added_and_never_shown_raw(long_day):
     session = SessionStore(long_day.episode_id)
     session.clear()
-    session.set_stage({long_day.character_id: "テスト長日の娘"}, [], long_day.calendar.to_json())
+    session.set_stage({long_day.character_id: "テスト長日の娘"}, {}, long_day.calendar.to_json())
 
     # 暦に無い時(一日 27 時間の 27 時)は、足す前に語り部へ断る
     with pytest.raises(ValueError, match="暦の時刻として読めない"):
         session.add({"witness_ids": [], "turns": [
-            {"character_id": long_day.character_id, "time": "1592/03/15 27:00", "request": "夜明けを待つ"}]})
+            {"character_id": long_day.character_id, "time": "1592/03/15 27:00", "range": "夜明けを待つ"}]})
     assert session.load().records == []
     session.clear()

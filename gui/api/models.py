@@ -24,9 +24,6 @@ class ColumnMeta(BaseModel):
     section: bool = False
     # section の欄をマークダウンのプレビュー付きにするか。false なら純粋なテキストとして扱う
     markdown: bool = True
-    # section のうち、本文と並べず左側の欄の一番下に高さを決めたスクロール欄で置くか(話のプロットなど、
-    # 本文とは別に参照するだけの短いメモ)
-    side: bool = False
     choices: list[str] | None = None
     # choices のうち、空欄のときに実際に使われる値(プルダウンにその選択肢だと分かるよう "(default)" を添える)
     default: str | None = None
@@ -149,13 +146,6 @@ class OverviewEpisode(BaseModel):
     event_ids: list[int]
 
 
-class OverviewSize(BaseModel):
-    """出来事の大きさ。当事者の数。"""
-
-    people: int
-    total: int
-
-
 class OverviewEvent(BaseModel):
     id: int
     name: str
@@ -167,13 +157,6 @@ class OverviewEvent(BaseModel):
     importance: int
     text: str
     character_ids: list[int]
-    # 人物モードの一手で足した出来事なら、その展開と動いた人物・巻きこんだ相手
-    expansion_id: int | None
-    actor_id: int | None
-    invited_ids: list[int]
-    expansion_summary: str | None
-    expansion_prompt: str | None
-    size: OverviewSize
 
 
 class OverviewPlot(BaseModel):
@@ -212,9 +195,6 @@ class OverviewCharacter(BaseModel):
 class OverviewResponse(BaseModel):
     story_id: int
     story_name: str | None
-    # 章の話・プロットの始まりから終わりまで
-    chapter_since: str
-    chapter_until: str
     # この応答に入れた期間
     since: str
     until: str

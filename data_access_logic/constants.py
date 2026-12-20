@@ -281,3 +281,6 @@ KNOWLEDGE_MOTIVATION_LIMIT = 10
 # data_access_logic/episode_session/stage
 # 語り部に渡す、話の前・後の出来事の件数の上限(それぞれ。話に近いほうから)。前は前の話の時刻から、後は次の話の時刻までに限る
 STAGE_EVENT_LIMIT = 30
+# 話の前の出来事のうち、本文で渡す件数(話に近いほうから)。それより前と話の後の出来事は、要約があれば要約で渡す
+# (話のあいだの出来事は、場面の状況そのものなのでいつも本文)
+STAGE_EVENT_TEXT_COUNT = 5

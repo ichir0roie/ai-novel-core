@@ -34,6 +34,17 @@ def mock_ai(monkeypatch: pytest.MonkeyPatch) -> MockAIClient:
 
 
 @pytest.fixture(autouse=True)
+def local_session(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """手番のファイルと人物役の書き出しを、テストごとの空の場所に置く。手元の `.cache` には本物の話の手番があり、
+    テストの話 id がそれと重なると消してしまう。手元の流れで回す(web のセッションで回しても API へ向けない)。"""
+    from data_access_logic.episode_session import store
+    from tool import episode_session
+    monkeypatch.setattr(store, "ROOT", tmp_path / "episode_session")
+    monkeypatch.setattr(episode_session, "OUT_DIR", tmp_path / "out")
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def mock_embedder(monkeypatch: pytest.MonkeyPatch) -> MockEmbedder:
     """手元の既定は Bedrock を呼ぶので、偽物に差し替える(本物を呼ぶテストは `tests/bedrock/` で、印を付けて分ける)。"""
     from data_access_logic import embedder
@@ -92,7 +103,7 @@ def world() -> Iterator[World]:
             name="テスト都", kind="都市", text="テスト用の都", parent_id=planet.id, location_world=1,
             location_planet=planet.id, location_longitude=135.5, location_latitude=35.0, location_altitude=50,
             area=1000, environment="温帯", sample_region="地中海沿岸", sample_culture="都市国家",
-            sample_era="中世", start="1100", end="2900", active_random_generation=True)
+            sample_era="中世", start="1100", end="2900")
         s.add(location)
         s.flush()
         neighbor = Location(

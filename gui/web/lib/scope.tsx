@@ -92,9 +92,6 @@ export function SelectedStoryScope({ children }: { children: ReactNode }) {
   );
 }
 
-/** 画面が選んでいる作品と暦。読めるまで undefined */
-export const useSelectedScope = () => useContext(SelectedContext);
-
 // 作品ごとの暦。書くたびに読まないよう、ページを開いているあいだ取り置く(画面に出した時刻も、開いたときの暦で数えてある)
 const storyCalendars = new Map<number, Promise<Calendar | null>>();
 

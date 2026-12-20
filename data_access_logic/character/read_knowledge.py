@@ -4,6 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ai.instructions.materials import KNOWLEDGE_NOTES
 from data_access_logic.character.knowledge import KnowledgeSerialized, knowing_time, knowledge_of
 from data_access_logic.entrypoint import SessionEntrypoint
 from data_access_logic.query import common_query
@@ -21,7 +22,8 @@ class ReadKnowledge(SessionEntrypoint):
     話を渡さず `time` だけを渡せば、その時刻で読む(スキル `call-character` で歳を言って呼ぶとき)。プロットが無いので、アイデアは入らない。
     知っている人物は、関係のある人物すべて。
     自分が居合わせた出来事は、その時刻までのものが新しいほうから決まった件数だけ入る(新しいものは本文、前のものは要約)。
-    自分のモチベーションは、効いている行と終わった行(昔のモチベーション)を合わせて強い順に決まった件数だけ入る。"""
+    自分のモチベーションは、効いている行と終わった行(昔のモチベーション)を合わせて強い順に決まった件数だけ入る。
+    話を渡したときは、その場にいない相手との関係の行は来歴を落とす。頭に材料の読み方が入る。"""
 
     def __init__(self, character_id: int, episode_id: int | None = None, time: Stamp | str | None = None):
         self.character_id = character_id
@@ -37,4 +39,5 @@ class ReadKnowledge(SessionEntrypoint):
             scene_ids = set(s.scalars(
                 select(PlotCharacter.character_id).where(PlotCharacter.plot_id == episode.plot_id)).all())
         return knowledge_of(s, self.character_id, knowing_time(s, self.episode_id, self.time), plot_text, scene_ids,
-                            self.episode_id, with_events=True, with_motivations=True)
+                            self.episode_id, with_events=True, with_motivations=True, trim_relations=True,
+                            notes=KNOWLEDGE_NOTES)

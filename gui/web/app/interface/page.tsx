@@ -115,9 +115,7 @@ export default function InterfacePage() {
         <div>
           {[...groups.entries()].map(([area, entrances]) => (
             <div key={area} className="area">
-              <div className="hint">
-                {T.endpoints.area[area] ?? area}
-              </div>
+              <div className="hint">{area}</div>
               {entrances.map((entrance) => (
                 <div key={entrance.id}>
                   <button className={`ghost ${selected === entrance.id ? "primary" : ""}`} onClick={() => setSelected(entrance.id)}>

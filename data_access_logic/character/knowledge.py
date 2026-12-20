@@ -147,12 +147,20 @@ def _skills_for_prompt(known: list[KnownSkill], sense: TimeSense, now: Stamp) ->
 
 def _relations_for_prompt(
     relations: list[CharacterRelationLine], sense: TimeSense, now: Stamp, viewer_id: int,
+    present_ids: frozenset[int] | None = None,
 ) -> list[dict[str, Any]]:
+    """`present_ids` を渡すと、その場にいない相手との行は来歴を落とす(名前・間柄・説明は、知り合いの印として残す)。"""
     aliases = aliases_of(relations, viewer_id)
+
+    def present(relation: CharacterRelationLine) -> bool:
+        partner = relation.character_2 if relation.character_1.id == viewer_id else relation.character_1
+        return present_ids is None or partner.id in present_ids
+
     return [
         {"誰から": relation.character_1.name, "誰へ": aliases.get(relation.character_2.id, relation.character_2.name),
          "関係": relation.relation, "説明": relation.text,
-         "来歴(古い順)": [_history_line(sense, now, history.start, history.description) for history in relation.histories]}
+         **({"来歴(古い順)": [_history_line(sense, now, history.start, history.description)
+                           for history in relation.histories]} if present(relation) else {})}
         for relation in relations
         # 呼び名でしか知らない相手から見た関係の行は、相手の本当の名前と内側を明かすので渡さない
         if relation.character_1.id not in aliases
@@ -377,6 +385,10 @@ class KnowledgeSerialized(Material):
     known_groups: list[KnownGroupFace] = []
     # 今の時刻(「いま」)を出すか。人物モードは自分の材料の頭に出すので外す
     with_now: bool = True
+    # その場にいる人物。渡すと、ほかの相手との関係の行は来歴を落とす(話の人物役。関係の行の来歴が材料の大半を占めた)
+    present_ids: frozenset[int] | None = None
+    # 頭に出す材料の読み方(人物役・対話役の読む `ReadKnowledge`)
+    notes: str | None = None
     # 隔たりを数える暦(組み立てたときの文脈の暦。dump するときの文脈に左右されない)
     calendar: Calendar | None = Field(default_factory=active_calendar)
 
@@ -393,6 +405,7 @@ class KnowledgeSerialized(Material):
                 for episode in self.episodes]}
         motivations = {} if self.motivations is None else _motivations_for_prompt(self.motivations, sense, now)
         return {
+            **({"材料の読み方": self.notes} if self.notes else {}),
             **({"いま": sense.now_for_prompt(now)} if self.with_now else {}),
             "自分": {
                 "名前": me.name, **me.looks.model_dump(), "名字": parameters.family_name,
@@ -410,7 +423,7 @@ class KnowledgeSerialized(Material):
                 **events,
                 **motivations,
             },
-            "関係": _relations_for_prompt(self.relations, sense, now, me.id),
+            "関係": _relations_for_prompt(self.relations, sense, now, me.id, self.present_ids),
             "属する群れ": [_group_for_prompt(group, sense, now) for group in self.groups],
             "属していない群れのルールで、縛られているもの": [_norm_for_prompt(norm) for norm in self.bound_outside],
             "知っている群れ(外から)": [{"名前": face.name, "姿": face.public_text, "間柄": face.relation,
@@ -683,12 +696,13 @@ def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGr
 def knowledge_of(
     s: Session, character_id: int, time: Stamp, plot_text: str, scene_ids: set[int] | None,
     acting_episode_id: int | None, with_events: bool = False, with_motivations: bool = False, with_now: bool = True,
+    trim_relations: bool = False, notes: str | None = None,
 ) -> KnowledgeSerialized:
     """アイデアは、`plot_text` に名前の出るものだけを入れる。
     知っている人物(外見・芯・来歴)は、関係のある人物のうち `scene_ids`(話の登場人物・名前だけ出る人物)にいる人物だけ。
     ほかの関係のある人物は「関係」の名前と間柄だけで足りる。`scene_ids` が None なら(話を渡さないとき)関係のある人物すべて。
     居合わせた出来事は `with_events`、本人のモチベーションは `with_motivations`、今の時刻は `with_now` のときだけ入れる
-    (人物モードは出来事・モチベーション・今の時刻を別に渡す)。"""
+    (人物モードは出来事・モチベーション・今の時刻を別に渡す)。`trim_relations` なら、`scene_ids` にいない相手との関係の行は来歴を落とす。"""
     character = common_query.get_row(s, Character, character_id)
     viewer = Viewer(character_id=character.id, time=time)
     other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
@@ -711,6 +725,8 @@ def knowledge_of(
         motivations=_motivations(s, character_id, time) if with_motivations else None,
         groups=groups, bound_outside=bound_outside, known_groups=known_groups,
         with_now=with_now,
+        present_ids=frozenset(scene_ids) if trim_relations and scene_ids is not None else None,
+        notes=notes,
     )
 
 

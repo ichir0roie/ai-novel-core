@@ -41,8 +41,6 @@ function ReadValue({ column, value }: { column: ColumnMeta; value: unknown }) {
 /** 空なら "—"、あれば stamp の日付部分だけ("1579/03/02 10:00:00" → "1579/03/02")。 */
 function formatDateOnly(value: unknown): string {
   if (value == null || value === "") return "—";
-  // 人物の来歴の始まりは年だけの整数
-  if (typeof value === "number") return `${value}年`;
   return String(value).split(" ")[0];
 }
 
@@ -296,11 +294,7 @@ function FlowCard({
         {hasPeriod && (
           editing ? (
             <span className="flow-period-edit">
-              {startColumn?.type === "integer" ? (
-                <FieldInput column={startColumn} value={row.start} onChange={(v) => onChange("start", v)} compact />
-              ) : (
-                <StampInput value={(row.start as string | null) ?? null} onChange={(v) => onChange("start", v)} />
-              )}
+              <StampInput value={(row.start as string | null) ?? null} onChange={(v) => onChange("start", v)} />
               <span className="solo-sep">~</span>
               {hasEnd && <StampInput value={(row.end as string | null) ?? null} onChange={(v) => onChange("end", v)} />}
             </span>

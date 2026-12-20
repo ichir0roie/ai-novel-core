@@ -1,4 +1,4 @@
-/** 地図の点の印。区分ごとに形を変える(python の `data_access_logic/map/render_svg.py` の `marker` と同じ形)。 */
+/** 地図の点の印。区分ごとに形を変える。 */
 export default function MapMarker({ category, x, y, r, color, strokeWidth = 1 }: { category: string; x: number; y: number; r: number; color: string; strokeWidth?: number }) {
   const common = { fill: color, stroke: "#fff", strokeWidth };
   if (category === "国") return <circle cx={x} cy={y} r={r} {...common} />;

@@ -52,7 +52,7 @@ def _column_type(column: Column) -> str:
 
 
 def column_meta(column: Column, field: FieldInfo | None, section: bool = False, markdown: bool = True,
-                readonly: bool = False, side: bool = False) -> ColumnMeta:
+                readonly: bool = False) -> ColumnMeta:
     """`field` は、その列に当たる入口の引数の欄(無ければ None)。選択肢と必須かどうかは、検証する欄のものを使う。"""
     choices = choices_of(field) if field is not None else None
     references = None
@@ -67,7 +67,7 @@ def column_meta(column: Column, field: FieldInfo | None, section: bool = False, 
                     and column.server_default is None and not section)
     return ColumnMeta(
         key=column.key, type=_column_type(column), nullable=column.nullable,
-        required=required, section=section, markdown=markdown, side=side, choices=choices, references=references,
+        required=required, section=section, markdown=markdown, choices=choices, references=references,
         readonly=readonly or column.primary_key, comment=column.comment)
 
 
@@ -117,8 +117,6 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     # 話のプロットは足すときに話の入口が作って結ぶので、話の画面からは付け替えない
     readonly_columns = {*(_EPISODE_READONLY if spec.name == "episode" else ()),
                         *({"expansion_id"} if spec.name == "event" else ())}
-    # AI 生成前のプロットは、AI が書く本文とは並べず、左側の欄の下にスクロール欄で置く
-    side_columns = {"plot_text"} if spec.name == "episode" else set()
     # 話の本文は小説の地の文なので、マークダウンとして解釈せずただのテキストとして扱う
     plain_text_columns = {"main_text"} if spec.name == "episode" else set()
     create_fields = writer_of(spec.name).create_form.model_fields
@@ -128,7 +126,7 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
             continue
         meta = column_meta(column, create_fields.get(column.key), section=column.key in sections,
                            readonly=column.key in readonly_columns,
-                           markdown=column.key not in plain_text_columns, side=column.key in side_columns)
+                           markdown=column.key not in plain_text_columns)
         (long if meta.section else plain).append(meta)
     if spec.name == "episode":
         head = [column_meta(column, create_fields.get(key), readonly=True).model_copy(update={"key": key})
@@ -136,8 +134,7 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
         # id の後ろに置く
         plain = [*(meta for meta in plain if meta.key == "id"), *head, *(meta for meta in plain if meta.key != "id")]
         for key, column in _PLOT_COLUMNS.items():
-            meta = column_meta(column, create_fields.get(key), section=key == "plot_text", side=key in side_columns,
-                               readonly=True)
+            meta = column_meta(column, create_fields.get(key), section=key == "plot_text", readonly=True)
             (long if meta.section else plain).append(meta.model_copy(update={"key": key}))
     extras = _extra_columns(spec)
     return plain + [meta for meta in extras if not meta.section] + long + [meta for meta in extras if meta.section]

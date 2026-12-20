@@ -185,15 +185,6 @@ def test_maps(client, world):
     assert body["bearings"]
 
 
-def test_map_svg(client, world):
-    response = client.get(f"/api/maps/{world.planet_id}.svg")
-
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "image/svg+xml"
-    assert "テスト都" in response.text
-    assert "テスト村" in response.text
-
-
 def test_relations(client, world):
     response = client.get("/api/relations")
 

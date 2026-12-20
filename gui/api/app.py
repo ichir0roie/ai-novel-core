@@ -23,7 +23,6 @@ from sqlalchemy.exc import OperationalError, StatementError
 from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import UnknownRecordError
-from data_access_logic.episode.reading import EpisodeNeighbors
 from data_access_logic.logs import configure_logging
 from data_access_logic.map.story_route import StoryRoute
 from data_access_logic.social_group.chapter_groups import ChapterGroups
@@ -350,17 +349,6 @@ def detail_map(location_id: int, s: Session = Depends(session_dep)) -> DetailMap
                              bearings=list(BEARINGS))
 
 
-@app.get("/api/maps/{planet_id}.svg")
-def map_svg(planet_id: int, s: Session = Depends(session_dep)) -> Response:
-    from data_access_logic.map.collect import planet_maps
-    from data_access_logic.map.render_svg import render_svg
-
-    for planet_map in planet_maps(s):
-        if planet_map.planet.id == planet_id:
-            return Response(render_svg(planet_map.planet, planet_map.points, planet_map.shapes), media_type="image/svg+xml")
-    raise UnknownRecordError(f"id={planet_id} の星に地図が無い(座標を持つ場所が無いか、星でない)")
-
-
 @app.get("/api/story_route", response_model=StoryRoute)
 def get_story_route(story_id: int, s: Session = Depends(session_dep)) -> StoryRoute:
     """作品の話を順に並べ、それぞれを地図に置く位置。地図(`/maps?story=`)が場所の移り変わりを描く"""
@@ -372,8 +360,7 @@ def get_story_route(story_id: int, s: Session = Depends(session_dep)) -> StoryRo
 @app.get("/api/relations", response_model=RelationsResponse)
 def relations(s: Session = Depends(session_dep)) -> RelationsResponse:
     """人物相関図の元データ。画面(`/relations`)が描く"""
-    from data_access_logic.character.relation_graph import relation_graph
-    from data_access_logic.map.render_svg import COLORS
+    from data_access_logic.character.relation_graph import COLORS, relation_graph
 
     graph = relation_graph(s)
     return RelationsResponse(characters=graph.characters, relations=graph.relations, colors=list(COLORS))
@@ -426,9 +413,3 @@ def get_overview(story_id: int, since: str | None = None, until: str | None = No
     return overview.overview(s, story_id, Stamp.parse(since), Stamp.parse(until))
 
 
-@app.get("/api/episode_neighbors", response_model=EpisodeNeighbors)
-def episode_neighbors(episode_id: int, s: Session = Depends(session_dep)) -> EpisodeNeighbors:
-    """同じ作品の時刻の順で前後の話。話の画面のタイトルの横の移動ボタンが使う"""
-    from data_access_logic.episode.reading import neighbor_episodes
-
-    return neighbor_episodes(s, episode_id)

@@ -37,7 +37,7 @@ export function historyAgeColumns(birth: unknown): ExtraColumn[] {
 /** 人物の来歴に足す行の知る相手。API が knowers の無い新しい行を本人だけが知る行にするのと揃え、画面でも本人を出しておく
  * (本人を出さずに知る相手を足すと、本人の知らない行になる)。まだ id の無い人物は API の既定に任せる。 */
 function selfKnowers(id: unknown): Rec[] | undefined {
-  return typeof id === "number" ? [{ knower_id: id, location_id: null, start: null }] : undefined;
+  return typeof id === "number" ? [{ knower_id: id, start: null }] : undefined;
 }
 
 /** 人物を選ぶ欄をモーダルの部品(`EpisodeCharacters`)で出すとき、そのモーダルの見出し。それ以外の欄は undefined。 */
@@ -181,7 +181,7 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
             <Spec hint={columnHint(column)}>{column.key}</Spec>
           </label>
           <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-            autoHeight collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
+            collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
         </div>
       ))}
       {flowLists}
@@ -223,29 +223,32 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
       )}
       {!folded && plain.length > 0 && (
         <div className="props">
-          {plain.map((column) => (
-            <div key={column.key} className="field">
-              <label>
-                <Spec hint={columnHint(column)}>{column.key}</Spec>
-                {column.required && <span className="hint">{T.required}</span>}
-              </label>
-              {characterModalTitle(meta.name, column.key) ? (
-                // 全人物のチェック欄は縦に長く、下の本文を押し縮めるので、ボタンからモーダルで選ぶ。
-                // 並んだ名前を押すと、話の画面と同じく、その人物を出来事の時刻・プロットの開始の時点で見るモーダルを開く
-                <div className="episode-characters-field">
-                  <EpisodeCharacters
-                    characterIds={(value[column.key] as number[] | null) ?? []}
-                    onChange={(ids) => set(column.key, ids)}
-                    episodeStart={meta.name === "event" ? value.time : value.start}
-                    episodeStoryId={value.story_id}
-                    modalTitle={characterModalTitle(meta.name, column.key)}
-                  />
-                </div>
-              ) : (
-                <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)} />
-              )}
-            </div>
-          ))}
+          {plain.map((column) => {
+            const modalTitle = characterModalTitle(meta.name, column.key);
+            return (
+              <div key={column.key} className="field">
+                <label>
+                  <Spec hint={columnHint(column)}>{column.key}</Spec>
+                  {column.required && <span className="hint">{T.required}</span>}
+                </label>
+                {modalTitle ? (
+                  // 全人物のチェック欄は縦に長く、下の本文を押し縮めるので、ボタンからモーダルで選ぶ。
+                  // 並んだ名前を押すと、話の画面と同じく、その人物を出来事の時刻・プロットの開始の時点で見るモーダルを開く
+                  <div className="episode-characters-field">
+                    <EpisodeCharacters
+                      characterIds={(value[column.key] as number[] | null) ?? []}
+                      onChange={(ids) => set(column.key, ids)}
+                      episodeStart={meta.name === "event" ? value.time : value.start}
+                      episodeStoryId={value.story_id}
+                      modalTitle={modalTitle}
+                    />
+                  </div>
+                ) : (
+                  <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)} />
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       {sideChildLists.map((child) => (

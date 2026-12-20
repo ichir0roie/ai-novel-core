@@ -688,43 +688,6 @@
         }
       }
     },
-    "/api/maps/{planet_id}.svg": {
-      "get": {
-        "summary": "Map Svg",
-        "operationId": "map_svg_api_maps__planet_id__svg_get",
-        "parameters": [
-          {
-            "name": "planet_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Planet Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/story_route": {
       "get": {
         "summary": "Get Story Route",
@@ -1064,46 +1027,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OverviewResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/episode_neighbors": {
-      "get": {
-        "summary": "Episode Neighbors",
-        "description": "同じ作品の時刻の順で前後の話。話の画面のタイトルの横の移動ボタンが使う",
-        "operationId": "episode_neighbors_api_episode_neighbors_get",
-        "parameters": [
-          {
-            "name": "episode_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Episode Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EpisodeNeighbors"
                 }
               }
             }
@@ -1493,62 +1416,6 @@
           "bearings"
         ],
         "title": "DetailMapResponse"
-      },
-      "EpisodeNeighbors": {
-        "properties": {
-          "previous": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EpisodeTitle"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "next": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EpisodeTitle"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "title": "EpisodeNeighbors",
-        "description": "作品の中の並び(`common_query.episode_order`)で、その話のすぐ前とすぐ後の話。"
-      },
-      "EpisodeTitle": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "start": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "title"
-        ],
-        "title": "EpisodeTitle"
       },
       "Group": {
         "properties": {
@@ -2283,60 +2150,6 @@
             },
             "type": "array",
             "title": "Character Ids"
-          },
-          "expansion_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expansion Id"
-          },
-          "actor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actor Id"
-          },
-          "invited_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Invited Ids"
-          },
-          "expansion_summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expansion Summary"
-          },
-          "expansion_prompt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expansion Prompt"
-          },
-          "size": {
-            "$ref": "#/components/schemas/OverviewSize"
           }
         },
         "type": "object",
@@ -2350,13 +2163,7 @@
           "hidden",
           "importance",
           "text",
-          "character_ids",
-          "expansion_id",
-          "actor_id",
-          "invited_ids",
-          "expansion_summary",
-          "expansion_prompt",
-          "size"
+          "character_ids"
         ],
         "title": "OverviewEvent"
       },
@@ -2506,14 +2313,6 @@
             ],
             "title": "Story Name"
           },
-          "chapter_since": {
-            "type": "string",
-            "title": "Chapter Since"
-          },
-          "chapter_until": {
-            "type": "string",
-            "title": "Chapter Until"
-          },
           "since": {
             "type": "string",
             "title": "Since"
@@ -2555,8 +2354,6 @@
         "required": [
           "story_id",
           "story_name",
-          "chapter_since",
-          "chapter_until",
           "since",
           "until",
           "episodes",
@@ -2565,25 +2362,6 @@
           "characters"
         ],
         "title": "OverviewResponse"
-      },
-      "OverviewSize": {
-        "properties": {
-          "people": {
-            "type": "integer",
-            "title": "People"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          }
-        },
-        "type": "object",
-        "required": [
-          "people",
-          "total"
-        ],
-        "title": "OverviewSize",
-        "description": "出来事の大きさ。当事者の数。"
       },
       "Planet": {
         "properties": {
@@ -3412,11 +3190,6 @@
             "title": "Markdown",
             "type": "boolean"
           },
-          "side": {
-            "default": false,
-            "title": "Side",
-            "type": "boolean"
-          },
           "choices": {
             "anyOf": [
               {
@@ -3571,6 +3344,65 @@
           "required"
         ],
         "title": "EntranceParam",
+        "type": "object"
+      },
+      "EpisodeNeighbors": {
+        "description": "作品の中の並び(`common_query.episode_order`)で、その話のすぐ前とすぐ後の話。",
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeTitle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeTitle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "EpisodeNeighbors",
+        "type": "object"
+      },
+      "EpisodeTitle": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "EpisodeTitle",
         "type": "object"
       },
       "PlotNeighbors": {

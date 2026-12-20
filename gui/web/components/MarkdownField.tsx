@@ -9,8 +9,6 @@ import { T } from "@/lib/text";
 type Props = {
   value: string | null;
   onChange: (value: string) => void;
-  /** 枠いっぱい(既定)ではなく、中身の行数ぶんの高さにする(すぐ下に一覧を続けて出す欄向け)。 */
-  autoHeight?: boolean;
   /** 初めは枠に収まる行数だけを出し、クリックで全文を開閉する。編集は編集ボタンからだけ入る。 */
   collapsible?: boolean;
 };
@@ -52,29 +50,19 @@ function scrollTopOf(el: HTMLElement): number | null {
 
 /** 本文の欄。表示中はマークダウンのプレビュー、クリックすると編集(textarea)に切り替わり、
  * フォーカスが外れるとまたプレビューに戻る。編集に入っても画面はスクロールさせず、押した所の近くにカーソルを置く。 */
-export default function MarkdownField({ value, onChange, autoHeight, collapsible }: Props) {
+export default function MarkdownField({ value, onChange, collapsible }: Props) {
   const [editing, setEditing] = useState<EditStart | null>(null);
   const text = value ?? "";
 
   if (editing) {
-    return autoHeight || collapsible ? (
-      <AutoGrowTextarea className="section" start={editing} value={text} onChange={onChange} onBlur={() => setEditing(null)} />
-    ) : (
-      <textarea
-        className="section"
-        autoFocus
-        value={text}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => setEditing(null)}
-      />
-    );
+    return <AutoGrowTextarea className="section" start={editing} value={text} onChange={onChange} onBlur={() => setEditing(null)} />;
   }
   if (collapsible) {
     return <CollapsiblePreview text={text} onEdit={(el) => setEditing({ at: null, y: null, scrollTop: scrollTopOf(el) })} />;
   }
   return (
     <div
-      className={`section markdown-preview ${autoHeight ? "auto" : ""}`}
+      className="section markdown-preview auto"
       onClick={(e) => {
         // 文の中のリンクは開くだけにする
         if ((e.target as HTMLElement).closest("a")) return;

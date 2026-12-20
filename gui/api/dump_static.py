@@ -19,6 +19,7 @@ from pydantic.json_schema import models_json_schema
 
 from gui.api import catalog, interface, meta
 from gui.api.app import app
+from data_access_logic.episode.reading import EpisodeNeighbors
 from data_access_logic.plot.neighbors import PlotNeighbors
 from gui.api.models import EntranceList, TablesResponse
 
@@ -31,7 +32,7 @@ ENTRANCES_PATH = os.path.join(_ROOT, "gui", "web", "lib", "entrances.json")
 def openapi() -> dict[str, Any]:
     document = app.openapi()
     _, schema = models_json_schema([(TablesResponse, "serialization"), (EntranceList, "serialization"),
-                                    (PlotNeighbors, "serialization")],
+                                    (EpisodeNeighbors, "serialization"), (PlotNeighbors, "serialization")],
                                    ref_template="#/components/schemas/{model}")
     document["components"]["schemas"].update(schema["$defs"])
     return document

@@ -4,8 +4,9 @@
 (名前・年齢・性別・体格・装い・外見)と、登場人物のだれとだれが知り合いか(関係の名前だけ)を渡す。装いは、話の時刻に効いている装いのスキルの来歴の行(身に着けている物ごと)。
 人物の芯・来歴(持ち物・記憶・隠し事の行も含む)、関係の説明・来歴、設定(アイデア)、前の話・本文は渡さない。人物の内側と、人物がこれまでに何をしたかは、
 人物役が自分の知ることのできるデータ(`character/knowledge.py`)から動いて出す。
-話の周りの出来事は、人物・場所を問わずすべて本文で渡す(話の外で人物たちが交わした会話(スキル `character-scenes`)を踏まえて
+話の周りの出来事は、人物・場所を問わず渡す(話の外で人物たちが交わした会話(スキル `character-scenes`)を踏まえて
 状況を起こすため)。範囲は同じ作品(章・外伝を含む)の前の話の時刻から次の話の時刻の手前までで、話の前・話のあいだ・話の後に分ける。
+話のあいだと、話の前の新しい `constants.STAGE_EVENT_TEXT_COUNT` 件は本文で、それより前と話の後は要約で(要約がまだ無ければ本文で)渡す。
 話の後の出来事は、先回りせず、食い違わないために読む。
 本文は手番を終えたあと、本体の Claude が本文の材料(`episode/brief.py`)を読んで書く。
 """
@@ -33,9 +34,9 @@ from data_access_logic.material import Material, Timestamp
 from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at
 from data_access_logic.social_group import membership
-from db.schema import Episode, Event, Location, SocialGroup
+from db.schema import Episode, Event, EventSummary, Location, SocialGroup
 from data_access_logic.character.time_sense import TimeSense
-from db.stamp import Stamp, period_end
+from db.stamp import Stamp, active_calendar, period_end
 
 
 class StageEpisode(Material):
@@ -68,6 +69,10 @@ class Stage(Material):
     events_before: list[EventRow] = []
     events_during: list[EventRow] = []
     events_after: list[EventRow] = []
+    # 出来事 id → 要約。要約で渡す出来事の分だけ
+    event_summaries: dict[int, str] = {}
+    # 話の暦(`Calendar.to_json`)。西暦なら None。手番のファイルに写して、人物役に時刻を話の暦で言う(`episode_session/store.py`)
+    calendar: dict[str, Any] | None = None
 
 
 class StageSerialized(Stage):
@@ -93,17 +98,24 @@ class StageSerialized(Stage):
                       "誰へ": relation.character_2.name, "関係": relation.relation,
                       **({"誰からの呼び名": relation.called} if relation.called else {})}
                      for relation in self.relations],
-            "話の前の出来事(古い順)": _events_for_narrator(self.events_before),
-            "話のあいだの出来事(古い順)": _events_for_narrator(self.events_during),
-            "話の後の出来事(古い順。先回りしない)": _events_for_narrator(self.events_after),
+            "話の前の出来事(古い順)": _events_for_narrator(self.events_before, self.event_summaries),
+            "話のあいだの出来事(古い順)": _events_for_narrator(self.events_during, {}),
+            "話の後の出来事(古い順。先回りしない)": _events_for_narrator(self.events_after, self.event_summaries),
+            # 語り部は読まない。`tool.episode_session stage` が手番のファイルに写して、書き出す前に抜く
+            "暦": self.calendar,
         }
 
 
-def _events_for_narrator(events: list[EventRow]) -> list[dict[str, Any]]:
+def _events_for_narrator(events: list[EventRow], summaries: dict[int, str]) -> list[dict[str, Any]]:
     return [{"出来事id": event.id, "名前": event.name, "時刻": str(event.time),
              "終わり": None if event.end is None else str(event.end), "場所": event.location_name,
-             "居合わせた人物": [character.name for character in event.characters], "本文": event.text}
+             "居合わせた人物": [character.name for character in event.characters],
+             **({"要約": summaries[event.id]} if event.id in summaries else {"本文": event.text})}
             for event in events]
+
+
+def _summaries(s: Session, event_ids: list[int]) -> dict[int, str]:
+    return dict(s.execute(select(EventSummary.event_id, EventSummary.text).where(EventSummary.event_id.in_(event_ids))).all())
 
 
 def _last_moment(episode_start: Stamp, episode_end: Stamp | None) -> Stamp:
@@ -151,6 +163,7 @@ def stage_of(s: Session, episode_id: int) -> StageSerialized:
     characters = cast_characters(episode)
     cast_ids = {character.id for character in characters}
     before, during, after = _events_around(s, episode)
+    summarized = [event.id for event in before[:-constants.STAGE_EVENT_TEXT_COUNT or None]] + [event.id for event in after]
     return StageSerialized(
         main_episode=episode,
         locations=common_query.location_path(s, location_id) if location_id is not None else [],
@@ -161,4 +174,6 @@ def stage_of(s: Session, episode_id: int) -> StageSerialized:
         relations=[line for line in relations_at(s, characters, time, dated_alive_at)
                    if line.character_1.id in cast_ids and line.character_2.id in cast_ids],
         events_before=before, events_during=during, events_after=after,
+        event_summaries=_summaries(s, summarized) if summarized else {},
+        calendar=None if (calendar := active_calendar()) is None else calendar.to_json(),
     )

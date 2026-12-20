@@ -30,8 +30,6 @@ export default function MapsPage() {
   const focus = Number(search.get("location")) || null;
   // 作品から飛んできたとき。話の場所を作品の中の順に結んで描く
   const storyId = Number(search.get("story")) || null;
-  // 話から飛んできたとき。作品の道筋の中でその話の立ち寄りを選んでおく
-  const episodeId = Number(search.get("episode")) || null;
   const [data, setData] = useState<MapsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planetIndex, setPlanetIndex] = useState(0);
@@ -50,12 +48,10 @@ export default function MapsPage() {
         setData(result);
         setRoute(story);
         if (story) {
-          const visit = episodeId == null ? undefined : routeVisits(story.stops).find((v) => v.stops.some((stop) => stop.episode_id === episodeId));
-          if (visit) setSelected(visit.n);
-          // 選んだ話の星、無ければ話の場所が一番多く立つ星から見せる
+          // 話の場所が一番多く立つ星から見せる
           const counts = new Map<number, number>();
           for (const stop of story.stops) if (stop.planet_id != null) counts.set(stop.planet_id, (counts.get(stop.planet_id) ?? 0) + 1);
-          const best = visit?.planetId ?? [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+          const best = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
           const index = result.planets.findIndex((pl) => pl.planet.id === best);
           if (index >= 0) setPlanetIndex(index);
           return;
@@ -67,7 +63,7 @@ export default function MapsPage() {
         if (result.planets[index].points.some((p) => p.id === focus)) setOrigin(focus);
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [focus, storyId, episodeId]);
+  }, [focus, storyId]);
 
   // 更新ボタンでは、選んだ星・立ち寄りはそのままにして中身だけ読み直す
   useRefresh(() =>

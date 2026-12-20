@@ -22,10 +22,8 @@ type Props = {
   onChange: (ids: number[]) => void;
   episodeStart: unknown;
   episodeStoryId: unknown;
-  /** ボタンの横に名前を並べるか。話のページでは下に関係ごと並べる(`EpisodeCharacterRelations`)ので出さない */
-  summary?: boolean;
-  /** 選ぶモーダルの見出し。出来事の当事者を選ぶときに替える */
-  modalTitle?: string;
+  /** 選ぶモーダルの見出し(プロットの登場人物・名前だけ出る人物、出来事の当事者で替える) */
+  modalTitle: string;
   /** 選ぶボタンを止める(保存しているあいだなど) */
   disabled?: boolean;
 };
@@ -34,14 +32,13 @@ type Props = {
  * その場で API へは保存せず、ページの編集中の値(`value.character_ids`)を更新するだけ(Save でまとめて保存)。
  * 候補は `/api/character_candidates` が一回で返す。検索欄が空なら、章(`story_id`)のプロットのうち開始(`start`)までに始まるものに
  * 登場した人物だけを、登場の回数の多い順に並べる。検索語を入れたら、開始の時点で生きている人物から探す。選んだ人物はいつも出す。
- * 並んだ名前(`summary`)を押すと、その人物を開始の時点で見るモーダル(`CharacterSheetModal`)を開く。 */
+ * ボタンの横に並んだ名前を押すと、その人物を開始の時点で見るモーダル(`CharacterSheetModal`)を開く。 */
 export default function EpisodeCharacters({
   characterIds,
   onChange,
   episodeStart,
   episodeStoryId,
-  summary = true,
-  modalTitle = T.episodeCharacters.modalTitle,
+  modalTitle,
   disabled,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -136,20 +133,18 @@ export default function EpisodeCharacters({
       <button type="button" onClick={() => setOpen(true)} disabled={disabled}>
         {T.episodeCharacters.button(characterIds.length)}
       </button>
-      {summary && (
-        <span className="episode-characters-summary">
-          {selected.length > 0
-            ? selected.map((o, i) => (
-                <span key={o.id}>
-                  {i > 0 && " / "}
-                  <button type="button" className="character-open" onClick={() => setViewing(o.id)}>
-                    <NameId name={labelWithAge(o.label, o.born, episodeStart)} id={o.id} />
-                  </button>
-                </span>
-              ))
-            : T.episodeCharacters.none}
-        </span>
-      )}
+      <span className="episode-characters-summary">
+        {selected.length > 0
+          ? selected.map((o, i) => (
+              <span key={o.id}>
+                {i > 0 && " / "}
+                <button type="button" className="character-open" onClick={() => setViewing(o.id)}>
+                  <NameId name={labelWithAge(o.label, o.born, episodeStart)} id={o.id} />
+                </button>
+              </span>
+            ))
+          : T.episodeCharacters.none}
+      </span>
       {viewing !== null && <CharacterSheetModal characterId={viewing} time={episodeStart} onClose={() => setViewing(null)} />}
       {open && (
         <Modal

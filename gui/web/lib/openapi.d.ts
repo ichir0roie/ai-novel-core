@@ -255,23 +255,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/maps/{planet_id}.svg": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Map Svg */
-        get: operations["map_svg_api_maps__planet_id__svg_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/story_route": {
         parameters: {
             query?: never;
@@ -414,26 +397,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/episode_neighbors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Episode Neighbors
-         * @description 同じ作品の時刻の順で前後の話。話の画面のタイトルの横の移動ボタンが使う
-         */
-        get: operations["episode_neighbors_api_episode_neighbors_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -557,23 +520,6 @@ export interface components {
             };
             /** Bearings */
             bearings: string[];
-        };
-        /**
-         * EpisodeNeighbors
-         * @description 作品の中の並び(`common_query.episode_order`)で、その話のすぐ前とすぐ後の話。
-         */
-        EpisodeNeighbors: {
-            previous?: components["schemas"]["EpisodeTitle"] | null;
-            next?: components["schemas"]["EpisodeTitle"] | null;
-        };
-        /** EpisodeTitle */
-        EpisodeTitle: {
-            /** Id */
-            id: number;
-            /** Start */
-            start?: string | null;
-            /** Title */
-            title: string;
         };
         /** Group */
         Group: {
@@ -785,17 +731,6 @@ export interface components {
             text: string;
             /** Character Ids */
             character_ids: number[];
-            /** Expansion Id */
-            expansion_id: number | null;
-            /** Actor Id */
-            actor_id: number | null;
-            /** Invited Ids */
-            invited_ids: number[];
-            /** Expansion Summary */
-            expansion_summary: string | null;
-            /** Expansion Prompt */
-            expansion_prompt: string | null;
-            size: components["schemas"]["OverviewSize"];
         };
         /**
          * OverviewPlot
@@ -841,10 +776,6 @@ export interface components {
             story_id: number;
             /** Story Name */
             story_name: string | null;
-            /** Chapter Since */
-            chapter_since: string;
-            /** Chapter Until */
-            chapter_until: string;
             /** Since */
             since: string;
             /** Until */
@@ -857,16 +788,6 @@ export interface components {
             events: components["schemas"]["OverviewEvent"][];
             /** Characters */
             characters: components["schemas"]["OverviewCharacter"][];
-        };
-        /**
-         * OverviewSize
-         * @description 出来事の大きさ。当事者の数。
-         */
-        OverviewSize: {
-            /** People */
-            people: number;
-            /** Total */
-            total: number;
         };
         /** Planet */
         Planet: {
@@ -1132,11 +1053,6 @@ export interface components {
              */
             markdown: boolean;
             /**
-             * Side
-             * @default false
-             */
-            side: boolean;
-            /**
              * Choices
              * @default null
              */
@@ -1206,6 +1122,28 @@ export interface components {
              * @default
              */
             annotation: string;
+        };
+        /**
+         * EpisodeNeighbors
+         * @description 作品の中の並び(`common_query.episode_order`)で、その話のすぐ前とすぐ後の話。
+         */
+        EpisodeNeighbors: {
+            /** @default null */
+            previous: components["schemas"]["EpisodeTitle"] | null;
+            /** @default null */
+            next: components["schemas"]["EpisodeTitle"] | null;
+        };
+        /** EpisodeTitle */
+        EpisodeTitle: {
+            /** Id */
+            id: number;
+            /**
+             * Start
+             * @default null
+             */
+            start: string | null;
+            /** Title */
+            title: string;
         };
         /**
          * PlotNeighbors
@@ -1713,37 +1651,6 @@ export interface operations {
             };
         };
     };
-    map_svg_api_maps__planet_id__svg_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                planet_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_story_route_api_story_route_get: {
         parameters: {
             query: {
@@ -1942,37 +1849,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OverviewResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    episode_neighbors_api_episode_neighbors_get: {
-        parameters: {
-            query: {
-                episode_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeNeighbors"];
                 };
             };
             /** @description Validation Error */

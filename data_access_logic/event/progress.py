@@ -154,7 +154,6 @@ def save_progress(
             text=founded.text,
             environment=founded.environment or location.environment,
             start=time,
-            active_random_generation=location.active_random_generation,
         )
         s.add(new_location)
         s.flush()

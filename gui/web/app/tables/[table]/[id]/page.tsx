@@ -61,7 +61,7 @@ function sortChildListsByStart(table: string, record: Rec): Rec {
 }
 
 /** 話の欄のうち、プロットが持つもの・プロットに揃うもの。フォームには並べず、時刻・場所・人物は閲覧専用のプロットのカード(`PlotCard`)に出す */
-const EPISODE_PLOT_KEYS = ["title", "start", "end", "story_id", "custom_stamp_id", "location_id", "character_ids", "plot_id", "plot_text"];
+const EPISODE_PLOT_KEYS = ["title", "start", "end", "story_id", "custom_stamp_id", "location_id", "plot_id", "plot_text"];
 
 /** 記録のページから戻る一覧。話は同じ作品で、スキル・モチベーションは同じ人物で絞った一覧に戻す。 */
 function listHref(table: string, record: Rec): string {

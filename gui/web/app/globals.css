@@ -360,10 +360,6 @@ a.button-link:hover { border-color: var(--accent); }
   .doc-layout-toggle { display: none; }
 }
 
-/* 保存系のボタン。記録のフォームでは見出しの右に置く(幅が足りなければ見出しの下に折り返す) */
-.record-actions { margin-top: 1rem; display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
-/* 帯は中のボタンを折り返して縮める(縮めないと、左の欄より広いとき右へはみ出す) */
-.record-actions > .actionbar { flex: 0 1 auto; min-width: 0; margin-top: 0; }
 
 .actionbar { flex-shrink: 0; margin-top: 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1.25rem; display: flex; gap: 0.6rem; align-items: center; }
 .actionbar .inner { width: 100%; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
@@ -570,7 +566,6 @@ a.button-link:hover { border-color: var(--accent); }
 .skill-head input.skill-name { width: auto; flex: 0 1 20rem; font-weight: 600; }
 .skill-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
 .pager { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; color: var(--muted); font-size: 0.9rem; }
-.kbd { font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.3rem; color: var(--muted); }
 
 /* 地図・相関図。図は左で自分でスクロール、右の脇の欄も自分でスクロール */
 .viz .toolbar { flex-shrink: 0; }
@@ -755,8 +750,6 @@ a.button-link:hover { border-color: var(--accent); }
 
 /* 時間の軸を持つ画面(見取り図)の骨組み。上に時刻の軸、その下に札を行に並べる。
    全期間の軸を一つの欄で縦横にスクロールし、軸は上に貼り付ける */
-.timeline-center-input { display: inline-flex; align-items: center; gap: 0.4rem; }
-.timeline-center-input input[type="text"] { width: 12.5rem; }
 .timeline-filter { display: inline-flex; align-items: center; gap: 0.4rem; }
 .timeline-zoom { min-width: 4.5rem; text-align: center; color: var(--ink); }
 .timeline { --timeline-axis: 26px; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -1120,7 +1113,7 @@ summary .knowledge-item { display: inline-block; }
    スマホの幅だけは、並べるとどちらも読めない狭さになるので画面いっぱいに重ね、× で閉じて木に戻る */
 @media (max-width: 800px) {
   .page-fill.groups-page.with-side { grid-template-columns: minmax(0, 1fr); }
-  .groups-side:not(.groups-side-empty) { position: fixed; inset: 0; width: auto; z-index: 32; border-radius: 0; border: none; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .groups-side { position: fixed; inset: 0; width: auto; z-index: 32; border-radius: 0; border: none; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
   .viz-head .side-close { min-width: 2.75rem; min-height: 2.75rem; }
 }
 /* ツールバーは一行に保つ(欄の開け閉めで左の段の幅が変わっても、高さが変わって木がずれないように)。入らなければ期間・件数を省く */
