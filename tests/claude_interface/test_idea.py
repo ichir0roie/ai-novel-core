@@ -1,4 +1,6 @@
 """claude が CLI から `show()` で呼ぶ、アイデア(`data_access_logic/idea/`)と事実の検め(`fact_check/`)の入口。"""
+import uuid
+
 import pytest
 
 from ai.claude_code import ai_client, fact_checker
@@ -14,7 +16,7 @@ from data_access_logic.idea.record import IdeaHistoryRow
 from data_access_logic.idea.resolve_ideas import ResolveIdeas
 from data_access_logic.idea.search_ideas import SearchIdeas
 from data_access_logic.idea.update_idea import UpdateIdea
-from db.schema import Idea, Oracle, get_env_session
+from db.schema import Idea, IdeaHistory, Oracle, SocialGroup, get_env_session
 
 
 def test_check_facts(shown, world, mock_ai, monkeypatch):
@@ -91,6 +93,39 @@ def test_candidate_without_period_starts_at_the_text_time(shown, world):
     with get_env_session() as s:
         added = s.get_one(Idea, result["candidates"][0]["id"])
         assert [str(row.start) for row in added.histories] == ["1200/04/01 00:00:00"]
+
+
+def test_candidate_skips_social_group_names(shown, world):
+    # 群れの名前は、人物・場所の名前と同じく、アイデアの候補にしない(群れの行が指す)
+    name = f"テスト一家{uuid.uuid4().hex[:6]}"
+    with get_env_session() as s:
+        s.add(SocialGroup(name=name, kind="家"))
+        s.commit()
+
+    result = shown(ResolveIdeas(ideas=[IdeaDraft(keyword=name, description="港の一家", coined=True, kind="組織")],
+                                location_id=world.location_id, time="1200/04/01"))
+
+    assert result["candidates"] == []
+
+
+def test_candidate_joins_the_classification_its_kind_contains(shown, world):
+    # 種別に既にある分類の名前が入っていれば(「モンスターの種類」と「モンスター」)、分類を増やさずそこに入れる
+    with get_env_session() as s:
+        planet = Idea(name="テスト星の設定", kind="星", text="テスト用の星",
+                      histories=[IdeaHistory(location_id=world.planet_id, name="テスト星")])
+        s.add(planet)
+        s.flush()
+        classification = Idea(name="モンスター", kind="モンスター", text="分類", parent_idea_id=planet.id)
+        s.add(classification)
+        s.commit()
+        classification_id = classification.id
+    name = f"テスト泥鰻{uuid.uuid4().hex[:6]}"
+
+    result = shown(ResolveIdeas(ideas=[IdeaDraft(keyword=name, description="水路の獣", coined=True, kind="モンスターの種類")],
+                                location_id=world.location_id, time="1200/04/01"))
+
+    [candidate] = result["candidates"]
+    assert (candidate["kind"], candidate["parent_idea_id"]) == ("モンスター", classification_id)
 
 
 def test_search_ideas(shown, world):

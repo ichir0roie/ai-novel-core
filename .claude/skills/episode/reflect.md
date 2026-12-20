@@ -1,6 +1,6 @@
 # 世界に反映する(確定のあと)
 
-スキル `episode` の手順 10 と、「ep<話id> done」。スキル `interactive-episode`・`fill-episode` も、確定のあとはここに従う。
+スキル `episode` の手順 9 と、「ep<話id> done」。スキル `interactive-episode`・`fill-episode` も、確定のあとはここに従う。
 
 本文の確定(`CommitEpisode`)は AI を回さない。確定のあと、登場人物ごとの差分を一つの形で入れる(`data_access_logic/readme.md` の「話の差分」)。差分は次の七つで、AI を挟まずに db へ入る。
 
@@ -23,10 +23,10 @@
 
 ## 差分の出どころ
 
-**手番を回した話**(手順 6 で人物役を起こした):
+**手番を回した話**(手順 5 で人物役を起こした):
 
 1. まとめを報告したら、人物役みなに「話を締める」を送る(`turns.md` の流れの 4)。人物役は、自分の演じた手番から自分の差分を書き(`tool.episode_session close`)、「締めた」と返す
-2. 手順 9 で確定したら、全員の「締めた」を受けてから、`.venv/bin/python -m tool.episode_session apply --episode <id>` を打つ。人物役の差分がまとめて入る。返りの `差分の無い人物` に挙がった人物は、まだ締めていないか、変わったことが無い
+2. 手順 8 で確定したら、全員の「締めた」を受けてから、`.venv/bin/python -m tool.episode_session apply --episode <id>` を打つ。人物役の差分がまとめて入る。返りの `差分の無い人物` に挙がった人物は、まだ締めていないか、変わったことが無い
 3. `episode.summarize_episodes.SummarizeEpisodes(episode_id)` で、この話の要約を作る(次の話から、居合わせた人物役が「居合わせた話」で読む)
 4. `.venv/bin/python -m tool.episode_session resolve-knowledge --episode <id>` で、この話に出てきたアイデアの呼び名・場所の来歴のうち、登場人物が知ったものを知る相手に足す(差分の `learned` で入らなかった分も拾う。`data_access_logic/readme.md` の「知る相手を AI が足す」)
 5. 下の「群れの出入りを入れる」

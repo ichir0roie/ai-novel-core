@@ -70,14 +70,15 @@ def cast_episodes(s: Session, episode_id: int, character_ids: list[int] | None) 
 
 class BriefTargets(Material):
     # 設定と照らす語を AI に挙げさせる元(`keywords_of`)。プロット・今の本文の、空でないもの。
-    # 話のセッションの行は db に無いので、流れ(`flows/episode.py`)が手番のファイルから足す
+    # 話のセッションの行は db に無いので、本文がまだ無ければ流れ(`flows/episode.py`)が手番のファイルから足す
     word_sources: list[str]
     start: Stamp
+    written: bool
 
 
 def brief_targets(s: Session, episode_id: int) -> BriefTargets:
     episode = _episode(s, episode_id)
-    return BriefTargets(start=episode.start,
+    return BriefTargets(start=episode.start, written=bool(episode.main_text.strip()),
                         word_sources=[text for text in (episode.plot_text, episode.main_text) if text.strip()])
 
 

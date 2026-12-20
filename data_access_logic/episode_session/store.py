@@ -118,7 +118,7 @@ class SessionStore:
         """語り部が、手番の要求の行を並べた順に足す(`tool.episode_session add` の JSON)。
 
         `narration` を渡すと、その場の何人もに見える・聞こえる状況を語りの行として手番の前に一つだけ足し、
-        `witness_ids` の人物それぞれの次の番で届ける。手番の人物の一手も、見聞きする人物(手番の `witness_ids`、
+        `witness_ids` の人物と、同じく足す手番の人物それぞれの次の番で届ける。手番の人物の一手も、見聞きする人物(手番の `witness_ids`、
         渡さなければ `witness_ids`)の次の番で届く。一手には名前が付くので、届けるのは知り合いにだけ。
         手番にも全体にも `witness_ids` を渡さなければ断る(渡し忘れると、一手が誰にも届かないまま進む)。誰にも見せないなら [] を渡す。
         語りの行の時刻は `time`、渡さなければ一つ目の手番の時刻。手番を足さずに語りだけを足すときは `time` が要る。
@@ -165,7 +165,8 @@ class SessionStore:
         added = []
         if narration is not None:
             added.append(Record(id=0, kind=NARRATION, time=time or (turns[0].get("time") if turns else None),
-                                witnesses=list(dict.fromkeys(witness_ids)), request=narration))
+                                witnesses=list(dict.fromkeys([*(witness_ids or []), *(turn["character_id"] for turn in turns)])),
+                                request=narration))
         for index, turn in enumerate(turns):
             character_id = turn["character_id"]
             witnesses = [id_ for id_ in dict.fromkeys(witness_ids if turn.get("witness_ids") is None else turn["witness_ids"])

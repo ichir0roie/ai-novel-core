@@ -631,6 +631,10 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
         return mock_ai.generate(prompt, output, *args, **kwargs)
     monkeypatch.setattr(ai_client, "generate", generate)
 
+    # 話のセッションの行から語を挙げるのは、本文がまだ無い話だけ
+    with get_env_session() as s, s.begin():
+        s.get_one(Episode, world.episode_id).main_text = ""
+
     result = shown(ReadEpisodeBrief(episode_id=world.episode_id))
 
     episode = result["この話"]
@@ -646,6 +650,13 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
     idea = ideas[world.idea_id]
     assert idea["名前"] == "テスト術"
     assert idea["履歴(古い順)"] == IDEA_HISTORIES
+
+    # 本文のある話のセッションの行は推敲の前のもので、直す前の呼び名を拾うので語の元にしない
+    with get_env_session() as s, s.begin():
+        s.get_one(Episode, world.episode_id).main_text = "市で二人が出会った。"
+    sources.clear()
+    shown(ReadEpisodeBrief(episode_id=world.episode_id))
+    assert sources and not any("テスト術で灯をともす" in prompt for prompt in sources)
 
 
 def test_read_episode_brief_gives_no_style_samples(shown, world, mock_ai):
@@ -793,6 +804,10 @@ def test_add_checks_the_witnesses():
     added = session.add({"narration": "鐘が鳴った", "witness_ids": [TARO, HANAKO, STRANGER],
                          "turns": [{"character_id": TARO, "request": "一手", "witness_ids": [HANAKO]}]})
     assert [record.witnesses for record in added] == [[TARO, HANAKO, STRANGER], [HANAKO]]
+    # 語りは、見聞きする人物に入れなくても、一緒に足す手番の人物に届く
+    narration, own_turn = session.add({"narration": "風が吹いた", "witness_ids": [HANAKO],
+                                       "turns": [{"character_id": TARO, "request": "風を受けての一手"}]})
+    assert narration.witnesses == [HANAKO, TARO] and own_turn.witnesses == [HANAKO]
 
 
 def test_moves_returns_the_moves_without_the_requests():
@@ -976,7 +991,7 @@ def test_add_one_turn_from_arguments():
 
     narration, turn = session.add(episode_session._turn_from_args(args))
 
-    assert (narration.kind, narration.request, narration.witnesses) == ("語り", "市に鐘が鳴った", [HANAKO])
+    assert (narration.kind, narration.request, narration.witnesses) == ("語り", "市に鐘が鳴った", [HANAKO, TARO])
     assert (turn.character_id, turn.request, turn.witnesses, turn.time) == (TARO, "鐘を聞いての一手", [HANAKO],
                                                                            "1200/04/01 12:00")
     # 誰にも見せない手番は空の文字列で渡す

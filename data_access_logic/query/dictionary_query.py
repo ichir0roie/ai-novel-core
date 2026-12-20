@@ -59,11 +59,33 @@ def histories_select(essence_ids: Collection[int], location_ids: Collection[int]
             .order_by(IdeaHistory.start.desc().nulls_last(), IdeaHistory.id))
 
 
+def _history_matchable(location_ids: Collection[int] | None, time: Stamp | None) -> ColumnElement[bool]:
+    """語・意味で照らす呼び名の行。渡した場所・時刻でだけ絞る(`history_in_scope` と違い、渡さなければ、場所・期間の
+    入った行も照らす。この作品の呼び名の行はたいてい場所と始まりを持つので、そこで絞ると照らす相手がほとんど残らない)。"""
+    conditions = []
+    if location_ids is not None:
+        conditions.append(_placed(IdeaHistory, location_ids))
+    if time is not None:
+        conditions.append(alive_at(IdeaHistory, time))
+    return and_(true(), *conditions)
+
+
+def idea_narrowed(story_ids: Collection[int] | None = None, custom_stamp_id: int | None = None) -> ColumnElement[bool]:
+    """`story_ids` の作品(作品の無いアイデアも)と、`custom_stamp_id` の暦のアイデア。渡さない方では絞らない。"""
+    conditions = []
+    if story_ids is not None:
+        conditions.append(or_(Idea.story_id.is_(None), Idea.story_id.in_(list(story_ids))))
+    if custom_stamp_id is not None:
+        conditions.append(Idea.custom_stamp_id == custom_stamp_id)
+    return and_(true(), *conditions)
+
+
 def ideas_by_keywords_select(keywords: Collection[str], location_ids: Collection[int] | None = None,
-                             time: Stamp | None = None, with_text: bool = True) -> Select:
+                             time: Stamp | None = None, with_text: bool = True,
+                             narrowed: ColumnElement[bool] | None = None) -> Select:
     """名前(と `with_text` なら本文)に `keywords` のどれかを含むアイデア。名前・本文は、基本の名前・本文と、
     その場所・時代の作中の呼び名 `IdeaHistory` の名前・受け止め方。呼び名を左外部結合するので、呼び名の無いアイデアも
-    (基本の名前・本文で当たれば)漏れない。"""
+    (基本の名前・本文で当たれば)漏れない。`narrowed`(`idea_narrowed`)を渡すと、それに当たるアイデアに絞る。"""
     keywords = [keyword for keyword in keywords if keyword]
     if not keywords:
         return select(Idea).where(false())
@@ -72,30 +94,30 @@ def ideas_by_keywords_select(keywords: Collection[str], location_ids: Collection
     history_hit = and_(
         or_(*(IdeaHistory.name.contains(keyword, autoescape=True) for keyword in keywords),
            *(IdeaHistory.detail.contains(keyword, autoescape=True) for keyword in keywords if with_text)),
-        history_in_scope(location_ids, time))
+        _history_matchable(location_ids, time))
     # 呼び名の行で当たっても、アイデアそのものが場所・時代の外なら返さない
     return (select(Idea)
             .outerjoin(IdeaHistory, IdeaHistory.idea_id == Idea.id)
-            .where(or_(essence_hit, history_hit), idea_in_scope(location_ids, time))
+            .where(or_(essence_hit, history_hit), idea_in_scope(location_ids, time), true() if narrowed is None else narrowed)
             .distinct()
             .order_by(Idea.id))
 
 
 def ideas_by_vector_select(vector: list[float], model: str, parts: Collection[EmbeddingPart],
-                           location_ids: Collection[int] | None = None, time: Stamp | None = None) -> Select:
+                           location_ids: Collection[int] | None = None, time: Stamp | None = None,
+                           narrowed: ColumnElement[bool] | None = None) -> Select:
     """`(アイデアの id, 一番近い部分のコサイン類似度)` を、近い順に。比べるのは `model` の埋め込みのうち `parts` の部分で、
-    呼び名の行はその場所・時代で効くものだけ(場所も時刻も渡さなければ全部)。アイデアそのものが場所・時代の外なら返さない。
+    呼び名の行は渡した場所・時刻で効くもの(`_history_matchable`)。アイデアそのものが場所・時代と `narrowed` の外なら返さない。
     索引は張らず全件と比べる(数千行なら速く、近似の索引だと where で絞ったときに当たりを取りこぼす)。"""
     idea_id = func.coalesce(Embedding.idea_id, IdeaHistory.idea_id)
     similarity = func.max(1 - Embedding.embedding.cosine_distance(vector))
-    histories = true() if location_ids is None and time is None else history_in_scope(location_ids, time)
     return (select(Idea.id, similarity)
             .select_from(Embedding)
             .outerjoin(IdeaHistory, IdeaHistory.id == Embedding.idea_history_id)
             .join(Idea, Idea.id == idea_id)
             .where(Embedding.model == model, Embedding.part.in_(list(parts)),
-                   or_(Embedding.idea_history_id.is_(None), histories),
-                   idea_in_scope(location_ids, time))
+                   or_(Embedding.idea_history_id.is_(None), _history_matchable(location_ids, time)),
+                   idea_in_scope(location_ids, time), true() if narrowed is None else narrowed)
             .group_by(Idea.id)
             .order_by(similarity.desc(), Idea.id))
 

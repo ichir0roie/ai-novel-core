@@ -6,14 +6,20 @@
 """
 from __future__ import annotations
 
+import logging
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_access_logic import constants
 from data_access_logic.ai_client import AIClient
 from data_access_logic.idea.models import IdeaHit, IdeaDraft, IdeaDraftsByAI, QueryVectors, normalized, unique_ideas
 from data_access_logic.query import common_query, dictionary_query
-from db.schema import EmbeddingPart, Idea
+from db import story_scope
+from db.schema import Character, EmbeddingPart, Idea, Location, SocialGroup
 from db.stamp import Stamp
+
+logger = logging.getLogger(__name__)
 
 # 埋め込みが無いときに、本文にだけ語が入っていたアイデアに付ける点
 _TEXT_SCORE = 0.5
@@ -39,7 +45,10 @@ def keywords_of(text: str, ai: AIClient, time: Stamp | None = None) -> list[Idea
         IdeaDraftsByAI, system=_SYSTEM, style_scope=None)
     if decided is None:
         return []
-    return unique_ideas(list(decided.ideas))
+    keywords = unique_ideas(list(decided.ideas))
+    logger.info("語を挙げた: " + "、".join(f"{draft.keyword}({draft.kind}{'・固有' if draft.coined else ''})"
+                                         for draft in keywords))
+    return keywords
 
 
 def _kana_swapped(text: str) -> str:
@@ -65,10 +74,17 @@ def _contains(haystack: str | None, needle: str) -> bool:
     return needle.casefold() in normalized(haystack).casefold()
 
 
+def _partial(spelled: list[str]) -> bool:
+    # 一字の語(「翼」「酒」)は、名前・本文に含むものが多すぎて語の指す事柄から外れる
+    return len(spelled[0]) >= constants.IDEA_PARTIAL_MIN_LETTERS
+
+
 def _name_hit(idea: Idea, spelled: list[str]) -> bool:
     # 場所・時代を問わず、作中の呼び名(idea_history)にも本質と同じ強さで当たる
-    return any(_contains(name, spelling) for name in [idea.name, *(history.name for history in idea.histories)]
-               for spelling in spelled)
+    names = [idea.name, *(history.name for history in idea.histories)]
+    if not _partial(spelled):
+        return any(normalized(name).casefold() == spelling.casefold() for name in names for spelling in spelled)
+    return any(_contains(name, spelling) for name in names for spelling in spelled)
 
 
 def _text_hit(idea: Idea, spelled: list[str]) -> bool:
@@ -76,7 +92,17 @@ def _text_hit(idea: Idea, spelled: list[str]) -> bool:
                for spelling in spelled)
 
 
-def _vectors_by_keyword(keywords: list[IdeaDraft], query_vectors: QueryVectors | None) -> dict[str, list[float]]:
+def proper_names(s: Session, words: list[str]) -> set[str]:
+    """`words` のうち、人物・場所・群れの名前と同じもの。アイデアではなくその行を指す。"""
+    if not words:
+        return set()
+    found = {*s.scalars(select(Character.name).where(Character.name.in_(words))),
+             *s.scalars(select(Location.name).where(Location.name.in_(words))),
+             *s.scalars(select(SocialGroup.name).where(SocialGroup.name.in_(words)))}
+    return {name for name in found if name is not None}
+
+
+def vectors_by_keyword(keywords: list[IdeaDraft], query_vectors: QueryVectors | None) -> dict[str, list[float]]:
     if query_vectors is None:
         return {}
     if len(query_vectors.vectors) != len(keywords):
@@ -87,35 +113,48 @@ def _vectors_by_keyword(keywords: list[IdeaDraft], query_vectors: QueryVectors |
     return found
 
 
+def world_story_ids(s: Session, story_id: int) -> list[int]:
+    """作品の木(一番上の作品と、その下の章・外伝)。同じ世界のアイデアは、章をまたいで使う。"""
+    return common_query.descendant_story_ids(s, common_query.story_path_ids(s, story_id)[0])
+
+
 def search(
     s: Session, keywords: list[IdeaDraft], location_id: int | None = None, time: Stamp | None = None,
     limit: int | None = None, names_only: bool = False, query_vectors: QueryVectors | None = None,
+    custom_stamp_id: int | None = None,
 ) -> list[IdeaHit]:
-    """語で引いたアイデアを、点の高い順に返す。
+    """語で引いたアイデアを、点の高い順に返す。点は、当たった語のうち一番いい語の点。
 
     語ごとに、名前・呼び名に語が入っていれば `IDEA_NAME_SCORE` を、意味の近さが近い順に `IDEA_VECTOR_TOP` 件までのうち
-    `IDEA_VECTOR_HIT` 以上ならその近さを足す。
+    `IDEA_VECTOR_FLOOR` 以上ならその近さを足す。
     名前にも意味にも当たらず、本文(基本の本文と呼び名の受け止め方)にだけ語が入っていれば `_TEXT_SCORE` を足す
     (主題が別でも語に触れるアイデアを、「〇〇について」の探し方で拾う。意味の近さは主題が違うと届かない)。
-    `location_id` / `time` を渡すと、その場所・時刻で効くアイデア(と呼び名の行)に絞る。
+    `IDEA_PARTIAL_MIN_LETTERS` より短い語は、名前・呼び名の完全一致だけで引く。人物・場所・群れの名前と同じ語は、意味の近さで引かない。
+    `location_id` / `time` / `custom_stamp_id` を渡すと、その場所・時刻・暦のアイデア(と呼び名の行)に絞る。
+    作品の文脈(`story_scope`)が立っていれば、その作品の木に絞る(近い順の上位に、ほかの世界のアイデアを混ぜない)。
     `names_only` なら本文の部分一致を使わない(本文にだけ語の出るアイデアは、語の指す事柄と別物のことが多い)。
     意味の近さは `names_only` でも本文と比べる(言い換えの名前より、本文の方が語の指す事柄に近く出る)。
     """
     location_ids = common_query.idea_scope_ids(s, location_id) if location_id is not None else None
-    vectors = _vectors_by_keyword(keywords, query_vectors)
+    story_id = story_scope.current_story_id()
+    story_ids = None if story_id is None else world_story_ids(s, story_id)
+    narrowed = dictionary_query.idea_narrowed(story_ids, custom_stamp_id)
+    vectors = vectors_by_keyword(keywords, query_vectors)
+    # 人物・場所・群れの名前は、意味の近さで引くと名前の字面に寄った場違いなアイデアばかりが上に来る
+    unvectored = proper_names(s, list(vectors))
     parts = list(EmbeddingPart)
     found: dict[int, IdeaHit] = {}
     for idea_draft in unique_ideas(keywords):
         spelled = spellings(idea_draft.keyword)
-        vector = vectors.get(idea_draft.keyword)
-        with_text = not names_only
+        vector = None if idea_draft.keyword in unvectored else vectors.get(idea_draft.keyword)
+        with_text = not names_only and _partial(spelled)
         named = {idea.id: idea for idea in s.scalars(dictionary_query.ideas_by_keywords_select(
-            spelled, location_ids, time, with_text=with_text)).all()}
+            spelled, location_ids, time, with_text=with_text, narrowed=narrowed)).all()}
         near: dict[int, float] = {}
         if vector is not None and query_vectors is not None:
             near = {idea_id: similarity for idea_id, similarity in s.execute(dictionary_query.ideas_by_vector_select(
-                vector, query_vectors.model, parts, location_ids, time).limit(constants.IDEA_VECTOR_TOP)).all()
-                if similarity >= constants.IDEA_VECTOR_HIT}
+                vector, query_vectors.model, parts, location_ids, time, narrowed).limit(constants.IDEA_VECTOR_TOP)).all()
+                if similarity >= constants.IDEA_VECTOR_FLOOR}
         for idea_id in dict.fromkeys([*named, *near]):
             idea = named.get(idea_id) or s.get_one(Idea, idea_id)
             name_hit = _name_hit(idea, spelled)
@@ -126,11 +165,13 @@ def search(
             if not score:
                 continue
             hit = found.setdefault(idea_id, IdeaHit(idea=idea, score=0.0, keywords=[]))
-            hit.score += score
+            # 語ごとの点を足さず、一番いい語の点にする。近さで切らないので、候補の少ない所では同じアイデアがどの語でも
+            # 上位に入り、足すと弱い当たりが積み上がって、一つの語にはっきり当たったアイデアより上に来る
+            hit.score = max(hit.score, score)
             hit.keywords.append(idea_draft.keyword)
             if name_hit or (similarity or 0.0) >= constants.IDEA_VECTOR_SAME:
                 hit.bound.append(idea_draft.keyword)
             if similarity is not None:
-                hit.similarity = max(hit.similarity or 0.0, similarity)
+                hit.similarities[idea_draft.keyword] = similarity
     ranked = sorted(found.values(), key=lambda hit: (-hit.score, hit.idea.id))
     return ranked[:limit]

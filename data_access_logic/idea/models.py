@@ -203,7 +203,8 @@ class QueryVectors(BaseModel):
 
 
 class NearIdea(BaseModel):
-    """候補として足した語と、意味は近いが同じものとまではみなさなかった既存のアイデア。作者が `MergeIdea` で畳むかを決める。"""
+    """既にあるアイデアに結べなかった語と、意味は近いが同じものとまではみなさなかったアイデア(同じ呼び出しで先に足した候補も)。
+    作者が `MergeIdea` で畳むかを決める。`similarity` はその語自身の近さ。"""
 
     keyword: str
     idea_id: int
@@ -239,5 +240,10 @@ class IdeaHit(Material):
     keywords: list[str]
     # 名前・呼び名に入っていたか、同じものとみなすほど近かった語(`keywords` の一部)
     bound: list[str] = []
-    # 語ごとの意味の近さの一番高いもの。埋め込みで比べなければ None
-    similarity: float | None = None
+    # 意味の近さで当たった語ごとの近さ(`keywords` の一部)。埋め込みで比べなければ空
+    similarities: dict[str, float] = {}
+
+    @property
+    def similarity(self) -> float | None:
+        """当たった語のうち一番高い近さ。"""
+        return max(self.similarities.values(), default=None)

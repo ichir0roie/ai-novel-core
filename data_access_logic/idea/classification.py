@@ -34,14 +34,17 @@ def classification_kinds(s: Session, location_id: int | None) -> list[str] | Non
 
 
 def find_or_create_classification(s: Session, kind: str, location_id: int | None) -> Idea | None:
-    """`kind` をまとめる分類のアイデア(`name == kind` の行)を、`location_id` の属する世界・星を表すアイデアの下から探し、無ければその下に作る。
+    """`kind` をまとめる分類のアイデアを、`location_id` の属する世界・星を表すアイデアの下から探し、無ければその下に作る。
+    `name == kind` の分類が無ければ、名前が `kind` に含まれる分類(「組織の種類」なら「組織」)のうち一番長い名前のものを使う。
     場所を表すアイデアが見つからなければ、親を決めようがないので None(呼び出し側は `parent_idea_id` を付けない)。"""
     found = _anchor(s, location_id)
     if found is None:
         return None
     anchor, anchor_location_id = found
-    existing = s.scalar(
-        select(Idea).where(Idea.kind == kind, Idea.name == kind, Idea.parent_idea_id == anchor.id).order_by(Idea.id))
+    classifications = s.scalars(select(Idea).where(Idea.parent_idea_id == anchor.id, Idea.kind == Idea.name)
+                                .order_by(Idea.id)).all()
+    existing = next((row for row in classifications if row.name == kind), None) or max(
+        (row for row in classifications if row.name in kind), key=lambda row: len(row.name), default=None)
     if existing is not None:
         return existing
     # 分類は作中の人物が知るものではないので、知る相手の無い行で効く場所だけを持つ

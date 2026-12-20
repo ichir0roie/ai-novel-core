@@ -5,6 +5,7 @@
 """
 
 import logging
+import math
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,11 +14,11 @@ from data_access_logic import constants
 from data_access_logic.idea.alias import called
 from data_access_logic.idea.classification import find_or_create_classification
 from data_access_logic.idea.models import (
-    IdeaContextSerialized, IdeaMaterial, IdeaDraft, NearIdea, QueryVectors, RelatedIdeaMaterial, unique_ideas,
+    IdeaContextSerialized, IdeaHit, IdeaMaterial, IdeaDraft, NearIdea, QueryVectors, RelatedIdeaMaterial, unique_ideas,
 )
-from data_access_logic.idea.search import search, spellings
+from data_access_logic.idea.search import proper_names, search, spellings, vectors_by_keyword
 from data_access_logic.query import common_query
-from db.schema import Character, Idea, IdeaHistory, Location
+from db.schema import Idea, IdeaHistory
 from db.stamp import Stamp
 
 logger = logging.getLogger(__name__)
@@ -36,8 +37,7 @@ def _candidate(s: Session, idea_draft: IdeaDraft, location_id: int | None, time:
     if existing is not None:
         return existing
 
-    if (s.scalar(select(Character.id).where(Character.name == idea_draft.keyword).limit(1)) is not None
-            or s.scalar(select(Location.id).where(Location.name == idea_draft.keyword).limit(1)) is not None):
+    if proper_names(s, [idea_draft.keyword]):
         return None
 
     classification = find_or_create_classification(s, idea_draft.kind, location_id)
@@ -46,7 +46,7 @@ def _candidate(s: Session, idea_draft: IdeaDraft, location_id: int | None, time:
     world = common_query.location_path(s, location_id)[0] if location_id is not None else None
     candidate = Idea(
         name=idea_draft.keyword,
-        kind=idea_draft.kind,
+        kind=idea_draft.kind if classification is None else classification.kind,
         text=idea_draft.description,
         parent_idea_id=classification.id if classification is not None else None,
         histories=[IdeaHistory(location_id=None if world is None else world.id, name=idea_draft.keyword,
@@ -72,34 +72,66 @@ def _related(s: Session, hits: list[IdeaMaterial], time: Stamp | None) -> list[I
     return _dated(list(related.values()), time)[:constants.IDEA_CONTEXT_LIMIT]  # 足した上位にも掛ける
 
 
+def _cosine(left: list[float], right: list[float]) -> float:
+    norm = math.sqrt(sum(value * value for value in left)) * math.sqrt(sum(value * value for value in right))
+    return sum(a * b for a, b in zip(left, right, strict=True)) / norm if norm else 0.0
+
+
+def _near_of(keyword: str, hits: list[IdeaHit], added: list[tuple[Idea, list[float]]],
+             vector: list[float] | None) -> list[NearIdea]:
+    """`keyword` に意味で当たった既存のアイデアと、同じ呼び出しで先に足した候補(問いのベクトルどうしで比べる)を、近い順に。"""
+    near = [NearIdea(keyword=keyword, idea_id=hit.idea.id, name=hit.idea.name, similarity=hit.similarities[keyword])
+            for hit in hits if keyword in hit.similarities]
+    if vector is not None:
+        near += [NearIdea(keyword=keyword, idea_id=candidate.id, name=candidate.name,
+                          similarity=_cosine(vector, candidate_vector)) for candidate, candidate_vector in added]
+    return sorted(near, key=lambda idea: -idea.similarity)
+
+
+def _near_line(near: list[NearIdea]) -> str:
+    return "、".join(f"{idea.name}(id={idea.idea_id}) {idea.similarity:.3f}" for idea in near) or "無し"
+
+
 def resolve_ideas(
     s: Session, keywords: list[IdeaDraft], location_id: int | None, time: Stamp | None, names_only: bool = False,
     query_vectors: QueryVectors | None = None,
 ) -> IdeaContextSerialized:
     """洗い出した語をアイデアと照らし、既にあるアイデアに結べなかった固有の語を候補として足す。
     結ぶのは、語が名前・呼び名に入っているか、意味が同じものとみなすほど近い(`IDEA_VECTOR_SAME`)ときだけ。それより遠い当たりは
-    材料には載せるが結ばず、候補を足して `near` に並べる(作者が `MergeIdea` で畳むかを決める)。
+    材料には載せるが結ばず、`near` に並べる(作者が `MergeIdea` で畳むかを決める)。`IDEA_VECTOR_NEAR` 以上近いアイデアか、
+    同じ呼び出しで先に足した候補で `IDEA_QUERY_NEAR` 以上近いものがあれば候補を足さず、無ければ候補を足す。
     `names_only` なら、本文と比べない(`search`)。`query_vectors` は語と同じ順の問いのベクトル。
 
     足す候補の効く期間は、履歴の行の語の `start` / `end`(時期のはっきりしない語は `time` から)。
     """
     hits = search(s, keywords, location_id, time, names_only=names_only, query_vectors=query_vectors)
-    idea_drafts = unique_ideas(keywords)
+    vectors = vectors_by_keyword(keywords, query_vectors)
 
     bound = {keyword for hit in hits for keyword in hit.bound}
     candidates: dict[int, Idea] = {}
+    added: list[tuple[Idea, list[float]]] = []
     near: list[NearIdea] = []
-    for idea_draft in idea_drafts:
+    for idea_draft in unique_ideas(keywords):
         if idea_draft.keyword in bound or not idea_draft.coined:
+            continue
+        vector = vectors.get(idea_draft.keyword)
+        close = _near_of(idea_draft.keyword, hits, added, vector)
+        added_ids = {candidate.id for candidate, _ in added}
+        if any(idea.similarity >= (constants.IDEA_QUERY_NEAR if idea.idea_id in added_ids else constants.IDEA_VECTOR_NEAR)
+               for idea in close):
+            near += close
+            logger.info(f"候補を足さなかった: {idea_draft.keyword}。近いアイデア: {_near_line(close)}")
             continue
         candidate = _candidate(s, idea_draft, location_id, time)
         if candidate is None:
             continue
         candidates.setdefault(candidate.id, candidate)
-        near += [NearIdea(keyword=idea_draft.keyword, idea_id=hit.idea.id, name=hit.idea.name,
-                          similarity=hit.similarity or 0.0)
-                 for hit in hits if idea_draft.keyword in hit.keywords and hit.idea.id != candidate.id
-                 and hit.similarity is not None]
+        close = [idea for idea in close if idea.idea_id != candidate.id]
+        near += close
+        if close:
+            logger.info(f"候補 {candidate.name}(id={candidate.id}) の近いアイデア: {_near_line(close)}")
+        if vector is not None:
+            added.append((candidate, vector))
 
     dated_hits = _dated([hit.idea for hit in hits[:constants.IDEA_CONTEXT_LIMIT]], time)
     related = _related(s, dated_hits, time)
