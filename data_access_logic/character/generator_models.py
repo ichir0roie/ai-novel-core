@@ -47,13 +47,13 @@ class CharacterBirthMaterial(Material):
     resident_names: list[str]
     # 世界のどこかで使われている人物・対象の名。AI には渡さず、名付けで候補が余れば避ける
     world_names: list[str]
-    # 人物なら、作者の指定(芯を埋めるときは今の値)で決まっている値。決まっていない値は None で、AI が決める
+    # 人物なら、指定(芯を埋めるときは今の値)で決まっている値。決まっていない値は None で、AI が決める
     parameters: CharacterParameterForm | None = None
     # 以下は決まっている値。None なら AI が決める
     name: str | None = None
     kind: str | None = None
     age: int | None = None
-    # 作者が下書きに書いた名前・説明。核にするが言い回しは変えてよい
+    # 下書きに書いた名前・説明。核にするが言い回しは変えてよい
     hint_name: str | None = None
     hint_text: str | None = None
     # この人物を登場させる話のプロット。年齢を、この時刻・場所でその役どころを果たせる値にする手がかり
@@ -124,7 +124,7 @@ class CharacterBirthMaterialSerialized(CharacterBirthMaterial):
                 "年齢": self.age,
                 **_parameters_for_prompt(self.parameters),
             },
-            "作者の指定": {"名前": self.hint_name, "説明": self.hint_text},
+            "指定": {"名前": self.hint_name, "説明": self.hint_text},
             "登場する話のプロット": self.plot_text,
         }
 
@@ -160,7 +160,7 @@ class CharacterNameMaterialSerialized(CharacterNameMaterial):
             "行動原理": self.principle,
             "居場所": born_location_for_prompt(self.born_location),
             "同じ場所にいる人物・対象の名": self.avoided_names,
-            "作者が付けたい名": self.hint_name,
+            "付けたい名": self.hint_name,
         }
 
 
@@ -390,7 +390,7 @@ class WornCreation(Material):
     """生んだ人物に足す装いの物一つ(種別「装い」のスキル)。"""
 
     name: str
-    # スキルの本文(作者だけが読む由来)
+    # スキルの本文(由来。人物役には渡さない)
     text: str
     # 身に着けた(跡を負った)時からの姿の行
     history: CharacterSkillHistoryRow
@@ -422,5 +422,5 @@ class CompletionTarget(Material):
     born_location_id: int | None = None
     age: int | None = None
     parameters: CharacterParameterValues | None = None
-    # 芯のほかに作者が書いた列(外見・ミーム・行動原理・筋書き)。核として渡す
+    # 芯のほかに埋まっている列(外見・ミーム・行動原理・筋書き)。核として渡す
     hint_text: str | None = None

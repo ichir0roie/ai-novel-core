@@ -4,7 +4,7 @@
 群れの動きは三つの行に分けて持つ。この処理はそれを時刻の順に並べて返すだけで、書かない。
 - 来歴(`social_group_history`): 起きたこと・決めたこと(群れの狙いも)。知る相手の成員は、それを知って動く
 - ルール(`social_group_norm`): 成員を縛る決まり。結んだ人物だけが縛られる
-- プロット(`plot_social_group` で群れを結んだもの): 作者の段取り。人物役・人物モードには渡らない
+- プロット(`plot_social_group` で群れを結んだもの): 段取り。人物役・人物モードには渡らない
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ class GroupTimeline(BaseModel):
     name: str
     kind: str
     link: str
-    # 群れの筋書き(作者だけが読む)
+    # 群れの筋書き(人物役には渡さない)
     plot: str | None
     # 時刻の早い順。時刻の無い行は後ろに id 順
     histories: list[TimelineHistory]

@@ -17,7 +17,7 @@ class KnowableRow(Material):
     table: RowKind
     id: int
     name: str
-    # アイデアの本質の名前と本文(作者だけが読む。秘密かどうかの見立てに使う)。場所の来歴には無い
+    # アイデアの本質の名前と本文(人物は知らない。秘密かどうかの見立てに使う)。場所の来歴には無い
     essence_name: str | None = None
     essence: str | None = None
     # アイデアの呼び名の受け止め方、場所の来歴の本文
@@ -69,7 +69,7 @@ class KnowledgeTargets(Material):
                      for number, member in enumerate(self.cast, start=1)],
             "行": [{"番号": number, "種類": "アイデアの呼び名" if row.table == "idea_history" else "場所の来歴",
                     "名前": row.name,
-                    **({"本質の名前": row.essence_name, "本質(作者だけが読む)": row.essence}
+                    **({"本質の名前": row.essence_name, "本質(人物は知らない)": row.essence}
                        if row.table == "idea_history" else {}),
                     "中身": row.detail, "効く場所": row.place,
                     "いつから": start_for_prompt(row.start), "いつまで": start_for_prompt(row.end),

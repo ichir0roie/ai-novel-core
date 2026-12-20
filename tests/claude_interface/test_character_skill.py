@@ -105,7 +105,7 @@ def test_episode_brief_has_skills_with_knowers(shown, world):
     result = shown(ReadEpisodeBrief(episode_id=world.episode_id))
 
     hanako_row = next(member for member in result["この話"]["登場人物"] if member["人物id"] == hanako)
-    # 作者には、知る相手に関わらず話の時刻に効いている行を、本質と誰だけが知るかを添えて渡す。
+    # 語り部には、知る相手に関わらず話の時刻に効いている行を、本質と誰だけが知るかを添えて渡す。
     # まだ持っていないスキルと、終わり(`end`)を過ぎて失ったスキルは渡さない
     assert hanako_row["スキル"] == [{"名前": "テスト治癒", "本質": "傷の治りを早める", "来歴(古い順)": [
         {"時期": "1190/01/01", "来歴": "傷をふさぐ", "秘密": "テスト太郎だけが知る"}]}]

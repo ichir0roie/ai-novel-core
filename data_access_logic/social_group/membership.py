@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from data_access_logic.query import common_query
 from data_access_logic.query.period import alive_at, dated_alive_at
 from db.schema import (
-    KnowerMixin, Location, SocialGroup, SocialGroupMember, SocialGroupMemberTerm, SocialGroupNorm, SocialGroupNormCharacter,
-    SocialGroupParent, SocialGroupTie, SocialGroupView,
+    CharacterLocation, KnowerMixin, SocialGroup, SocialGroupMember, SocialGroupMemberTerm, SocialGroupNorm, SocialGroupNormCharacter,
+    SocialGroupMemberKnower, SocialGroupParent, SocialGroupTie, SocialGroupView,
 )
 from db.stamp import Stamp
 
@@ -75,20 +75,18 @@ class Binding(BaseModel):
 
 def residence_location_ids(s: Session, character_id: int, time: Stamp) -> list[int]:
     """その時刻の住まいと、その祖先の場所。住まいが無ければ空。"""
-    row = s.scalars(common_query.character_location_select(character_id, time)).first()
-    ids: list[int] = []
-    current = row.location_id if row is not None else None
-    while current is not None and current not in ids:
-        ids.append(current)
-        current = s.get_one(Location, current).parent_id
-    return ids
+    location_id = s.scalars(select(CharacterLocation.location_id).where(
+        CharacterLocation.character_id == character_id, alive_at(CharacterLocation, time))
+        .order_by(CharacterLocation.start.desc().nulls_last(), CharacterLocation.id.desc())).first()
+    return [] if location_id is None else common_query.ancestor_location_ids(s, location_id)
 
 
-def _alive_groups(s: Session, ids: Sequence[int], time: Stamp) -> dict[int, SocialGroup]:
+def _alive_territories(s: Session, ids: Sequence[int], time: Stamp) -> dict[int, int | None]:
+    """その時刻にある群れの id と、その領分の場所。群れの行として読むと、selectin の子の行まで一つずつ読む。"""
     if not ids:
         return {}
-    return {group.id: group for group in s.scalars(select(SocialGroup).where(
-        SocialGroup.id.in_(list(ids)), alive_at(SocialGroup, time))).all()}
+    return dict(s.execute(select(SocialGroup.id, SocialGroup.territory_location_id).where(
+        SocialGroup.id.in_(list(ids)), alive_at(SocialGroup, time))).all())
 
 
 def term_at(member: SocialGroupMember, time: Stamp) -> SocialGroupMemberTerm | None:
@@ -113,15 +111,17 @@ def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membershi
         starts.append((member.social_group_id, term.role if term is not None else None, member.id, 0))
     direct_roled = {member.social_group_id for member in members if (term := term_at(member, time)) is not None and term.role}
     if residence:
-        for group in s.scalars(select(SocialGroup).where(
+        for group_id in s.scalars(select(SocialGroup.id).where(
                 SocialGroup.territory_location_id.in_(list(residence)), alive_at(SocialGroup, time))
                 .order_by(SocialGroup.id)).all():
-            starts.append((group.id, RESIDENT_ROLE, None, 0))
+            starts.append((group_id, RESIDENT_ROLE, None, 0))
 
-    alive = _alive_groups(s, list({group_id for group_id, *_ in starts}), time)
     edges: dict[int, list[SocialGroupParent]] = {}
     for edge in s.scalars(select(SocialGroupParent).where(alive_at(SocialGroupParent, time))).all():
         edges.setdefault(edge.social_group_id, []).append(edge)
+    # たどりうる群れ(入口と、上下の行の上の群れ)をまとめて読む。一段ごとに読むと、人物一人で問いが数十になる
+    alive = _alive_territories(s, list({group_id for group_id, *_ in starts}
+                                  | {edge.parent_social_group_id for rows in edges.values() for edge in rows}), time)
 
     found: dict[int, Membership] = {}
     seen: set[tuple[int, str | None, int | None]] = set()
@@ -138,14 +138,14 @@ def memberships_of(s: Session, character_id: int, time: Stamp) -> list[Membershi
             membership.roles.append(Role(role=role, entry_member_id=entry))
         if depth >= _DEPTH_LIMIT:
             continue
-        parents = _alive_groups(s, [edge.parent_social_group_id for edge in edges.get(group_id, [])], time)
         for edge in edges.get(group_id, []):
-            parent = parents.get(edge.parent_social_group_id)
-            if parent is None:
+            parent_id = edge.parent_social_group_id
+            if parent_id not in alive:
                 continue
-            if parent.territory_location_id is not None and parent.territory_location_id not in residence:
+            territory = alive[parent_id]
+            if territory is not None and territory not in residence:
                 continue
-            queue.append((parent.id, edge.member_role, entry, depth + 1))
+            queue.append((parent_id, edge.member_role, entry, depth + 1))
 
     for group_id, membership in found.items():
         member = direct.get(group_id)
@@ -180,15 +180,14 @@ def visible_roles(s: Session, viewer_id: int, other_id: int, time: Stamp) -> lis
     if viewer_id == other_id:
         return [(membership.group_id, role.role) for membership in memberships_of(s, other_id, time)
                 for role in membership.roles]
-    member_rows = {member.id: member for member in s.scalars(select(SocialGroupMember).where(
-        SocialGroupMember.character_id == other_id)).all()}
-    visible = []
-    for membership in memberships_of(s, other_id, time):
-        for role in membership.roles:
-            entry = member_rows.get(role.entry_member_id) if role.entry_member_id is not None else None
-            if role.entry_member_id is None or (entry is not None and knows(entry.knowers, viewer_id, time)):
-                visible.append((membership.group_id, role.role))
-    return visible
+    memberships = memberships_of(s, other_id, time)
+    entry_ids = {role.entry_member_id for membership in memberships for role in membership.roles} - {None}
+    # 所属の行として読むと selectin の子の行まで読むので、知る相手の行だけを引く
+    known = set(s.scalars(select(SocialGroupMemberKnower.social_group_member_id).where(
+        SocialGroupMemberKnower.social_group_member_id.in_(entry_ids), SocialGroupMemberKnower.knower_id == viewer_id,
+        SocialGroupMemberKnower.start.is_not(None), SocialGroupMemberKnower.start <= time)).all()) if entry_ids else set()
+    return [(membership.group_id, role.role) for membership in memberships for role in membership.roles
+            if role.entry_member_id is None or role.entry_member_id in known]
 
 
 def child_group_ids(s: Session, group_id: int, time: Stamp) -> list[int]:

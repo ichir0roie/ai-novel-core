@@ -147,7 +147,7 @@ class RelatedIdeaMaterial(Material):
 
 
 class IdeaHistoryWholeMaterial(Material):
-    """作者の目で読む履歴の行。"""
+    """知る相手に関わらず読む履歴の行。"""
 
     # 効く場所。空ならどこでも
     location: Named | None = None
@@ -160,7 +160,7 @@ class IdeaHistoryWholeMaterial(Material):
 
 
 class WholeIdeaMaterial(RelatedIdeaMaterial):
-    """作者の目で読むアイデア。語り部と本文を書く Claude の材料(`whole.whole_ideas_at`)。"""
+    """知る相手に関わらず読むアイデア。語り部と本文を書く Claude の材料(`whole.whole_ideas_at`)。"""
 
     # その時刻までに始まった履歴の行。場所・終わり・知る相手を問わない
     histories: list[IdeaHistoryWholeMaterial]

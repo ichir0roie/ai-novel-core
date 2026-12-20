@@ -1,6 +1,7 @@
 """人物のスキルは、スキルの行(`character_skill`)ごとに、年ごとの来歴の行(`character_skill_history`)を時刻で絞って読む。"""
 from collections.abc import Sequence
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_access_logic.history_start import by_start
@@ -16,9 +17,18 @@ def skills_of(s: Session, character_id: int) -> Sequence[CharacterSkill]:
     return s.scalars(common_query.character_skills_select(character_id)).all()
 
 
-def techniques_of(s: Session, character_id: int) -> list[CharacterSkill]:
-    """装いでないスキル(技・術・技能)。"""
-    return [skill for skill in skills_of(s, character_id) if skill.kind != OUTFIT_KIND]
+def skills_by_character(s: Session, character_ids: Sequence[int]) -> dict[int, list[CharacterSkill]]:
+    """人物ごとのスキル。何人もの材料を作るときに、一人ずつ引かずにまとめて読む。"""
+    owned: dict[int, list[CharacterSkill]] = {character_id: [] for character_id in character_ids}
+    for skill in s.scalars(select(CharacterSkill).where(CharacterSkill.character_id.in_(list(character_ids)))
+                           .order_by(CharacterSkill.id).execution_options(populate_existing=True)).all():
+        owned[skill.character_id].append(skill)
+    return owned
+
+
+def techniques_of(s: Session, character_id: int, owned: Sequence[CharacterSkill] | None = None) -> list[CharacterSkill]:
+    """装いでないスキル(技・術・技能)。`owned` は先に読んだその人物のスキル(`skills_by_character`)。"""
+    return [skill for skill in (skills_of(s, character_id) if owned is None else owned) if skill.kind != OUTFIT_KIND]
 
 
 def rows_at(skill: CharacterSkill, time: Stamp) -> list[CharacterSkillHistory]:
@@ -39,9 +49,11 @@ def worn_since(skill: CharacterSkill, rows: list[CharacterSkillHistory]) -> Stam
     return since
 
 
-def worn_at(s: Session, character: Character, time: Stamp) -> list[tuple[CharacterSkill, list[CharacterSkillHistory]]]:
-    """時刻に身に着けている物ごとに、そのスキルと効いている来歴の行(始まりの古い順)。身に着けた順。"""
-    worn = [(skill, rows) for skill in skills_of(s, character.id)
+def worn_at(s: Session, character: Character, time: Stamp, owned: Sequence[CharacterSkill] | None = None,
+            ) -> list[tuple[CharacterSkill, list[CharacterSkillHistory]]]:
+    """時刻に身に着けている物ごとに、そのスキルと効いている来歴の行(始まりの古い順)。身に着けた順。
+    `owned` は先に読んだその人物のスキル(`skills_by_character`)。"""
+    worn = [(skill, rows) for skill in (skills_of(s, character.id) if owned is None else owned)
             if skill.kind == OUTFIT_KIND and (rows := rows_at(skill, time))]
     return sorted(worn, key=lambda item: by_start(item[1][0]))
 

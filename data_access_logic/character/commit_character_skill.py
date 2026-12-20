@@ -12,7 +12,7 @@ from db.schema import Character, CharacterSkill, CharacterSkillHistory
 
 
 class CommitCharacterSkill(CommitEntrypoint):
-    """人物にスキルを足す。本文は作者だけが読むので、確定のあとに AI を回さない。"""
+    """人物にスキルを足す。本文は人物役にも AI の生成にも渡さないので、確定のあとに AI を回さない。"""
 
     def __init__(self, skill: CharacterSkillCreateForm):
         self.skill = skill

@@ -4,8 +4,8 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 import re
 
-from sqlalchemy import ColumnElement, Select, func, or_, select
-from sqlalchemy.orm import InstrumentedAttribute, Session, selectinload
+from sqlalchemy import ColumnElement, Select, func, literal, or_, select
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased, selectinload
 
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.location.models import LocationMaterial
@@ -79,6 +79,20 @@ def _descendant_ids(s: Session, model: type[Location] | type[Story], parent_id: 
 
 def descendant_location_ids(s: Session, location_id: int) -> list[int]:
     return _descendant_ids(s, Location, Location.parent_id, location_id)
+
+
+# 上へたどる段の上限(親の行が輪になっていても止まるように)
+_ANCESTOR_DEPTH_LIMIT = 64
+
+
+def ancestor_location_ids(s: Session, location_id: int) -> list[int]:
+    """`location_id` 自身とその祖先の id。近い順。一つの問いで読む(場所の行として読むと、selectin の子の行まで一段ごとに読む)。"""
+    path = (select(Location.id, Location.parent_id, literal(0).label("depth"))
+            .where(Location.id == location_id).cte(recursive=True))
+    parent = aliased(Location)
+    path = path.union_all(select(parent.id, parent.parent_id, path.c.depth + 1)
+                          .where(parent.id == path.c.parent_id, path.c.depth < _ANCESTOR_DEPTH_LIMIT))
+    return list(dict.fromkeys(s.scalars(select(path.c.id).order_by(path.c.depth)).all()))
 
 
 def story_path_ids(s: Session, story_id: int) -> list[int]:

@@ -9,8 +9,8 @@ from db.stamp import Stamp
 
 
 class ReadKnownIdeas(SessionEntrypoint):
-    """人物役が、手番の要求に出た語を、自分の知っているアイデアから引く。語ごとに、本質の名前か知っている呼び名の当たる
-    アイデアの呼び名と受け止め方を返し、知らなければ空。時刻は `ReadKnowledge` と同じく `time`、渡さなければ話の時刻。"""
+    """人物役が、手番の要求に出た語を、自分の知っているアイデアから引く。語ごとに、知っている呼び名が語と同じ
+    (無ければ語と重なる)アイデアの呼び名と受け止め方を返し、知らなければ空(`known_ideas_by_words`)。時刻は `ReadKnowledge` と同じく `time`、渡さなければ話の時刻。"""
 
     def __init__(self, character_id: int, words: list[str], episode_id: int | None = None, time: Stamp | str | None = None):
         self.character_id = character_id

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""アイデアの検索。語が名前・呼び名に入っているか(部分一致)と、語と行の意味の近さ(埋め込み)を合わせて引く。
+"""アイデアの検索。一段目に、語と同じ名前・呼び名のアイデア(直接の当たり)を引き、あればそれだけを使う。
+無ければ、語が名前・呼び名に入っているか(部分一致)と、語と行の意味の近さ(埋め込み)を合わせて引く。
 
 意味の近さは、探す語の問いのベクトル(`QueryVectors`。流れ・画面の SSR が作る)を渡されたときだけ比べる。渡されなければ、
 名前と本文の部分一致だけで引く(API の Lambda は埋め込みを作れない)。
@@ -79,12 +80,19 @@ def _partial(spelled: list[str]) -> bool:
     return len(spelled[0]) >= constants.IDEA_PARTIAL_MIN_LETTERS
 
 
-def _name_hit(idea: Idea, spelled: list[str]) -> bool:
+def _names(idea: Idea) -> list[str]:
     # 場所・時代を問わず、作中の呼び名(idea_history)にも本質と同じ強さで当たる
-    names = [idea.name, *(history.name for history in idea.histories)]
+    return [idea.name, *(history.name for history in idea.histories)]
+
+
+def _exact_hit(idea: Idea, spelled: list[str]) -> bool:
+    return any(normalized(name).casefold() == spelling.casefold() for name in _names(idea) for spelling in spelled)
+
+
+def _name_hit(idea: Idea, spelled: list[str]) -> bool:
     if not _partial(spelled):
-        return any(normalized(name).casefold() == spelling.casefold() for name in names for spelling in spelled)
-    return any(_contains(name, spelling) for name in names for spelling in spelled)
+        return _exact_hit(idea, spelled)
+    return any(_contains(name, spelling) for name in _names(idea) for spelling in spelled)
 
 
 def _text_hit(idea: Idea, spelled: list[str]) -> bool:
@@ -125,11 +133,14 @@ def search(
 ) -> list[IdeaHit]:
     """語で引いたアイデアを、点の高い順に返す。点は、当たった語のうち一番いい語の点。
 
-    語ごとに、名前・呼び名に語が入っていれば `IDEA_NAME_SCORE` を、意味の近さが近い順に `IDEA_VECTOR_TOP` 件までのうち
+    語ごとに、一段目に名前・呼び名が語と同じアイデアを引き、あればそれだけに `IDEA_NAME_SCORE` を付けて次の語へ進む。
+    語が人物・場所・群れの名前と同じなら、それが直接の当たりなので、アイデアは引かない(「影堂の掟」「影堂の頭」のような、
+    名前を含むだけのアイデアが材料に積み上がる)。
+    どちらも無い語だけ、名前・呼び名に語が入っていれば `IDEA_NAME_SCORE` を、意味の近さが近い順に `IDEA_VECTOR_TOP` 件までのうち
     `IDEA_VECTOR_FLOOR` 以上ならその近さを足す。
     名前にも意味にも当たらず、本文(基本の本文と呼び名の受け止め方)にだけ語が入っていれば `_TEXT_SCORE` を足す
     (主題が別でも語に触れるアイデアを、「〇〇について」の探し方で拾う。意味の近さは主題が違うと届かない)。
-    `IDEA_PARTIAL_MIN_LETTERS` より短い語は、名前・呼び名の完全一致だけで引く。人物・場所・群れの名前と同じ語は、意味の近さで引かない。
+    `IDEA_PARTIAL_MIN_LETTERS` より短い語は、名前・呼び名の完全一致だけで引く。
     `location_id` / `time` / `custom_stamp_id` を渡すと、その場所・時刻・暦のアイデア(と呼び名の行)に絞る。
     作品の文脈(`story_scope`)が立っていれば、その作品の木に絞る(近い順の上位に、ほかの世界のアイデアを混ぜない)。
     `names_only` なら本文の部分一致を使わない(本文にだけ語の出るアイデアは、語の指す事柄と別物のことが多い)。
@@ -140,16 +151,23 @@ def search(
     story_ids = None if story_id is None else world_story_ids(s, story_id)
     narrowed = dictionary_query.idea_narrowed(story_ids, custom_stamp_id)
     vectors = vectors_by_keyword(keywords, query_vectors)
-    # 人物・場所・群れの名前は、意味の近さで引くと名前の字面に寄った場違いなアイデアばかりが上に来る
-    unvectored = proper_names(s, list(vectors))
+    proper = proper_names(s, [draft.keyword for draft in keywords])
     parts = list(EmbeddingPart)
     found: dict[int, IdeaHit] = {}
     for idea_draft in unique_ideas(keywords):
         spelled = spellings(idea_draft.keyword)
-        vector = None if idea_draft.keyword in unvectored else vectors.get(idea_draft.keyword)
+        vector = vectors.get(idea_draft.keyword)
         with_text = not names_only and _partial(spelled)
         named = {idea.id: idea for idea in s.scalars(dictionary_query.ideas_by_keywords_select(
             spelled, location_ids, time, with_text=with_text, narrowed=narrowed)).all()}
+        exact = {idea_id: idea for idea_id, idea in named.items() if _exact_hit(idea, spelled)}
+        if exact or idea_draft.keyword in proper:
+            for idea_id, idea in exact.items():
+                hit = found.setdefault(idea_id, IdeaHit(idea=idea, score=0.0, keywords=[]))
+                hit.score = max(hit.score, constants.IDEA_NAME_SCORE)
+                hit.keywords.append(idea_draft.keyword)
+                hit.bound.append(idea_draft.keyword)
+            continue
         near: dict[int, float] = {}
         if vector is not None and query_vectors is not None:
             near = {idea_id: similarity for idea_id, similarity in s.execute(dictionary_query.ideas_by_vector_select(

@@ -9,7 +9,7 @@
   当たる行だけ。アイデアの履歴と場所の来歴の知る相手は、話の前に AI が登場人物ごとに決めて足す(`data_access_logic/knowledge/`)。
 - 行はその時刻までに起きたものだけ(人物・スキルの来歴は `end` を過ぎた行も外す)。期間・知った時刻の始まりが空の行
   (アイデアの履歴・関係・知る相手)は、いつからか決まっていないので渡さない。
-- アイデア・スキルの本文と場所の説明(`text`)は作者だけが読むので渡さない。人物が知るのは、アイデアの履歴(作中の呼び名と
+- アイデア・スキルの本文と場所の説明(`text`)は渡さない。人物が知るのは、アイデアの履歴(作中の呼び名と
   受け止め方)、スキルの名前と来歴の行だけ。
 - アイデアはすべて渡すと多すぎるので、はじめはプロットに名前(本質の名前か知っている呼び名)が出るものだけ。手番の要求に出た語は、
   人物役が `known_ideas_by_words` で引く。
@@ -61,7 +61,7 @@ from data_access_logic.query import common_query
 from data_access_logic.query.period import alive_at, dated_alive_at
 from data_access_logic.social_group import membership
 from db.schema import (
-    Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkillHistory, Episode,
+    Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkill, CharacterSkillHistory, Episode,
     Event, IdeaHistory, IdeaHistoryKnower, KnowerMixin, LocationHistory, LocationHistoryKnower, NuanceKind, Plot,
     SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupNormCharacter, SocialGroupParent, SocialGroupTie,
     SocialGroupView,
@@ -206,9 +206,11 @@ class AppearanceSerialized(Material):
                 "外見": self.appearance}
 
 
-def appearance_of(s: Session, character: Character, time: Stamp) -> AppearanceSerialized:
+def appearance_of(s: Session, character: Character, time: Stamp,
+                  owned: Sequence[CharacterSkill] | None = None) -> AppearanceSerialized:
+    """`owned` は先に読んだその人物のスキル(`skills.skills_by_character`)。"""
     outfit = [WornItem(name=skill.name, description=rows[-1].description, start=skills.worn_since(skill, rows))
-              for skill, rows in skills.worn_at(s, character, time)]
+              for skill, rows in skills.worn_at(s, character, time, owned)]
     return AppearanceSerialized(kind=character.kind, age=age_at(character, time),
                                 parameters=parameters_at(character, time), outfit=outfit,
                                 appearance=character.appearance, time=time)
@@ -488,15 +490,27 @@ def _related_ids(s: Session, character: Character, time: Stamp) -> list[int]:
     return [id_ for id_ in dict.fromkeys(ids) if id_ != character.id and id_ not in aliased]
 
 
-def _skills(s: Session, character: Character, viewer: Viewer) -> list[KnownSkill]:
+def _skills(s: Session, character: Character, viewer: Viewer, owned: Sequence[CharacterSkill]) -> list[KnownSkill]:
     """来歴の行を一つも知らないスキルは、持っていることも知らないので入れない。"""
     known = [KnownSkill(name=skill.name, histories=known_histories(skill.histories, viewer))
-             for skill in skills.techniques_of(s, character.id)]
+             for skill in skills.techniques_of(s, character.id, owned)]
     return [skill for skill in known if skill.histories]
 
 
 def _ideas(s: Session, viewer: Viewer, mentioned: Callable[[list[str]], bool]) -> list[KnownIdea]:
     """知っているアイデアのうち、本質の名前か知っている呼び名で `mentioned` に当たるもの。"""
+    return [known.idea for known in _known_ideas(s, viewer) if mentioned([known.essence, *known.called])]
+
+
+@dataclass(frozen=True)
+class _Known:
+    idea: KnownIdea
+    # 本質の名前(人物は知らない)と、知っている呼び名
+    essence: str
+    called: list[str]
+
+
+def _known_ideas(s: Session, viewer: Viewer) -> list[_Known]:
     told = select(IdeaHistoryKnower.idea_history_id).where(IdeaHistoryKnower.knower_id == viewer.character_id)
     rows = s.scalars(
         select(IdeaHistory)
@@ -504,15 +518,14 @@ def _ideas(s: Session, viewer: Viewer, mentioned: Callable[[list[str]], bool]) -
         .options(joinedload(IdeaHistory.idea))
         .order_by(IdeaHistory.idea_id, IdeaHistory.id)
         .execution_options(populate_existing=True)).all()
-    known: dict[int, KnownIdea] = {}
-    names: dict[int, list[str]] = {}
+    known: dict[int, _Known] = {}
     for row in rows:
         if not knows(row.knowers, viewer):
             continue
-        idea = known.setdefault(row.idea_id, KnownIdea(kind=row.idea.kind, names=[]))
-        idea.names.append(KnownName.model_validate(row))
-        names.setdefault(row.idea_id, [row.idea.name]).append(row.name)
-    return [idea for idea_id, idea in known.items() if mentioned(names[idea_id])]
+        entry = known.setdefault(row.idea_id, _Known(KnownIdea(kind=row.idea.kind, names=[]), row.idea.name, []))
+        entry.idea.names.append(KnownName.model_validate(row))
+        entry.called.append(row.name)
+    return list(known.values())
 
 
 def _places(s: Session, viewer: Viewer) -> list[KnownPlace]:
@@ -543,6 +556,11 @@ def _in_text(text: str) -> Callable[[list[str]], bool]:
 
 # 一字の名前は、ほかの語の一部に当たりすぎる
 _MIN_NAME_LETTERS = 2
+
+
+def _same_word(word: str) -> Callable[[list[str]], bool]:
+    word = normalized(word)
+    return lambda names: bool(word) and any(normalized(name) == word for name in names)
 
 
 def _of_word(word: str) -> Callable[[list[str]], bool]:
@@ -675,15 +693,17 @@ def knowledge_of(
     viewer = Viewer(character_id=character.id, time=time)
     other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
     groups, bound_outside, known_groups = _groups(s, character, time)
+    owned = skills.skills_by_character(s, [character.id, *other_ids])
     return KnowledgeSerialized(
         time=time,
-        me=KnownSelf(id=character.id, name=character.name, looks=appearance_of(s, character, time),
+        me=KnownSelf(id=character.id, name=character.name, looks=appearance_of(s, character, time, owned[character.id]),
                      text=character.text, meme=character.meme, principle=character.principle,
-                     histories=known_histories(character.histories, viewer), skills=_skills(s, character, viewer),
+                     histories=known_histories(character.histories, viewer),
+                     skills=_skills(s, character, viewer, owned[character.id]),
                      nuances=nuances_at(s, character_id, time)),
         parameters=parameters_at(character, time),
         relations=relations_at(s, [character], time, dated_alive_at, character.id),
-        characters=_known_characters(s, viewer, other_ids, time),
+        characters=_known_characters(s, viewer, other_ids, time, owned),
         ideas=_ideas(s, viewer, _in_text(plot_text)),
         places=_places(s, viewer),
         events=_events(s, character_id, time) if with_events else None,
@@ -694,20 +714,24 @@ def knowledge_of(
     )
 
 
-def _known_characters(s: Session, viewer: Viewer, other_ids: list[int], time: Stamp) -> list[KnownCharacter]:
+def _known_characters(s: Session, viewer: Viewer, other_ids: list[int], time: Stamp,
+                      owned: dict[int, list[CharacterSkill]] | None = None) -> list[KnownCharacter]:
     # 一人ずつ引くと、人物の数だけ db を往復する
     by_id = {other.id: other for other in s.scalars(
         select(Character).where(Character.id.in_(other_ids)).options(selectinload(Character.histories))).all()}
-    return [KnownCharacter(name=other.name, looks=appearance_of(s, other, time), text=other.text,
-                           histories=known_histories(other.histories, viewer), skills=_skills(s, other, viewer),
+    if owned is None:
+        owned = skills.skills_by_character(s, other_ids)
+    return [KnownCharacter(name=other.name, looks=appearance_of(s, other, time, owned[other.id]), text=other.text,
+                           histories=known_histories(other.histories, viewer),
+                           skills=_skills(s, other, viewer, owned[other.id]),
                            groups=_visible_groups(s, viewer, other.id))
             for other in (by_id[id_] for id_ in other_ids if id_ in by_id)]
 
 
 def _visible_groups(s: Session, viewer: Viewer, other_id: int) -> list[str]:
     roles = membership.visible_roles(s, viewer.character_id, other_id, viewer.time)
-    names = {group.id: group.name for group in s.scalars(select(SocialGroup).where(
-        SocialGroup.id.in_([group_id for group_id, _ in roles]))).all()}
+    names = dict(s.execute(select(SocialGroup.id, SocialGroup.name).where(
+        SocialGroup.id.in_([group_id for group_id, _ in roles]))).all())
     return list(dict.fromkeys(f"{names[group_id]}: {role}" for group_id, role in roles if group_id in names))
 
 
@@ -718,7 +742,14 @@ def known_characters_of(s: Session, character_id: int, other_ids: list[int], tim
 
 
 def known_ideas_by_words(s: Session, character_id: int, time: Stamp, words: list[str]) -> KnownIdeasSerialized:
-    """語ごとに、人物が知っているアイデアのうち名前の当たるもの。知らなければ空。"""
+    """語ごとに、人物が知っているアイデアのうち、知っている呼び名が語と同じもの。無ければ、呼び名と語の重なるもの(`_of_word`)。
+    知らなければ空。本質の名前では当てない(「影堂」で、本質の名前が「影堂の頭」の「波止場裏のおばあさん」が返り、
+    人物の知らない二つが結びつく)。"""
     viewer = Viewer(character_id=common_query.get_row(s, Character, character_id).id, time=time)
-    return KnownIdeasSerialized(words=[KnownIdeasOfWord(word=word, ideas=_ideas(s, viewer, _of_word(word)))
-                                       for word in dict.fromkeys(words)])
+    known = _known_ideas(s, viewer)
+
+    def of(word: str) -> list[KnownIdea]:
+        same, overlaps = _same_word(word), _of_word(word)
+        return ([entry.idea for entry in known if same(entry.called)]
+                or [entry.idea for entry in known if overlaps(entry.called)])
+    return KnownIdeasSerialized(words=[KnownIdeasOfWord(word=word, ideas=of(word)) for word in dict.fromkeys(words)])

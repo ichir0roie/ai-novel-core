@@ -4,7 +4,7 @@
     CheckFacts("meme", limit=10).show()    まだ検めていないミームを 10 件だけ検める
     CheckFacts("oracle", ids=[30]).show()  名指ししたものを検め直す
 
-アイデアの本文は作者だけが読むので検めない。`{"checked": 検めた件数}` を返す。
+アイデアの本文は人物役にも AI の生成にも渡さないので検めない。`{"checked": 検めた件数}` を返す。
 """
 from __future__ import annotations
 

@@ -11,7 +11,7 @@ from db.stamp import Stamp
 
 
 class GenerateCharacter(Entrypoint):
-    """作者の下書き(GUI の欄の値。全部空でもよい)を核に、人物を一人 AI に組み立てさせて足す。
+    """下書き(GUI の欄の値。全部空でもよい)を核に、人物を一人 AI に組み立てさせて足す。
 
     時の流れの中で生む人物と同じ自動生成(`generate_character`。性格・ミーム・来歴・名づけまで AI が決める)を、
     下書きの名前・説明(`text` と `histories` の各行の説明)を核に、性別・体格・口調・性格・種別・生年・没年・メインキャラクターかを決まった値として回す。

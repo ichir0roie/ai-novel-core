@@ -40,7 +40,7 @@ const byTime = (a: Entry, b: Entry) =>
           ? -1
           : 1;
 
-/** 押した群れの時期ごとの動き。来歴(成員が知って動くこと)と、群れを結んだプロット(作者の段取り)を一本の時間の線に並べ、
+/** 押した群れの時期ごとの動き。来歴(成員が知って動くこと)と、群れを結んだプロット(段取り)を一本の時間の線に並べ、
  * 点の塗りで見分ける。ルールは期間つきで下に並べる */
 export default function GroupSide({ groupId, onOpen, onClose }: Props) {
   const [data, setData] = useState<GroupTimeline | null>(null);

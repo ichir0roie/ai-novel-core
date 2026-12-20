@@ -2,7 +2,7 @@
 """Claude が自分で書くための材料の読み出しと、本文から差分を入れる流れ。
 
 db の段は `data_access_logic/episode/steps.py`。
-話のプロットを AI の流れに書かせる段は置かない(プロットを直すのは作者と、このセッションの Claude)。
+話のプロットを AI の流れに書かせる段は置かない。
 """
 from __future__ import annotations
 

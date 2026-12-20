@@ -2,7 +2,7 @@
 
 人物の目(一時間ごとの手・居合わせた相手への応じ)には、その人物が知ることのできるデータ(`character/knowledge.py`)と、目の前の様子だけを
 渡す。年の数は渡さず、今の時刻は月日・時間帯・時で、思い・出来事のいつは今からの隔たりで渡す(`character/time_sense.py`)。
-作者の目(一日の終わりの記録)には、人物の一日の行動と、作者が置いた筋・前後の話のプロット・居合わせた人物の思いを渡す。
+一日の終わりの記録(記録する段)には、人物の一日の行動と、置かれた筋・前後の話のプロット・居合わせた人物の思いを渡す。
 """
 from contextlib import AbstractContextManager
 from typing import Any
@@ -72,7 +72,7 @@ class MotivationLine(Material):
     text: str
 
     def for_prompt(self) -> dict[str, Any]:
-        """作者の目(記録する段)に渡す形。いつからを暦の時刻で言う。"""
+        """記録する段に渡す形。いつからを暦の時刻で言う。"""
         return {"モチベーションid": self.id, "強さ": self._strength(), "内容": self.text, "いつから": str(self.start)}
 
     def for_character(self, sense: TimeSense, now: Stamp) -> dict[str, Any]:
@@ -136,11 +136,11 @@ class ArcPlot(Material):
 
 
 class ParentArc(BaseModel):
-    """作者が置いたプロットの筋。記録する段が逆らわないように読む。"""
+    """置かれたプロットの筋。記録する段が逆らわないように読む。"""
 
-    # 作者が置いたプロットと、その先祖(親はいくつも持てる)。始まりの早い順
+    # 置かれたプロットと、その先祖(親はいくつも持てる)。始まりの早い順
     chain: list[ArcPlot]
-    # 作者が置いたプロットの子のうち、その日より前・後に置かれたもの(時刻の順)
+    # そのプロットの子のうち、その日より前・後に置かれたもの(時刻の順)
     before: list[ArcPlot] = []
     after: list[ArcPlot] = []
 
@@ -148,20 +148,20 @@ class ParentArc(BaseModel):
         def rows(plots: list[ArcPlot]) -> list[dict[str, Any]]:
             return [{"名前": plot.name, "時刻": None if plot.time is None else str(plot.time),
                      "終わり": None if plot.end is None else str(plot.end), "筋": plot.text} for plot in plots]
-        return {"作者が置いたプロットと、その上のプロット(早い順)": rows(self.chain),
+        return {"その日のプロットと、その上のプロット(早い順)": rows(self.chain),
                 "そのプロットの下で、その日より前に置かれたプロット": rows(self.before),
                 "そのプロットの下で、その日より後に置かれたプロット": rows(self.after)}
 
 
 class AuthorPlan(BaseModel):
-    """作者が置いた筋と、その日の前後に人物が出るプロットつきの話。記録する段に、逆らわないよう渡す。"""
+    """置かれた筋と、その日の前後に人物が出るプロットつきの話。記録する段に、逆らわないよう渡す。"""
 
     parent: ParentArc | None = None
     episodes: list[NarratedEpisode] = []
 
     def for_prompt(self) -> dict[str, Any]:
         return {
-            "作者が置いた筋": None if self.parent is None else self.parent.for_prompt(),
+            "置かれた筋": None if self.parent is None else self.parent.for_prompt(),
             "前後の話(時刻の順)": [
                 {"題": episode.title, "時刻": str(episode.start), "終わり": None if episode.end is None else str(episode.end),
                  "本文": "あり" if episode.written else "まだ無い", "プロット": episode.plot_text}
@@ -183,7 +183,7 @@ class DayPlace(Material):
 
 
 class FixedSlot(BaseModel):
-    """作者の出来事・話の予定で決まった一時間。人物はその時間、予定の場所で予定のことをしている。"""
+    """出来事・話の予定で決まった一時間。人物はその時間、予定の場所で予定のことをしている。"""
 
     hour: int
     location_id: int
@@ -264,7 +264,7 @@ class DayForm(BaseModel):
     character_ids: list[int] = []
     # 動かす日(人物の暦の日付)。省けば、人物が最後に出た日の翌日
     date: Stamp | None = None
-    # 作者が置いたプロット。渡せば、記録する段がその筋(先祖と前後の子)に逆らわないように読む
+    # プロット。渡せば、記録する段がその筋(先祖と前後の子)に逆らわないように読む
     plot_id: int | None = None
 
 
@@ -309,7 +309,7 @@ class DaySerialized(Material):
             "あなたが知っていること": self.knowledge.model_dump(),
             **self.motives.for_prompt(sense, self.time),
             "思いつきの元": self.seeds,
-            "作者からの方向づけ": self.nudge,
+            "方向づけ": self.nudge,
         }
 
 
@@ -599,7 +599,7 @@ class ActIdeaDraft(BaseModel):
 
     keyword: str = Field(description="この一日で生まれた・広まった事柄(技術・制度・概念・呼称・噂など)の本質の名前")
     kind: str = Field(description="種別。「技術」「制度」「概念」「呼称」「現象」「施設」などの短い語で一つ")
-    description: str = Field(description="その事柄の本質。作者だけが読む説明")
+    description: str = Field(description="その事柄の本質。人物には渡さない説明")
     called: str = Field(description="作中でこの場所の人がそれを呼ぶ名前")
     detail: str = Field(description="作中の人がそれについて知っている・信じていること")
     knower_ids: list[int] = Field(description="それを知った人物の人物id。居合わせた人物の中からだけ選ぶ")

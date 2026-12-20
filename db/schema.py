@@ -235,7 +235,7 @@ class Location(TextBase):
         back_populates="location", lazy="selectin", cascade="all, delete-orphan",
         order_by="LocationHistory.start.desc().nulls_last()",
         doc="場所で起きたこと・変わったことを、出来事ごとに一行で持つ。話・出来事には、その時刻までに始まった行だけを渡す。"
-        "時刻が空の行は構想で、作者だけが読む")
+        "時刻が空の行は構想で、話・出来事には渡さない")
 
 
 class LocationHistory(Base):
@@ -243,7 +243,7 @@ class LocationHistory(Base):
 
     関係の来歴(CharacterRelationHistory)と同じく、ある時刻の話・出来事には、その時刻までに始まった行だけを渡す
     (`data_access_logic/location/reading.py` の `location_at`)ので、先の時刻の行を書き足しても、それより前には効かない。
-    `start` が空の行は、起きる時期がまだ決まっていない構想で、作者が読むときだけ出す。
+    `start` が空の行は、起きる時期がまだ決まっていない構想で、時刻を渡さずに読むときだけ出す。
     行は、知る相手(`knowers`)に当たる人物だけが知る(人物の来歴・アイデアの履歴と同じ形)。足したときは知る相手が無く、
     話の前に AI が登場人物ごとに知っているかを決めて足す(`data_access_logic/knowledge/`)。
     """
@@ -418,7 +418,7 @@ class StyleScope(enum.StrEnum):
     # 話・プロットに出てきたアイデアの呼び名・場所の来歴を、知った登場人物に AI が足すときの見立て(`data_access_logic/knowledge/`)。
     # 世界ごとの、何をどこまで知っているものとするかの好み
     KNOWLEDGE = "知識"
-    # 作者が自分で書いた本文を講評して見つけた、作者の書く力の課題の記録(スキル `critique-episode`)。
+    # 本文を講評して見つけた、作者の書く力の課題の記録(スキル `critique-episode`)。
     # 作者が読み返すためのもので、AI に書かせる文にはどこにも足さない
     CRITIQUE = "講評"
     # 群れ(`social_group`)の芯・表の顔・ルール・来歴・所属の説明。AI の生成には使わず、このセッションの Claude が書く前に読む
@@ -537,7 +537,7 @@ class Character(ContentBase):
     __tablename__ = "character"
 
     # 長い文章の列。人物役(`data_access_logic/character/knowledge.py`)には、外見は会った相手に、芯は知る相手に、
-    # meme と行動原理は本人だけに渡り、plot はだれにも渡らない(作者だけが読む)
+    # meme と行動原理は本人だけに渡り、plot はだれにも渡らない
     # 一覧の頭・呼び名には先頭の空でない列を使うので、芯を先に置く
     TEXT_COLUMNS = ("text", "appearance", "meme", "principle", "plot")
 
@@ -550,7 +550,7 @@ class Character(ContentBase):
     principle: Mapped[str | None] = mapped_column(
         String, comment="行動原理(ミームどうしの関係と、その人物を動かすもの)", sort_order=10020)
     plot: Mapped[str | None] = mapped_column(
-        String, comment="その人物について作者が進めたい筋書き", sort_order=10030)
+        String, comment="その人物について進めたい筋書き", sort_order=10030)
 
     name: Mapped[str | None] = mapped_column(String, sort_order=210)
     kind: Mapped[str] = mapped_column(
@@ -606,7 +606,7 @@ class Character(ContentBase):
         back_populates="character", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterHistory.start.desc().nulls_last()",
         doc="来歴を、起きた出来事ごとに一行で持つ。装い・持ち物・記憶・隠し事は種別を付けた行にする。"
-        "話・出来事には、その時刻までに始まり、まだ終わっていない行だけを渡す。時刻が空の行は構想で、作者だけが読む。行は知る相手だけが知る"
+        "話・出来事には、その時刻までに始まり、まだ終わっていない行だけを渡す。時刻が空の行は構想で、話・出来事には渡さない。行は知る相手だけが知る"
     )
     events: Mapped[list[Event]] = relationship(
         secondary="event_character", viewonly=True, lazy="noload",
@@ -792,7 +792,7 @@ class CharacterRelation(TextBase):
         back_populates="relation_row", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterRelationHistory.start.desc().nulls_last()",
         doc="関係の中で起きたこと・変わったことを、出来事ごとに一行で持つ。話・人物役には、その時刻までに始まった行だけを渡す。"
-        "時刻が空の行は構想で、作者だけが読む")
+        "時刻が空の行は構想で、話・人物役には渡さない")
     knowers: Mapped[list["CharacterRelationKnower"]] = relationship(
         back_populates="relation_row", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterRelationKnower.id",
@@ -805,7 +805,7 @@ class CharacterRelationHistory(Base):
 
     人物の来歴(CharacterHistory)と同じく、ある時刻の話・人物役には、その時刻までに始まった行だけを渡す
     (`data_access_logic/character/cast.py` の `relations_at`)ので、先の時刻の行を書き足しても、それより前には効かない。
-    `start` が空の行は、起きる時期がまだ決まっていない構想で、作者が読むときだけ出す。
+    `start` が空の行は、起きる時期がまだ決まっていない構想で、時刻を渡さずに読むときだけ出す。
     """
 
     __tablename__ = "character_relation_history"
@@ -847,7 +847,7 @@ class CharacterHistory(Base):
     一つの行に時期の違う出来事をまとめない(同じ年でも、後の出来事が前の時刻の話に漏れ、知る相手も分けられなくなる)。
     ある時刻の話・出来事には、その時刻までに始まり、まだ終わっていない行だけを渡す(`data_access_logic/character/histories.py`)ので、
     先の時刻の行を書き足しても、それより前の話・出来事には効かない。
-    `start` が空の行は、起きる時期がまだ決まっていない構想で、作者が読むときだけ出し、話・出来事には渡さない。
+    `start` が空の行は、起きる時期がまだ決まっていない構想で、時刻を渡さずに読むときだけ出し、話・出来事には渡さない。
     行は、知る相手(`knowers`)に当たる人物だけが知る(本人も、知る相手に入っていなければ知らない。アイデアの履歴と同じ形)。
     """
 
@@ -889,7 +889,7 @@ class CharacterHistoryKnower(KnowerMixin, Base):
 class CharacterSkill(TextBase):
     """人物の持つスキル(技・術・技能)と装い(身に着けている物)を一行で持つ。
 
-    本文(`text`)はスキルの本質(何ができるか・仕組み・限界)で、アイデアの本文と同じく作者(語り部と、話を書くセッションの Claude)
+    本文(`text`)はスキルの本質(何ができるか・仕組み・限界)で、アイデアの本文と同じく語り部と、話を書くセッションの Claude
     だけが読み、人物役にも AI の生成にも渡さない。身につけた・伸びた・衰えたなど、作中で起きたことは、人物の来歴と同じく
     起きた出来事ごとの行(CharacterSkillHistory)に積み、入口では `histories` の配列で出し入れする。人物が知るのはその行だけ。
     種別(`kind`)が「装い」の行は、身に着けている物一つ(外套・剣など)で、来歴の行は、着けた・傷んだ・手放したなどの移り変わり。
@@ -904,7 +904,7 @@ class CharacterSkill(TextBase):
     kind: Mapped[str | None] = mapped_column(
         String, comment="種別。「装い」なら身に着けている物で、見た人に知れる。空なら技・術・技能", sort_order=210)
     text: Mapped[str] = mapped_column(
-        String, nullable=False, comment="スキルの本質(何ができるか・仕組み・限界)。作者だけが読み、人物役には渡さない",
+        String, nullable=False, comment="スキルの本質(何ができるか・仕組み・限界)。人物役には渡さない",
         sort_order=10000)
 
     character: Mapped[Character] = relationship(lazy="noload")
@@ -915,7 +915,7 @@ class CharacterSkill(TextBase):
         back_populates="skill", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterSkillHistory.start.desc().nulls_last()",
         doc="身につけた・伸びた・衰えたなどを、出来事ごとに一行で持つ。話・人物役には、その時刻までに始まり終わっていない行だけを渡し、"
-        "そうした行の無いスキルは、持っていないものとして渡さない。時刻が空の行は構想で、作者だけが読む。"
+        "そうした行の無いスキルは、持っていないものとして渡さない。時刻が空の行は構想で、話・人物役には渡さない。"
         "行は知る相手だけが知る")
 
 
@@ -923,7 +923,7 @@ class CharacterSkillHistory(Base):
     """スキルの来歴を、起きた出来事ごとの一行で持つ子テーブル。スキルの本質は `CharacterSkill.text` に持つ。
 
     人物の来歴(CharacterHistory)と同じく、ある時刻の話・人物役には、その時刻までに始まり、まだ終わっていない行だけを渡すので、
-    先の時刻の行を書き足しても、それより前には効かない。`start` が空の行は、起きる時期がまだ決まっていない構想で、作者が読むときだけ出す。
+    先の時刻の行を書き足しても、それより前には効かない。`start` が空の行は、起きる時期がまだ決まっていない構想で、時刻を渡さずに読むときだけ出す。
     時とともに変わる(伸びた・衰えた・傷んだ)ときは、前の行を変わった時刻で終え(`end`)、変わった後の行を足す。
     行は、知る相手(`knowers`)に当たる人物だけが知る(本人も、知る相手に入っていなければ知らない)。
     """
@@ -1062,14 +1062,14 @@ class Idea(TextBase):
     parent_idea_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("idea.id"), comment="上位のアイデア", sort_order=250)
 
-    # 本文(`text`)は本質で、作者(語り部と、話を書くセッションの Claude)だけが読み、AI の生成には渡さない。作中の人物が知ることは、場所・時代ごとの作中での呼び名と
+    # 本文(`text`)は本質で、語り部と、話を書くセッションの Claude だけが読み、AI の生成には渡さない。作中の人物が知ることは、場所・時代ごとの作中での呼び名と
     # 受け止め方として、人物の来歴と同じく履歴(IdeaHistory)に積む。GUI では histories に並ぶ。
     CHILD_LISTS = ("histories",)
 
     histories: Mapped[list["IdeaHistory"]] = relationship(
         back_populates="idea", lazy="selectin", cascade="all, delete-orphan",
         order_by="IdeaHistory.start.desc().nulls_last()",
-        doc="作中での呼び名と受け止め方を、場所・時代ごとに一行で持つ。作中の人物が知ることのできるのはこの行だけ(本文は作者だけが読む)。"
+        doc="作中での呼び名と受け止め方を、場所・時代ごとに一行で持つ。作中の人物が知ることのできるのはこの行だけ(本文は人物には渡さない)。"
         "行は知る相手だけが知る")
 
 
@@ -1341,7 +1341,7 @@ class PlotCharacter(Base):
 
 
 class PlotSocialGroup(Base):
-    """プロットと、その筋で動く群れの結び。群れの時期ごとの動き(作者の段取り)を、群れの画面とオーバービューから引くのに使う。
+    """プロットと、その筋で動く群れの結び。群れの時期ごとの動き(段取り)を、群れの画面とオーバービューから引くのに使う。
     結んでも、成員の人物役・人物モードには渡らない(成員が知って動く狙いは群れの来歴に書く)。"""
 
     __tablename__ = "plot_social_group"
@@ -1358,8 +1358,7 @@ class PlotSocialGroup(Base):
 
 class PlotTextHistory(Base):
     """プロットの文を直す前の文。文が変わるたびに、どの書き方(GUI・入口・API の段)でも一行足す(`db/text_history.py`)。
-    今の文は `plot.text` にあり、ここには置き換えられた古い文だけが並ぶ。直した時刻は `created_at`。
-    作者の書いたままの文を、Claude が整理して書き戻したあとも読めるように残す。"""
+    今の文は `plot.text` にあり、ここには置き換えられた古い文だけが並ぶ。直した時刻は `created_at`。"""
 
     __tablename__ = "plot_text_history"
 
@@ -1503,7 +1502,7 @@ class EpisodeEventUse(enum.StrEnum):
 
 
 class EpisodeEvent(Base):
-    """話がどの出来事を使ったか。本文を書くときに作者が指した出来事を結ぶ。"""
+    """話がどの出来事を使ったか。本文を書くときに指した出来事を結ぶ。"""
 
     __tablename__ = "episode_event"
     __table_args__ = (UniqueConstraint("episode_id", "event_id"),)
@@ -1549,7 +1548,7 @@ class SocialGroup(ContentBase):
     story_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("story.id"), index=True, comment="群れのある作品(一番上の作品)", sort_order=110)
     custom_stamp_id: Mapped[int] = _calendar_column(115)
-    name: Mapped[str] = mapped_column(String, nullable=False, comment="群れの本当の名(成員と作者が使う名)", sort_order=120)
+    name: Mapped[str] = mapped_column(String, nullable=False, comment="群れの本当の名(成員が使う名)", sort_order=120)
     kind: Mapped[str] = mapped_column(
         String, nullable=False,
         comment="種別のタグ(国・都市・町・村・家・親族・冒険者・冒険者チーム・商会・組・教団など)。一覧の絞りと生成の手がかりにだけ使い、"
@@ -1577,7 +1576,7 @@ class SocialGroup(ContentBase):
         String, nullable=False, default="", comment="群れの芯(何をする群れか、内側の形)。成員の人物役に渡す", sort_order=10000)
     public_text: Mapped[str | None] = mapped_column(
         String, comment="外から見た群れの姿(世間の噂・表の看板)。中の事情は書かない", sort_order=10010)
-    plot: Mapped[str | None] = mapped_column(String, comment="群れの筋書き。作者だけが読む", sort_order=10020)
+    plot: Mapped[str | None] = mapped_column(String, comment="群れの筋書き。人物役には渡さない", sort_order=10020)
 
     CHILD_LISTS = ("parents", "histories")
 
@@ -1588,7 +1587,7 @@ class SocialGroup(ContentBase):
     histories: Mapped[list["SocialGroupHistory"]] = relationship(
         back_populates="group", lazy="selectin", cascade="all, delete-orphan",
         order_by="SocialGroupHistory.start.desc().nulls_last()",
-        doc="代替わり・決定・抗争・離反を、起きた出来事ごとに一行で持つ。行は知る相手だけが知る。時刻が空の行は構想で、作者だけが読む")
+        doc="代替わり・決定・抗争・離反を、起きた出来事ごとに一行で持つ。行は知る相手だけが知る。時刻が空の行は構想で、話・出来事には渡さない")
 
 
 class SocialGroupParent(Base):
@@ -2006,10 +2005,10 @@ class EventAction(TextBase):
         sort_order=186)
     fixed_event_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("event.id"), index=True,
-        comment="作者の出来事の予定で決まった一時間なら、その出来事", sort_order=190)
+        comment="出来事の予定で決まった一時間なら、その出来事", sort_order=190)
     fixed_episode_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("episode.id"), index=True,
-        comment="作者の話の予定で決まった一時間なら、その話", sort_order=200)
+        comment="話の予定で決まった一時間なら、その話", sort_order=200)
     text: Mapped[str] = mapped_column(String, nullable=False, comment="その一時間にしたこと", sort_order=10000)
 
 

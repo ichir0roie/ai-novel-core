@@ -15,10 +15,10 @@ from data_access_logic.character.nuances import nuances_at
 from data_access_logic.character.parameters import parameters_at
 from data_access_logic.event.summary import events_of
 from data_access_logic.history_start import by_start
-from data_access_logic.knowers import knowers_at
+from data_access_logic.knowers import knower_names, knowers_at
 from data_access_logic.query import common_query
 from data_access_logic.query.period import Period, alive_at
-from db.schema import Character, CharacterHistory, CharacterSkillHistory, Event
+from db.schema import Character, Event
 from db.stamp import Stamp
 
 
@@ -34,7 +34,7 @@ def relations_at(
     period: Callable[[Period, Stamp], ColumnElement[bool]] = alive_at, viewer_id: int | None = None,
 ) -> list[CharacterRelationLine]:
     """`characters` のどれかが片側にいて、`time` に続いている(`period` に当たる)関係を、`time` までに起きた来歴だけを
-    付けて返す。`viewer_id` を渡せば、その人物が知っている行だけにする(人物の目から読むとき。語り部・作者の材料は渡さない)。
+    付けて返す。`viewer_id` を渡せば、その人物が知っている行だけにする(人物の目から読むとき。語り部と話を書く Claude の材料では渡さない)。
 
     関係の芯(`text`)は時期を限らないので、先のことは来歴の行に書けば、それより前の話・人物役には渡らない。
     """
@@ -67,23 +67,17 @@ def cast_of(s: Session, characters: list[Character], time: Stamp) -> list[CastSe
     ]
 
 
-def _history_material(s: Session, row: CharacterHistory, time: Stamp) -> CharacterHistoryMaterial:
-    return CharacterHistoryMaterial(start=row.start, kind=row.kind, description=row.description,
-                                    knowers=knowers_at(s, row.knowers, time))
-
-
-def _skill_history_material(s: Session, row: CharacterSkillHistory, time: Stamp) -> HistoryMaterial:
-    return HistoryMaterial(start=row.start, description=row.description, knowers=knowers_at(s, row.knowers, time))
-
-
 def secrets_at(s: Session, character: Character, time: Stamp) -> CharacterSecrets:
-    skill_rows = [(skill, skills.rows_at(skill, time)) for skill in skills.techniques_of(s, character.id)]
+    history_rows = rows_at(character, time)
+    skill_rows = [(skill, rows) for skill in skills.techniques_of(s, character.id) if (rows := skills.rows_at(skill, time))]
+    names = knower_names(s, [row.knowers for row in [*history_rows, *(row for _, rows in skill_rows for row in rows)]])
     return CharacterSecrets(
-        histories=[_history_material(s, row, time) for row in rows_at(character, time)],
+        histories=[CharacterHistoryMaterial(start=row.start, kind=row.kind, description=row.description,
+                                            knowers=knowers_at(names, row.knowers, time)) for row in history_rows],
         outfit=skills.outfit_at(s, character, time),
-        skills=[CharacterSkillMaterial(name=skill.name, text=skill.text,
-                                       histories=[_skill_history_material(s, row, time) for row in rows])
-                for skill, rows in skill_rows if rows],
+        skills=[CharacterSkillMaterial(name=skill.name, text=skill.text, histories=[
+            HistoryMaterial(start=row.start, description=row.description, knowers=knowers_at(names, row.knowers, time))
+            for row in rows]) for skill, rows in skill_rows],
     )
 
 

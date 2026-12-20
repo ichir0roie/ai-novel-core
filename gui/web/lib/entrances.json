@@ -226,7 +226,7 @@
       "id": "character.commit_character_skill.CommitCharacterSkill",
       "area": "character",
       "name": "CommitCharacterSkill",
-      "doc": "人物にスキルを足す。本文は作者だけが読むので、確定のあとに AI を回さない。",
+      "doc": "人物にスキルを足す。本文は人物役にも AI の生成にも渡さないので、確定のあとに AI を回さない。",
       "params": [
         {
           "name": "skill",
@@ -623,7 +623,7 @@
       "id": "character.read_known_ideas.ReadKnownIdeas",
       "area": "character",
       "name": "ReadKnownIdeas",
-      "doc": "人物役が、手番の要求に出た語を、自分の知っているアイデアから引く。語ごとに、本質の名前か知っている呼び名の当たる",
+      "doc": "人物役が、手番の要求に出た語を、自分の知っているアイデアから引く。語ごとに、知っている呼び名が語と同じ",
       "params": [
         {
           "name": "character_id",
@@ -1515,7 +1515,7 @@
       "id": "idea.commit_idea.CommitIdea",
       "area": "idea",
       "name": "CommitIdea",
-      "doc": "アイデアを足す。本文は作者だけが読むので、確定のあとに AI(事実確認・ミームの抜き出し)を回さない。",
+      "doc": "アイデアを足す。本文は人物役にも AI の生成にも渡さないので、確定のあとに AI(事実確認・ミームの抜き出し)を回さない。",
       "params": [
         {
           "name": "idea",

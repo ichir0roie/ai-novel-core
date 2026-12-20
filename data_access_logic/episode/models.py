@@ -141,7 +141,7 @@ class EpisodeBrief(Material):
     ideas: list[WholeIdeaMaterial]
     # 古い順
     location_events: list[EventMaterial]
-    # 作者が指した出来事(`episode_event`)。出来事の時刻の順
+    # 話のために指した出来事(`episode_event`)。出来事の時刻の順
     event_links: list[BriefEventLink]
     # 書き方の決まり(世界ごとの文体 `style_preference` と作品・話の指示)
     guide: str

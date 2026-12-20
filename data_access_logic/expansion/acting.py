@@ -360,7 +360,7 @@ def known_people(s: Session, form: KnownPeopleForm) -> KnownPeople:
 
 
 def _housemate_ids(s: Session, character: Character, time: Stamp) -> list[int]:
-    """同じ住まいに住む人物。関係の行が無くても、一つ屋根の下に住む相手の名前は知っている(関係の行は作者が足しそびれることがある)。"""
+    """同じ住まいに住む人物。関係の行が無くても、一つ屋根の下に住む相手の名前は知っている(関係の行は足しそびれることがある)。"""
     home_id = _current_location_id(character, time)
     if home_id is None:
         return []
@@ -528,7 +528,7 @@ def _arc_plot(plot: Plot) -> ArcPlot:
 
 
 def parent_arc(s: Session, plot_id: int, time: Stamp) -> ParentArc:
-    """作者が置いたプロットと、その先祖(一番上まで)と、そのプロットの子のうちその日の前・後に近いものを上限まで。"""
+    """置かれたプロットと、その先祖(一番上まで)と、そのプロットの子のうちその日の前・後に近いものを上限まで。"""
     # 近い先祖から上限まで。親がいくつもあれば、いくつもの流れを早い順に並べる
     nearest = plot_chain(s, plot_id)[:constants.ACT_ARC_DEPTH_LIMIT]
     chain = [_arc_plot(plot) for plot in sorted(nearest, key=start_order)]
@@ -543,7 +543,7 @@ def parent_arc(s: Session, plot_id: int, time: Stamp) -> ParentArc:
 
 
 def day_material(s: Session, form: DayMaterialForm) -> DayMaterial:
-    """一日を記録する段の材料。影響の枠・居合わせた人物の思い・住まいを移せる先・作者が置いた筋と前後の話。"""
+    """一日を記録する段の材料。影響の枠・居合わせた人物の思い・住まいを移せる先・置かれた筋と前後の話。"""
     actor = common_query.get_row(s, Character, form.actor_id)
     participants = [s.get_one(Character, id_) for id_ in dict.fromkeys(form.participant_ids) if id_ != actor.id]
     people = [actor, *participants]

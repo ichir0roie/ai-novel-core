@@ -239,7 +239,7 @@ def test_named_keeps_the_authors_name():
     draft = named(ai, random.Random(0), _name_material(["ジャコモ"], hint_name="ジャコモ"), True)
 
     assert draft is not None and draft.name == "ジャコモ"
-    # 作者の名を通すときは意味を選ばない
+    # 渡された名を通すときは意味を選ばない
     assert [output for output, _ in ai.prompts] == [PersonNameCandidates]
 
 

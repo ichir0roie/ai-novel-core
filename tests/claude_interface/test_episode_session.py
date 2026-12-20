@@ -65,7 +65,7 @@ def _histories(person: dict) -> list[str]:
 
 
 def _set_plot(world, plot_text: str) -> None:
-    """作者が画面でプロットを書いたことにする。"""
+    """画面でプロットを書いたことにする。"""
     with get_env_session() as s:
         plot = s.get_one(Episode, world.episode_id).plot
         assert plot is not None
@@ -306,7 +306,7 @@ def test_read_knowledge_idea_history_only_by_knowers(shown, world, mock_ai):
 
     # 場所の空いた(どこでも効く)行でも、知る相手だけが知る
     def names(character_id: int) -> list[str]:
-        [word] = shown(ReadKnownIdeas(episode_id=world.episode_id, character_id=character_id, words=["里の暦"]))
+        [word] = shown(ReadKnownIdeas(episode_id=world.episode_id, character_id=character_id, words=["古い数え方"]))
         return _known_names(word["知っているアイデア"])
     assert "古い数え方" in names(taro)
     assert "古い数え方" not in names(hanako)
@@ -375,13 +375,29 @@ def test_read_known_ideas(shown, world, mock_ai):
     result = shown(ReadKnownIdeas(episode_id=world.episode_id, character_id=taro,
                                   words=["塩の浜の小屋", "テスト塩", "テスト泥鰻", "塩の浜の小屋"]))
 
-    # 語が名前の一部か、名前が語の一部なら当たる。知らない語(知る相手に入っていない)は空。同じ語は一度だけ
+    # 呼び名が語の一部か、語が呼び名の一部なら当たる。本質の名前(「テスト塩田」)では当てない(人物はその名を知らない)。
+    # 知らない語(知る相手に入っていない)は空。同じ語は一度だけ
     assert [word["語"] for word in result] == ["塩の浜の小屋", "テスト塩", "テスト泥鰻"]
     assert result[0]["知っているアイデア"] == [
         {"種別": "施設", "知っている呼び名": [{"呼び名": "塩の浜", "受け止め方": "都の南の浜"}]}]
-    assert "塩の浜" in _known_names(result[1]["知っているアイデア"])
+    assert "塩の浜" not in _known_names(result[1]["知っているアイデア"])
     assert result[2]["知っているアイデア"] == []
     assert "塩を作る浜" not in str(result)
+
+
+def test_read_known_ideas_prefers_a_called_name_equal_to_the_word(shown, world, mock_ai):
+    taro, _ = world.character_ids
+    shown(CommitIdea(IdeaCreateForm(name="テスト網小屋の本質", kind="施設", text="網を繕う小屋", histories=[
+        IdeaHistoryRow(location_id=world.location_id, start="1150/01/01", name="テスト網小屋", detail="浜の小屋",
+                       knowers=[KnowerRow(knower_id=taro)])])))
+    shown(CommitIdea(IdeaCreateForm(name="テスト網小屋の組の本質", kind="組織", text="小屋に集まる組", histories=[
+        IdeaHistoryRow(location_id=world.location_id, start="1150/01/01", name="テスト網小屋の組", detail="浜の組",
+                       knowers=[KnowerRow(knower_id=taro)])])))
+
+    [word] = shown(ReadKnownIdeas(episode_id=world.episode_id, character_id=taro, words=["テスト網小屋"]))
+
+    # 呼び名が語と同じアイデアがあれば、語を含むだけの呼び名(「テスト網小屋の組」)は返さない
+    assert _known_names(word["知っているアイデア"]) == ["テスト網小屋"]
 
 
 def test_add_ideas(shown, world):
@@ -499,7 +515,7 @@ def _secrets(shown, world) -> None:
         IdeaHistoryRow(start="1300/01/01", name="先の呼び名")])))
 
 
-# 作者の目で読む材料には、来歴・履歴を知る相手に関わらずすべて渡し、知る相手が人物に限られた行には、
+# 語り部の材料には、来歴・履歴を知る相手に関わらずすべて渡し、知る相手が人物に限られた行には、
 # 話の時刻までに知った人物を「秘密」として添える。話の時刻より後に始まる来歴・履歴と、後で知る相手は出さない
 HANAKO_HISTORIES = [
     # 今ある行を書き換えた行なので、知る相手は今のまま(無い)

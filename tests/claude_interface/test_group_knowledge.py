@@ -12,8 +12,10 @@ from data_access_logic.social_group.commit_social_group_member import CommitSoci
 from data_access_logic.social_group.commit_social_group_norm import CommitSocialGroupNorm
 from data_access_logic.social_group.commit_social_group_tie import CommitSocialGroupTie
 from data_access_logic.social_group.list_social_groups import ListSocialGroups
+from data_access_logic.social_group.commit_social_group_view import CommitSocialGroupView
 from data_access_logic.social_group.form import (
     SocialGroupCreateForm, SocialGroupMemberCreateForm, SocialGroupNormCreateForm, SocialGroupTieCreateForm,
+    SocialGroupViewCreateForm,
 )
 from data_access_logic.social_group.membership import ALWAYS, NEVER, UNLESS_REASON, compliance
 from data_access_logic.social_group.record import (
@@ -197,3 +199,22 @@ def test_apply_outcomes_turns_learned_group_names_into_views(shown, world):
     assert not any("テスト夜" in line for line in result["skipped"])
     faces = {face["名前"]: face for face in shown(ReadKnowledge(character_id=taro, time="1200/04/02"))["知っている群れ(外から)"]}
     assert faces["テスト夜の番"]["間柄"] == "話で知った"
+
+
+def test_apply_outcomes_renames_a_group_known_by_another_name(shown, world):
+    taro, _ = world.character_ids
+    shadow = _group(shown, "テスト呼び名替えの組", story_id=world.story_id, public_name="テスト呼び名替えの表の名",
+                    text="裏の組")
+    shown(CommitSocialGroupView(SocialGroupViewCreateForm(
+        character_id=taro, social_group_id=shadow["id"], called="テスト呼び名替えの前の名", relation="噂に聞く",
+        text="波止場裏で人を助けている", start="1190/01/01")))
+
+    result = shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=[
+        CharacterOutcome(character_id=taro, learned=["テスト呼び名替えの組"])]))
+
+    # 別の呼び名で知っていた群れは、話の時刻から本当の名で知り(表の名でなく)、見方の間柄と姿はそのまま続く。話の前は前の呼び名のまま
+    assert result["learned"] == ["テスト太郎: テスト呼び名替えの組(群れ)"]
+    after = {face["名前"]: face for face in shown(ReadKnowledge(character_id=taro, time="1200/04/02"))["知っている群れ(外から)"]}
+    assert after["テスト呼び名替えの組"]["間柄"] == "噂に聞く"
+    before = {face["名前"] for face in shown(ReadKnowledge(character_id=taro, time="1195/01/01"))["知っている群れ(外から)"]}
+    assert before == {"テスト呼び名替えの前の名"}

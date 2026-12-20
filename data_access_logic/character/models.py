@@ -20,7 +20,7 @@ class CharacterBase(Material):
 
 
 class CharacterWholeBase(CharacterBase):
-    """作者の目で人物を書くときに渡す、本文のすべての列。"""
+    """知る相手に関わらず渡す、本文のすべての列。"""
 
     appearance: str | None = None
     meme: str | None = None
@@ -121,7 +121,7 @@ class CharacterAt(Material):
 
 
 class HistoryMaterial(Material):
-    """作者の目で読むスキルの来歴の行。"""
+    """知る相手に関わらず読むスキルの来歴の行。"""
 
     start: Timestamp | None = None
     description: str
@@ -130,17 +130,17 @@ class HistoryMaterial(Material):
 
 
 class CharacterHistoryMaterial(HistoryMaterial):
-    """作者の目で読む人物の来歴の行。"""
+    """知る相手に関わらず読む人物の来歴の行。"""
 
     # 持ち物・記憶・隠し事など。空なら起きた出来事
     kind: str | None = None
 
 
 class CharacterSkillMaterial(Material):
-    """作者の目で読むスキル。"""
+    """知る相手に関わらず読むスキル。"""
 
     name: str
-    # スキルの本質。作者だけが読む
+    # スキルの本質。人物役には渡さない
     text: str
     # その時刻までに起きた来歴(`skills.rows_at`)。知る相手に関わらずすべて
     histories: list[HistoryMaterial]
@@ -200,7 +200,7 @@ class CastCandidate(CharacterAt):
 
 
 class NuanceLine(Material):
-    """その時刻に効いている癖・思い込みの行。作者の目(出来事・一日を記録する段)に、増減で指せるよう id つきで渡す。"""
+    """その時刻に効いている癖・思い込みの行。出来事・一日を記録する段に、増減で指せるよう id つきで渡す。"""
 
     id: int
     kind: str

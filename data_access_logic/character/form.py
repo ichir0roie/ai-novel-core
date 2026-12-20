@@ -13,7 +13,7 @@ from db.schema import CHARACTER_KIND_PERSON, NuanceKind, PersonalityLevel
 
 
 class CharacterParameterForm(Draft):
-    """作者が決めた性別・体格・口調・性格など。空の欄は、人物の生成で AI がミームと人物像から決める。"""
+    """決まっている性別・体格・口調・性格など。空の欄は、人物の生成で AI がミームと人物像から決める。"""
 
     family_name: str | None = None
     sex: str | None = None
@@ -172,7 +172,7 @@ class CharacterSkillCreateForm(Form):
     name: str = Field(min_length=1)
     # 「装い」なら身に着けている物(見た人に知れる)。空なら技・術・技能
     kind: str | None = None
-    # スキルの本質(何ができるか・仕組み・限界)。作者だけが読む
+    # スキルの本質(何ができるか・仕組み・限界)。人物役には渡さない
     text: str = ""
     # スキルの来歴(起きた年ごとの行)
     histories: list[CharacterSkillHistoryRow] = []

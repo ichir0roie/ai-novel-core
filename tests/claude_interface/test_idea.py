@@ -35,7 +35,7 @@ def test_check_facts(shown, world, mock_ai, monkeypatch):
 
 
 def test_check_facts_skips_ideas():
-    # アイデアの本文は作者だけが読むので、AI に検めさせない
+    # アイデアの本文は人物には渡さないので、AI に検めさせない
     with pytest.raises(ValueError, match="table"):
         CheckFacts(table="idea")
 
@@ -52,7 +52,7 @@ def test_commit_idea(shown, world, mock_ai):
     assert [{key: value for key, value in row.items() if key != "id"} for row in result["histories"]] == [
         {"location_id": world.location_id, "start": "1195/01/01 00:00:00", "end": "1250/01/01 00:00:00",
          "name": "空舟", "detail": "都の俗称", "knowers": []}]
-    # 本文は作者だけが読むので、確定のあとに AI を回さない
+    # 本文は人物には渡さないので、確定のあとに AI を回さない
     assert not mock_ai.calls
 
 
@@ -137,6 +137,37 @@ def test_search_ideas(shown, world):
     found = {idea["id"]: idea for idea in result}
     assert world.idea_id in found
     assert found[world.idea_id]["called"] == "テスト術"
+
+
+def test_search_ideas_uses_only_the_idea_named_by_the_word(shown, world):
+    # 名前・呼び名が語と同じアイデアがあれば、語を含むだけのアイデア(「〇〇の掟」)は返さない
+    word = f"テスト直の名{uuid.uuid4().hex[:6]}"
+    with get_env_session() as s:
+        exact = Idea(name=word, kind="組織", text="直の当たり",
+                     histories=[IdeaHistory(location_id=world.location_id, name=word, start="1150/01/01")])
+        partial = Idea(name=f"{word}の掟", kind="制度", text="語を含むだけ",
+                       histories=[IdeaHistory(location_id=world.location_id, name=f"{word}の掟", start="1150/01/01")])
+        s.add_all([exact, partial])
+        s.commit()
+        exact_id, partial_id = exact.id, partial.id
+
+    found = {idea["id"] for idea in shown(SearchIdeas(keywords=[IdeaDraft(keyword=word, kind="組織")],
+                                                      location_id=world.location_id, time="1200/04/01"))}
+
+    assert exact_id in found and partial_id not in found
+
+
+def test_search_ideas_skips_ideas_named_after_a_group(shown, world):
+    # 語が群れの名前なら、それが直接の当たりなので、名前を含むだけのアイデアは返さない
+    name = f"テスト堂{uuid.uuid4().hex[:6]}"
+    with get_env_session() as s:
+        s.add(SocialGroup(name=name, kind="組"))
+        s.add(Idea(name=f"{name}の頭", kind="身分", text="組の頭",
+                   histories=[IdeaHistory(location_id=world.location_id, name=f"{name}の頭", start="1150/01/01")]))
+        s.commit()
+
+    assert shown(SearchIdeas(keywords=[IdeaDraft(keyword=name, kind="組織")], location_id=world.location_id,
+                             time="1200/04/01")) == []
 
 
 def test_update_idea(shown, world):

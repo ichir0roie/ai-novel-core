@@ -166,7 +166,7 @@ class CharacterSkillRecord(Material):
     kind: str | None = None
     # すべての来歴の行。話・人物役に渡すときは、その時刻までに起きた行だけに絞る(`skills.rows_at`)
     histories: list[CharacterSkillHistoryRow]
-    # スキルの本質。作者だけが読む
+    # スキルの本質。人物役には渡さない
     text: str
 
 
@@ -251,7 +251,7 @@ class CharacterSkillHistoryEntry(Material):
 
 
 class CharacterSkillEntry(Material):
-    """知る相手を直すために読む、スキルとその来歴の行(`ReadKnowableRows`)。スキルの本文は作者だけが読むので持たない。"""
+    """知る相手を直すために読む、スキルとその来歴の行(`ReadKnowableRows`)。スキルの本文は誰も知らないので持たない。"""
 
     id: int
     name: str

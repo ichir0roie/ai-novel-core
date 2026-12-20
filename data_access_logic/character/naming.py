@@ -52,7 +52,7 @@ _PERSON_SYSTEM = """\
 名字は、「名字の意味」が null でなければ同じ手順でその意味から作り、null なら出身地・身分・家業・参考文化から決める。「決まっている名字」が null でなければ、どの候補の名字もその値にする。
 名前の候補を、渡す数だけ出す。同じ名の言い換えや綴りの違いだけの候補を並べない。
 「同じ場所にいる人物・対象の名」と、同じ名・似た響きの名にしない。
-作者が付けたい名を渡したときは、一つ目にその名かその近い響きを置く。"""
+「付けたい名」を渡したときは、一つ目にその名かその近い響きを置く。"""
 
 _THING_SYSTEM = """\
 内容が決まっている人物以外の対象(国・組織・集団・物など)1件に、名前の候補を、渡す数だけ付ける。
@@ -145,7 +145,7 @@ def _narrowed[Draft: PersonNameDraft | NameDraft](
 
 def named(ai: AIClient, rng: random.Random, material: CharacterNameMaterialSerialized,
           person: bool) -> PersonNameDraft | NameDraft | None:
-    """候補が得られなければ None。作者が付けたい名を渡したときは、意味を選ばず一つ目の候補(その名か近い響き)にする。"""
+    """候補が得られなければ None。付けたい名を渡したときは、意味を選ばず一つ目の候補(その名か近い響き)にする。"""
     meanings = drawn_meanings(ai, rng, material) if person and not material.hint_name else None
     drafts = ai.generate(
         "\n".join([material.model_dump_json(indent=2),
@@ -158,7 +158,7 @@ def named(ai: AIClient, rng: random.Random, material: CharacterNameMaterialSeria
         return None
     unique = list({draft.name: draft for draft in drafts.candidates}.values())
     if material.hint_name:
-        # 作者が決めた名は、同じ場所の名と重なっても作者の意図を通す
+        # 渡された名は、同じ場所の名と重なってもそのまま通す
         return unique[0]
     avoided = set(material.avoided_names)
     fresh = [draft for draft in unique if draft.name not in avoided]

@@ -21,8 +21,7 @@ class PlotTextVersion(Material):
 
 
 class ReadPlotTextHistory(SessionEntrypoint):
-    """プロットの文の履歴を、新しい順に `version_count` 件読む。一件は、直す前の文と、それを直した時刻。今の文は含まない。
-    Claude がプロットを整理して書き戻す前の、作者の書いたままの文もここで読める。"""
+    """プロットの文の履歴を、新しい順に `version_count` 件読む。一件は、直す前の文と、それを直した時刻。今の文は含まない。"""
 
     def __init__(self, plot_id: int, version_count: int = 3):
         self.plot_id = plot_id

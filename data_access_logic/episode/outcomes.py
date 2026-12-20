@@ -222,7 +222,7 @@ def _learn_group(s: Session, character: Character, name: str, story_ids: list[in
                  applied: AppliedOutcomes) -> bool:
     """アイデアに当たらない語が、作品の道筋にあって話の時刻に続いている群れの名前か表の名に一つだけ当たれば、その人物が
     外から知った群れとして見方の行(`social_group_view`)を足す。人物役は群れを所属と見方の行でしか知らないので、来歴の
-    文に書いただけでは次の話で知らない群れになる。もう属している・見方の行が続いているなら足さない。"""
+    文に書いただけでは次の話で知らない群れになる。もう属している・同じ名で知る見方の行が続いているなら足さない。"""
     wanted = normalized(name)
     groups = [group for group in s.scalars(select(SocialGroup).where(
         or_(SocialGroup.story_id.is_(None), SocialGroup.story_id.in_(story_ids)), alive_at(SocialGroup, time))).all()
@@ -230,15 +230,23 @@ def _learn_group(s: Session, character: Character, name: str, story_ids: list[in
     if len(groups) != 1:
         return False
     group = groups[0]
-    known = {row.group_id for row in membership.memberships_of(s, character.id, time)}
-    viewing = s.scalar(select(SocialGroupView.id).where(
+    if group.id in {row.group_id for row in membership.memberships_of(s, character.id, time)}:
+        return True
+    # 呼び名が空なら表の名(無ければ名前)で知ることになるので、空にするのはそれと同じ名で知ったときだけ
+    called = None if wanted == normalized(group.public_name or group.name) else name
+    viewing = s.scalar(select(SocialGroupView).where(
         SocialGroupView.character_id == character.id, SocialGroupView.social_group_id == group.id,
         alive_at(SocialGroupView, time)))
-    if group.id not in known and viewing is None:
-        CommitSocialGroupView(SocialGroupViewCreateForm(
-            character_id=character.id, social_group_id=group.id, relation="話で知った", start=time,
-            called=None if wanted in (normalized(group.name), normalized(group.public_name or "")) else name)).execute(s)
-        applied.learned.append(f"{character.name}: {name}(群れ)")
+    if viewing is not None and normalized(viewing.called or group.public_name or group.name) == wanted:
+        return True
+    # 別の呼び名で知っていた群れは、見方を保ったまま呼び名だけを話の時刻で替える(前の話を演じ直す人物役には前の呼び名が渡る)
+    if viewing is not None:
+        viewing.end = time
+    CommitSocialGroupView(SocialGroupViewCreateForm(
+        character_id=character.id, social_group_id=group.id, start=time, called=called,
+        relation="話で知った" if viewing is None else viewing.relation,
+        text=None if viewing is None else viewing.text)).execute(s)
+    applied.learned.append(f"{character.name}: {name}(群れ)")
     return True
 
 

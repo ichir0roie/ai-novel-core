@@ -1,8 +1,9 @@
 """本文・来歴を知る相手の行(`db/schema.py` の `KnowerMixin`)。入口の引数とレスポンスの両方に使う。"""
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Annotated
 
 from pydantic import ConfigDict
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_access_logic.material import Form, Material, Named, References, Timestamp
@@ -27,12 +28,20 @@ class KnowerMaterial(Material):
     start: Timestamp | None = None
 
 
-def knowers_at(s: Session, knowers: Sequence[KnowerMixin], time: Stamp) -> list[KnowerMaterial]:
-    """その時刻までに知った相手。先に知る相手を書き足しても、それより前の話には出ない。
+def knower_names(s: Session, knower_lists: Iterable[Sequence[KnowerMixin]]) -> dict[int, str | None]:
+    """知る人物の id と名前。材料一つぶんの行の知る相手をまとめて一つの問いで引く(行ごとに引くと、材料一つで数百の問いになる)。
 
-    知る人物は知られる人物自身のことが多く、リレーションで読むと populate_existing で読み直した人物の子の行が
-    読んでいないことに戻るので、`s.get` で引く。"""
-    return [KnowerMaterial(knower=s.get_one(Character, knower.knower_id), start=knower.start)
+    id と名前だけを列で引く。人物の行として読むと、selectin の子の行(来歴・居場所など)まで一人ごとに読む。
+    リレーションで読むと populate_existing で読み直した人物の子の行が読んでいないことに戻る。"""
+    ids = {knower.knower_id for knowers in knower_lists for knower in knowers}
+    if not ids:
+        return {}
+    return dict(s.execute(select(Character.id, Character.name).where(Character.id.in_(ids))).all())
+
+
+def knowers_at(names: dict[int, str | None], knowers: Sequence[KnowerMixin], time: Stamp) -> list[KnowerMaterial]:
+    """その時刻までに知った相手。先に知る相手を書き足しても、それより前の話には出ない。`names` は `knower_names` で引いたもの。"""
+    return [KnowerMaterial(knower=Named(id=knower.knower_id, name=names[knower.knower_id]), start=knower.start)
             for knower in knowers if knower.start is None or knower.start <= time]
 
 

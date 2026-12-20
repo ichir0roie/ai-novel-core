@@ -2,7 +2,7 @@
 """人物モード(`SimulateDay`)を試す世界を、テスト用の db に factory_boy で一回で作る。
 
 エリア(詳細でない町)・その下の詳細の場所・そこに住む人物(年齢・口調・欲の段・行動力)・人物どうしの関係・モチベーション・
-前の日までの一日の記録・作者の予定を、パターン(`PATTERNS`)か `WorldSpec` で渡して作り、作った行の id を返す。
+前の日までの一日の記録・予定を、パターン(`PATTERNS`)か `WorldSpec` で渡して作り、作った行の id を返す。
 
     .venv/bin/python -m tool.test.day_world --pattern basic        # 作って id を JSON で出す
     .venv/bin/python -m tool.test.day_world --list                 # パターンの一覧
@@ -68,7 +68,7 @@ class PersonSpec:
 
 @dataclass
 class FixedSpec:
-    """作者の予定(出来事)。`people` は人物の番号、`place` は `_PLACES` の番号。"""
+    """予定(出来事)。`people` は人物の番号、`place` は `_PLACES` の番号。"""
 
     name: str
     text: str

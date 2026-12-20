@@ -56,13 +56,13 @@ _ELEMENTS_SYSTEM = """\
 # 人物・対象のどちらを作るときにも足す、材料の読み方と出力の決まり
 _CREATION_NOTE = f"""\
 「決まっている」の値が null でなければ、その値をそのまま使う。
-「作者の指定」と「登場する話のプロット」の役どころは核にする。
+「指定」と「登場する話のプロット」の役どころは核にする。
 「体現する要素」を渡したときは、それをこの一件の核にする。
-「既にいる人物・対象」と、立場・能力・関係を重ねない。ただし作者の指定・プロットが求める立場はそのまま使う。
+「既にいる人物・対象」と、立場・能力・関係を重ねない。ただし指定・プロットが求める立場はそのまま使う。
 「この時刻より後に始まる設定(まだ無い)」に当たる立場・仕事・組織・技術・出来事は、まだ世に無いものとして、どこにも出さない。
 説明・来歴・行動原理には、現在の時刻までのことだけを書く。
 この一件の現在の住まい・仕事場・拠点は、「出身」の場所かその中に置く。
-「登場する話のプロット」を渡したときは、この一件がその話で、作者の指定の役どころを果たせる年齢・立場にし、来歴にプロットと食い違う出来事・プロットでこれから起きる出来事を書かない。
+「登場する話のプロット」を渡したときは、この一件がその話で、指定の役どころを果たせる年齢・立場にし、来歴にプロットと食い違う出来事・プロットでこれから起きる出来事を書かない。
 「行動原理(ミーム)」を渡したときは、振られた古今表裏(渡す凡例のとおり)を変えずに、ミームどうしの関係を principle に書く。ミームの文面を書き写さない。
 説明の中でこの一件を指すときは、名前を書かず必ず「{NAME_PLACEHOLDER}」と書く。
 
@@ -151,7 +151,7 @@ def _birth_material(
     parameters: CharacterParameterForm | None, name: str | None, kind: str | None, age: int | None,
     hint_name: str | None, hint_text: str | None, plot_text: str | None, elements: list[str] | None, draw_memes: bool,
 ) -> CharacterBirthMaterialSerialized:
-    """`elements` を省けば、要るときにその場で筋書きから抜き出す。作者の指定かプロットがあれば、要素は使わない。"""
+    """`elements` を省けば、要るときにその場で筋書きから抜き出す。指定かプロットがあれば、要素は使わない。"""
     element = None
     if not hint_text and not plot_text:
         candidates = story_elements(ai, sources, time) if elements is None else elements
@@ -200,7 +200,7 @@ def _history(items: Sequence[HistoryItemDraft], born_year: int, age: int) -> lis
     for item in sorted(items, key=lambda item: item.age):
         if item.text.strip() and item.age <= age:
             by_year.setdefault(born_year + item.age, []).append(item.text.strip())
-    # 知る相手を渡さないので、本人だけが知る行になる(AI の書いた節目には秘密が混じりうる。広めるなら作者が知る相手を足す)
+    # 知る相手を渡さないので、本人だけが知る行になる(節目には秘密が混じりうる。広めるなら知る相手を足す)
     return [CharacterHistoryRow(start=Stamp(year), description="\n".join(texts)) for year, texts in by_year.items()]
 
 
@@ -220,7 +220,7 @@ def _writing(fixed: Reconciled, memes: list[DrawnMeme], time: Stamp, age: int, n
 
 
 def _decided_parameters(content: PersonContentDraft, fixed: CharacterParameterForm) -> CharacterParameterValues:
-    """AI が決めた年齢以外の値に、作者が決めた値を重ねる(作者の値が勝つ)。"""
+    """AI が決めた年齢以外の値に、決まっている値を重ねる(決まっている値が勝つ)。"""
     parameters = CharacterParameterValues(
         sex=content.sex or None, height=round(content.height, 1), build=content.build or None,
         first_person=content.first_person or None, second_person=content.second_person or None,
@@ -239,7 +239,7 @@ def character_content(
     ai: AIClient, rng: random.Random, sources: BirthSources, time: Stamp, person: bool, form: CharacterForm | None,
     plot_text: str | None = None, elements: list[str] | None = None,
 ) -> CharacterContent | None:
-    """`form` は作者の下書き(GUI の欄の値)。名前・説明は核として AI に渡し、性格・口調・種別・生年は決まった値として使う。
+    """`form` は下書き(GUI の欄の値)。名前・説明は核として AI に渡し、性格・口調・種別・生年は決まった値として使う。
     `plot_text` はこの人物を登場させる話のプロット。生年が決まっていなければ、その役どころに合う年齢を AI に決めさせる。
     `elements` は筋書きから抜き出した立場(`story_elements`。省けば要るときに抜き出す)。中身が得られなければ None。"""
     fixed = form.parameters[0] if form and form.parameters else CharacterParameterForm()
@@ -314,7 +314,7 @@ def character_creation(
         main_character=bool(form and form.main_character),
         parameters=parameters,
         birth=Stamp(material.time.year - decided.age),
-        # 死は先の出来事なので、作者が主要人物に決めて渡したときだけ持たせる(サブキャラクターには持たせない)
+        # 死は先の出来事なので、主要人物に決めて渡したときだけ持たせる(サブキャラクターには持たせない)
         end=form.end if form and form.main_character else None,
         born_location_id=born_location_id,
     )
@@ -353,7 +353,7 @@ def completion_target(s: Session, character_id: int) -> CompletionTarget:
     if time is None:
         raise ValueError("time が決められない(世界にまだ出来事が無く、record.start も空)")
     person = record.kind == CHARACTER_KIND_PERSON
-    # 芯のほかに作者が書いた列は、核として渡す(ミーム・行動原理は引き直さずにそのまま残す)
+    # 芯のほかに埋まっている列は、核として渡す(ミーム・行動原理は引き直さずにそのまま残す)
     written = [f"{label}: {value.strip()}" for label, value in (
         ("外見", record.appearance), ("ミーム", record.meme), ("行動原理", record.principle), ("筋書き", record.plot))
         if value and value.strip()]
@@ -370,7 +370,7 @@ def completion_target(s: Session, character_id: int) -> CompletionTarget:
 def completion_content(
     ai: AIClient, rng: random.Random, target: CompletionTarget, sources: BirthSources,
 ) -> tuple[CharacterBirthMaterialSerialized, PersonContentDraft | NonPersonContentDraft]:
-    """決まっている名前・属性・出自と、作者が書いた外見・ミーム・行動原理・筋書きを核に、説明と来歴だけを AI に書かせる。"""
+    """決まっている名前・属性・出自と、埋まっている外見・ミーム・行動原理・筋書きを核に、説明と来歴だけを AI に書かせる。"""
     material = _birth_material(
         ai, rng, sources, target.time, target.person,
         None if target.parameters is None else CharacterParameterForm.model_validate(target.parameters, from_attributes=True),

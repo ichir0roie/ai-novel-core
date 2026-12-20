@@ -13,7 +13,7 @@
 
 跡の由来は来歴の節目に置く。人目に見える跡は、装いの物(種別「装い」のスキル)の一つにし、行は跡を負った年から始める。
 服に隠れる跡は装いにしない。どの跡も、どこにどう残ったかを来歴の節目に書き添える。装いは身に着けている物ごとに一つの装いの物にし、
-物ごとの由来をスキルの本文(作者だけが読む)に置く。
+物ごとの由来をスキルの本文(人物役には渡さない)に置く。
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ _ORIGIN_SYSTEM = f"""\
 由来の種類は渡す一覧から選ぶ。同じ出来事を二度挙げない。
 event には、いつ・どこで何が起き、相手・得物・道具が何で、どう手当てしたか(しなかったか)を1〜2文で書く。体のどこを傷めたか・どんな跡が残ったかは書かない(部位と形はあとで別に決める)。
 leaves_mark は、その出来事の跡が今も見て・触って分かる形で体に残るなら true、癒えて残らないなら false。
-「作者の指定」に跡が書かれていれば、それを由来の候補に入れる。
+「指定」に跡が書かれていれば、それを由来の候補に入れる。
 {_PLACEHOLDER_NOTE}
 
 {TIME_NOTE}"""
@@ -55,7 +55,7 @@ _FEATURE_SYSTEM = f"""\
 形は渡す一覧から選ぶ。
 covered は、その部位がふだんの服に隠れるなら true。
 look には、今その跡がどう見えるか(大きさ・色・形・引きつれ・動きへの障り)を、出来事と部位から来る具体で1文に書く。
-「作者の指定」に跡の部位・形が書かれていれば、それに従う。
+「指定」に跡の部位・形が書かれていれば、それに従う。
 {_PLACEHOLDER_NOTE}
 
 {TIME_NOTE}"""
@@ -68,7 +68,7 @@ _OUTFIT_SYSTEM = f"""\
 items には、身に着けている物・人目に見える持ち物を、物ごとに一つずつ(髪の結い方・外套・腰の剣を一つにまとめない)書く。ふだんの服(上着・履き物など)を一つ以上入れる。
 物ごとの origin には、その物がどこから来たか(土地の慣わし・生業・来歴のどの出来事・誰から得たか)を1文で書く。
 体に残る跡そのものは書かない(跡に合わせた身なりは書いてよい)。人に隠している物・印は書かない。
-「作者の指定」に装いが書かれていれば、それに従う。
+「指定」に装いが書かれていれば、それに従う。
 {_PLACEHOLDER_NOTE}
 
 {TIME_NOTE}"""
@@ -83,7 +83,7 @@ class LooksMaterial(Material):
     text: str
     history: list[HistoryItemDraft]
     born_location: BirthLocationMaterial | None = None
-    # 作者が下書きに書いた説明。跡・装いが書かれていれば従う
+    # 下書きに書いた説明。跡・装いが書かれていれば従う
     hint_text: str | None = None
 
 
@@ -96,7 +96,7 @@ def _person_for_prompt(material: LooksMaterial) -> dict[str, Any]:
             "説明": material.text,
             "来歴": [{"歳": item.age, "内容": item.text} for item in material.history],
         },
-        "作者の指定": material.hint_text,
+        "指定": material.hint_text,
     }
 
 
@@ -237,7 +237,7 @@ class WornThing(BaseModel):
 
     name: str
     look: str
-    # 作者だけが読むスキルの本文に置く由来
+    # スキルの本文(人物役には渡さない)に置く由来
     origin: str
     # 身に着けた(跡を負った)歳。分からなければ None
     age: int | None = None
