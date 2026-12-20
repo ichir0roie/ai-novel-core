@@ -178,13 +178,14 @@ const CARD_CHROME = 2 * 6 + 2 + 4;
 
 /**
  * 札が行に取る最低の長さ(px)。名前を一行で出せる長さで、max より長い名前は省く。
- * 帯は期間の長さで描き、期間がこれより短い札は名前を帯の右へはみ出して出すので、行はこの長さだけ取っておく。
- * 話とプロットは一対一で、話の題はプロットの名前なので、話の付いたプロットも札の色を変えるだけで話の字は足さない
+ * 帯は期間の長さで描き、期間がこれより短い札は名前を帯の右へはみ出して出すので、行はこの長さだけ取っておく
  */
 function labelLength(id: string, name: string | null | undefined, max: number): number {
   return Math.min(max, Math.ceil(textWidth(`${id} `, true) + textWidth(name ?? "", false)) + CARD_CHROME) + 2 * TREE_MARGIN;
 }
-const plotMinLength = (plot: OverviewPlot) => labelLength(plotKey(plot.id), plot.name, PLOT_LABEL_MAX);
+/** プロットの札の id の字。話の題はプロットの名前なので題は足さず、話の id だけを並べる(`pl12,ep5`) */
+const plotLabelId = (plot: OverviewPlot) => (plot.episode_id === null ? plotKey(plot.id) : `${plotKey(plot.id)},ep${plot.episode_id}`);
+const plotMinLength = (plot: OverviewPlot) => labelLength(plotLabelId(plot), plot.name, PLOT_LABEL_MAX);
 const nodeMinLength = (node: Node) =>
   node.kind === "plot" ? plotMinLength(node.item) : labelLength(eventKey(node.item.id), node.item.name, EVENT_LABEL_MAX);
 // 札の置き場所。at は軸に沿った左端(px)、bar は描く帯の長さ(期間)、length は名前のはみ出しも含めて行に取る長さ、lane は上から数えた行
@@ -1319,7 +1320,7 @@ export default function OverviewPage() {
           </span>
           <span className="timeline-text" style={textStyle(shownBar, PLOT_LABEL_MAX)}>
             {startDate(dates.start)}
-            <span className="overview-id">pl{plot.id}</span>
+            <span className="overview-id">{plotLabelId(plot)}</span>
             {plot.name}
             {preview && target(preview.range)}
             {dropHint(plot.id)}
