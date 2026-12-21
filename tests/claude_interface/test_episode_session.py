@@ -873,8 +873,8 @@ def test_add_answer_and_clear_return_only_what_the_caller_lacks():
                      {"id": taro_turn["id"], "kind": "人物", "character": "テスト太郎"}]
     # 一手を入れると、語り部に返す一行が返る(人物役はそれをそのまま返す)
     assert _run("answer", episode=session.episode_id, record=taro_turn["id"],
-                beat=[["action", "見回す"], ["speech", "さて"]], aim=None) == {
-        "reply": f"終わった {taro_turn['id']}: 見回す「さて」"}
+                beat=[["action", "見回す"], ["speech", "さて"]], aim=None, to=None) == {
+        "reply": f"終わった {taro_turn['id']}: 見回す「さて」 → 語り部"}
     session.add({"witness_ids": [], "turns": [{"character_id": HANAKO, "range": "太郎が来た"}]})
     # 消した手番の人物を返すので、取り消しを送る人物役を読み直さずに分かる
     assert _run("clear", episode=session.episode_id, from_record=taro_turn["id"]) == {
@@ -1306,8 +1306,40 @@ def test_beats_and_the_reply():
     _, reply = session.answer(turn.id, beats, "引き留める")
 
     # 行動とセリフは起きた順に一続きで見せる
-    assert reply == f"終わった {turn.id}: 一歩出る「おい」手を伸ばしかけて止める「……待て」"
+    assert reply == f"終わった {turn.id}: 一歩出る「おい」手を伸ばしかけて止める「……待て」 → 語り部"
     assert [speech["speech"] for speech in session.speeches()] == ["おい", "……待て"]
+
+
+def test_a_move_aimed_at_someone_passes_the_turn_to_them():
+    session = _staged()
+    [taro_turn] = session.add({"witness_ids": [HANAKO, STRANGER], "turns": [
+        {"character_id": TARO, "range": "声をかける", "seen_as": "若い男"}]})
+    [stranger_turn] = session.add({"witness_ids": [TARO, HANAKO], "turns": [
+        {"character_id": STRANGER, "range": "見ている", "seen_as": "背の高い女"}]})
+    session.answer(taro_turn.id, [{"type": "action", "value": "会釈する"}], None)
+    # 名指した相手が、その場で見聞きしている相手の呼び名に無ければ断り、一手は入らない
+    with pytest.raises(ValueError, match="使える名前: 若い男・語り部"):
+        session.answer(stranger_turn.id, [{"type": "speech", "value": "どうも"}], None, to="花子")
+    assert session.load().records[-1].answer is None
+
+    # 一手を向けた相手の番の行が足され、見聞きする人物は一手を入れた人物とその場の人物になる
+    _, reply = session.answer(stranger_turn.id, [{"type": "speech", "value": "どうも"}], None, to="若い男")
+    taro_next = session.load().records[-1]
+    assert reply == f"終わった {stranger_turn.id}: 「どうも」 → 番: テスト太郎(行 {taro_next.id})"
+    assert (taro_next.character_id, taro_next.witnesses) == (TARO, [STRANGER, HANAKO])
+    assert taro_next.shown_as == {STRANGER: "若い男", HANAKO: "テスト太郎"}
+    assert session.turn(TARO)["record"] == {"id": taro_next.id, "seen": ["背の高い女: 「どうも」"], "request": "この場での一手"}
+
+    # 語り部を名指すか、名指さなければ、番は語り部に戻る
+    _, reply = session.answer(taro_next.id, [{"type": "action", "value": "うなずく"}], None, to="語り部")
+    assert reply == f"終わった {taro_next.id}: うなずく → 語り部"
+    assert session.load().records[-1].id == taro_next.id
+
+
+def test_want_speech_is_the_gist_not_the_words():
+    session = _staged()
+    with pytest.raises(ValueError, match="言う中身で書く"):
+        session.add({"witness_ids": [], "turns": [{"character_id": TARO, "want": [{"type": "speech", "value": "「待て」"}]}]})
 
 
 def test_shown_beats_joins_actions_and_hides_thoughts():

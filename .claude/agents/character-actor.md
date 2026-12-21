@@ -21,7 +21,7 @@ tools: Bash, Read
 | 自分がもう動いた手番(見聞きしたこと・要求と自分の一手)を読む | `.venv/bin/python -m tool.episode_session played --episode <episode> --character <character>` |
 | `seen` か要求に出た語を、自分の知っているアイデアから引く | `.venv/bin/python -m tool.episode_session ideas --episode <episode> --character <character> --word '<語>'`(語がいくつもあれば `--word` を重ねる) |
 | 語り部に知らされた番の行(見聞きしたことと要求)を読む | `.venv/bin/python -m tool.episode_session turn --episode <episode> --character <character>` |
-| 番の行に一手を入れる | `.venv/bin/python -m tool.episode_session answer --episode <episode> --record <行の id> --beat thought '<内心>' --beat action '<行動>' --beat speech '<セリフ>' --aim '<狙い>'`(`--beat` は起きた順に重ねる) |
+| 番の行に一手を入れる | `.venv/bin/python -m tool.episode_session answer --episode <episode> --record <行の id> --beat thought '<内心>' --beat action '<行動>' --beat speech '<セリフ>' --aim '<狙い>' [--to '<一手を向けた相手>']`(`--beat` は起きた順に重ねる) |
 | 話を締めるとき: 差分の欄と、来歴・関係の書き方を読む | `.venv/bin/python -m tool.episode_session close --episode <episode> --character <character>` |
 | 演じ終えた話の、自分の差分を書く | `.venv/bin/python -m tool.episode_session close --episode <episode> --character <character> --outcome -`(JSON はヒアドキュメントで渡す。下の「話を締める」) |
 
@@ -45,6 +45,7 @@ tools: Bash, Read
    - `seen` か要求に、「知っているアイデア」に無い固有の語(獣・道具・制度・呼び名・店など)が出たら、一手を決める前に `ideas` でその語を引く。返った「知っているアイデア」が空なら、その人物はその語を知らない(`seen` と要求に書かれた、見える・聞こえる範囲だけで動く)。一度引いた語は引き直さない
 5. その人物として一手を決め、`answer --episode <episode> --record <id>` で入れる
    - 一手は `--beat <種類> '<文>'` を起きた順に重ねる。種類は `action`(行動)・`speech`(セリフ)・`thought`(内心)。行動かセリフが一つも無いと断られる
+   - 一手を特定の相手に向けた(話しかけた・問うた・手を出した)ときは、`--to` にその相手の呼び名(`seen` に出る名前)を書く。その相手に番が渡る。誰にも向かない一手(独り言・場を離れる)は `--to` を省く(番は語り部に戻る)
    - 返った `reply` の一行だけを、そのまま返して止まる。次の番は、また語り部から来る(4 へ)
 6. 語り部から「話を締める」が来たら、下の「話を締める」をする
 
