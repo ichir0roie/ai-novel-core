@@ -1336,6 +1336,17 @@ def test_a_move_aimed_at_someone_passes_the_turn_to_them():
     assert session.load().records[-1].id == taro_next.id
 
 
+def test_a_simultaneous_move_returns_to_the_narrator_even_when_answered_last():
+    session = _staged()
+    taro_turn, hanako_turn = _ids(session.add({"witness_ids": [TARO, HANAKO], "simultaneous": True, "turns": [
+        {"character_id": TARO, "range": "梁を押さえる"}, {"character_id": HANAKO, "range": "男を引き出す"}]}))
+    session.answer(hanako_turn, [{"type": "action", "value": "男の脇を抱える"}], None)
+    # 組の残りの一人になっても、組の手番は番を渡さずに語り部へ返す
+    _, reply = session.answer(taro_turn, [{"type": "speech", "value": "引け"}], None, to="テスト花子")
+    assert reply == f"終わった {taro_turn}: 「引け」 → 語り部"
+    assert session.load().records[-1].id == hanako_turn
+
+
 def test_want_speech_is_the_gist_not_the_words():
     session = _staged()
     with pytest.raises(ValueError, match="言う中身で書く"):
