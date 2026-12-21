@@ -313,8 +313,10 @@ class SessionStore:
         record.answer = answer
         _write(self._answer_path(record_id), asdict(answer))
         passed = None
-        # 組の手番は人物役どうしが同時に答えるので、行のファイルを書き合わないよう、番を渡さずに語り部へ返す
-        if target is not None and len(current) == 1:
+        # 組の手番は人物役どうしが同時に答えるので、行のファイルを書き合わないよう、番を渡さずに語り部へ返す。
+        # 組の最後に答えた人物も、残りが埋まってからの一人なので、組かどうかは組の大きさで見る
+        turns = _turn_rows(session)
+        if target is not None and len(_group_of(turns, turns.index(record))) == 1:
             passed = self._pass_turn(session, record, target)
         return record, _reply(record, None if passed is None else f"{session.cast[target]}(行 {passed.id})")
 
