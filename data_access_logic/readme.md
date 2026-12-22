@@ -180,7 +180,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この作品の子に章・外伝を作って」   | `story.commit_story.CommitStory(StoryCreateForm(name=…, parent_story_id=<親の作品id>, …))`。付け替えは `UpdateStory(StoryUpdateForm(id=…, parent_story_id=…))`(自分か子孫の子にはできない。`None` を渡せば親から外す)。子の作品の話を書くときは、親をたどった作品の筋書き(`親の作品`)を渡す。前の話の範囲は下の「出来事の生成・話の材料」の「前の話は」の段落 |
 | 「作品を直して」「筋書きを直して」   | `story.update_story.UpdateStory(story)`                                      |
 | 「暦を作って」「この行・作品に暦を付けて」   | `custom_stamp.commit_custom_stamp.CommitCustomStamp(custom_stamp)`(名・暦の 0 年 1 月 1 日 0 時に当たる西暦の時刻 `offset`・一日の時間・一時間の分・一分の秒・一週の日数と、月ごとの日数・月の終わりの週に数えない日の数の行)。直すのは `UpdateCustomStamp`。行の暦は、持ち主の行の確定・修正の入口に `custom_stamp_id` を渡す(子の行は持ち主に従う)。作品の暦(足す行の既定)は `UpdateStory(StoryUpdateForm(id=…, custom_stamp_id=…))`。下の「時刻と暦」 |
-| 「人物・アイデア・場所を作品に置いて」 | `story.place_in_story.PlaceInStory(story_id, table, ids)`(`table` は `character` / `idea` / `location`)。作品の無い行をまとめて振り分ける。直した時刻は進めない。一件ずつなら `UpdateCharacter` などの `story_id` |
+| 「人物・アイデア・場所・展開を作品に置いて」 | `story.place_in_story.PlaceInStory(story_id, table, ids)`(`table` は `character` / `idea` / `location` / `expansion`)。作品の無い行をまとめて振り分けるのにも、消す作品の行を別の作品へ移すのにも使う。直した時刻は進めない。一件ずつなら `UpdateCharacter` などの `story_id` |
 | 「作品を消して」                     | `story.delete_story.DeleteStory(story_id)`。話か子の作品が残っていれば止まる |
 | 「プロットを書いて」「プロットを補完して」「プロットを直して」 | このセッションの Claude が書き、話のプロットに `CommitPlot`(`{'plot': {'id': <話の plot_id>, 'text': …}}`)で入れる(下の「話のプロット」)。AI の流れ(`GenerateEvent` など)には書かせない |
 | 「作品全体を詰めたい」「全体の整合を見ながら筋を直したい」「この一言から世界を広げて」 | スキル `expand`(作者モード)。作者の一言ごとに展開を立て、関わるアイデア・プロット(筋はプロットの親子)・人物・関係・来歴を足し、関わる行を直してつじつまを合わせる。本文のある話の大筋が変わる直しだけは返答で案にして作者の判断を待つ。話の本文(`main_text`)は書かない・直さない(下の「世界の展開」) |

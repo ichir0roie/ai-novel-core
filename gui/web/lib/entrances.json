@@ -2655,7 +2655,7 @@
       "id": "story.place_in_story.PlaceInStory",
       "area": "story",
       "name": "PlaceInStory",
-      "doc": "人物・アイデア・場所を作品に置く入口。行の暦は変えない。作品の無い行を一度に振り分けるのに使い、",
+      "doc": "人物・アイデア・場所・展開を作品に置く入口。行の暦は変えない。作品の無い行を一度に振り分けるのに使い、",
       "params": [
         {
           "name": "story_id",
@@ -2667,7 +2667,7 @@
           "name": "table",
           "required": true,
           "default": null,
-          "annotation": "Literal['character', 'idea', 'location']"
+          "annotation": "Literal['character', 'idea', 'location', 'expansion']"
         },
         {
           "name": "ids",

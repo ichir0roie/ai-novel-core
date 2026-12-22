@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""人物・アイデア・場所を作品に置く入口。行の暦は変えない。作品の無い行を一度に振り分けるのに使い、
+"""人物・アイデア・場所・展開を作品に置く入口。行の暦は変えない。作品の無い行を一度に振り分けるのに使い、
 置き直しは直した時刻(`updated_at`)を進めない(中身を直したことにしない)。"""
 from __future__ import annotations
 
@@ -12,13 +12,13 @@ from data_access_logic.entrypoint import CommitEntrypoint
 from data_access_logic.query import common_query
 from data_access_logic.story.record import PlacedRows
 from db.postgres.timestamps import keep_updated_at
-from db.schema import Character, Idea, Location, Story
+from db.schema import Character, Expansion, Idea, Location, Story
 
-_MODELS = {"character": Character, "idea": Idea, "location": Location}
+_MODELS = {"character": Character, "idea": Idea, "location": Location, "expansion": Expansion}
 
 
 class PlaceInStory(CommitEntrypoint):
-    def __init__(self, story_id: int, table: Literal["character", "idea", "location"], ids: list[int]):
+    def __init__(self, story_id: int, table: Literal["character", "idea", "location", "expansion"], ids: list[int]):
         self.story_id = story_id
         self.table = table
         self.ids = ids
