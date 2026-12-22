@@ -126,6 +126,7 @@ core は公開リポジトリなので、だれの db に当てても同じ意�
 | db・AI とやり取りするコード、`db/schema.py`・マイグレーション、AI へ渡す文面・世界ごとの好みを書く・直す、列名を確かめる | `.claude/docs/data-access.md`    |
 | AWS の資源に触れる、API(Lambda)の段・流れ(`data_access_logic/flows/`)・web の口(`web_session/`)のコードを書く            | `.claude/docs/aws.md`            |
 | PostgreSQL の構成・AWS へのデプロイ・GitHub Actions を調べる・直す                                                       | `.docs/README.md` から当たる文書 |
+| `gui/web` の Next.js のコードを書く・直す | `gui/web/node_modules/next/dist/docs/` の、`llms.txt`(目次)から当たるページ(入っているバージョンの説明。無ければ `gui/web` で `npm ci`) |
 | 話を小説家になろうへ投稿する(手元だけ)                                                                                   | `.claude/docs/narou.md`          |
 | 人物を作る・名づける(案・下書きの段階でも。db に書くのは `GenerateCharacter`)                                         | `data_access_logic/character/naming.py` と、`ReadWritingStyle` の範囲「人物」の行 |
 

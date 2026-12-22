@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NOVEL_WEB_DIST_DIR ?? ".next",
   // dev 起動のたびに AGENTS.md / CLAUDE.md を生やさない
   agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default nextConfig;
