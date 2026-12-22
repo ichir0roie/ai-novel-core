@@ -226,14 +226,8 @@ DAY_RESIDENT_AWAY = (9, 18)
 # 一日で生む人物・アイデアの上限(影響の枠がさらに絞る)
 ACT_NEW_CHARACTER_LIMIT = 2
 ACT_NEW_IDEA_LIMIT = 3
-# 人物の目の段(一時間ごとの手・居合わせた相手への応じ)は数が多いので中くらいのモデルで回し、一日の記録だけを強いモデルで人物ごとに一回にする。
-# 一番安いモデルでは、相手の一人称・口調が移った
-ACT_MODEL = "claude-sonnet-5-5"
 # 人物の目の段が返らなかったとき(安全装置に止められたときなど)に、一度だけやり直すモデル
 ACT_FALLBACK_MODEL = "claude-haiku-5-5"
-ACT_EFFORT = "low"
-ACT_JUDGE_MODEL = "claude-opus-5-5"
-ACT_JUDGE_EFFORT = "high"
 # 一度に動かす人物の上限(人物ごとに、一時間ずつ並べて人物の目を回す)
 DAY_CHARACTER_LIMIT = 8
 # 記録する段に逆らわないよう渡す話。その日の前後この日数に、人物か居合わせた人物が出るプロットつきの話を、近い話から上限まで

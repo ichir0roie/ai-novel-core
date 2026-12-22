@@ -21,6 +21,16 @@
             "timeout": 330
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/character-model.sh",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

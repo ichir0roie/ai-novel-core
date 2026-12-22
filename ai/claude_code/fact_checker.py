@@ -13,7 +13,7 @@ import os
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
-from ai.claude_code.ai_client import load_env
+from ai.claude_code.models import load_env
 from data_access_logic.ai_client import AIClient
 from data_access_logic.material import Material
 from data_access_logic.source_text import (

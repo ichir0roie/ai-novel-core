@@ -8,11 +8,10 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from functools import cache
-from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
+from ai.claude_code import models
 from ai.instructions.materials import SAFETY_NOTE, calendar_note
 from data_access_logic.caller import call
 from data_access_logic.style_preference import steps as style_steps
@@ -23,21 +22,8 @@ from db.schema import StyleScope
 logger = logging.getLogger(__name__)
 
 
-@cache
-def load_env() -> None:
-    """`.env` の `DEM_CLAUDE_AI_*` を環境変数に読む。claude を叩く前に一度だけ。import のときには読まない
-    (API の Lambda は claude を叩かず、dotenv の import がコールドスタートを延ばすため)"""
-    from dotenv import load_dotenv
-
-    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-
-
 class ClaudeAIError(RuntimeError):
     pass
-
-
-MODEL = "claude-opus-5-5"
-EFFORT = "low"
 
 
 class _Reply(BaseModel):
@@ -127,17 +113,19 @@ def generate[Output: BaseModel](
     system: str | None = None,
     timeout: float | None = None,
     tools: tuple[str, ...] = (),
-    model: str = MODEL,
-    effort: str = EFFORT,
+    model: str | None = None,
+    effort: str | None = None,
     style_scope: StyleScope | None = StyleScope.ALL,
 ) -> Output | None:
     """応答が得られない・`output` の形に合わないときは None。
+    `model`・`effort` を省けば `models.base()`。
     `system` は仕事ごとの指示(コードの定数)。そのあとに、どの生成にも効く禁止事項と、書く文の書き方(全体の行 → その範囲の行)を足す。
     `style_scope` は書く文の範囲(プロット・人物など)で、文を書かない仕事(id・番号だけを返す)は None にして書き方を足さない。
     人物役・出来事の範囲には、呼び出しの文脈の作品(`db/story_scope.py`)の指示も足す(`style_preference/extras.writing_style`)。
     話の指示は本文だけに効き、本文は AI の生成では書かないので、ここでは足さない。"""
-    load_env()
-    args = _build_args(_system_text(system, style_scope), output.model_json_schema(), tools, model, effort)
+    base = models.base()
+    args = _build_args(_system_text(system, style_scope), output.model_json_schema(), tools,
+                       model or base.model, effort or base.effort)
     try:
         return _parsed(_reply(prompt, args, timeout), output)
     except (ClaudeAIError, ValidationError) as error:
@@ -157,7 +145,7 @@ class ClaudeSession:
     一度目の呼び出しが失敗したら、会話を作り直す(id を使い直すと、作りかけの会話とぶつかる)。"""
 
     def __init__(self, system: str, style_scope: StyleScope | None, model: str, effort: str):
-        load_env()
+        models.load_env()
         self.system = _system_text(system, style_scope)
         self.model = model
         self.effort = effort
@@ -182,5 +170,5 @@ class ClaudeSession:
             return None
 
 
-def session(system: str, style_scope: StyleScope | None, model: str = MODEL, effort: str = EFFORT) -> ClaudeSession:
+def session(system: str, style_scope: StyleScope | None, model: str, effort: str) -> ClaudeSession:
     return ClaudeSession(system, style_scope, model, effort)

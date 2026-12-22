@@ -9,6 +9,7 @@ import pytest
 
 from sqlalchemy import select
 
+from ai.claude_code import models
 from data_access_logic import constants
 from data_access_logic.character.record import MotivationChange
 from data_access_logic.event.progress_models import NuanceChangeDraft
@@ -186,9 +187,10 @@ def test_two_people_spend_a_day_hour_by_hour_and_meet_at_the_market(world):
     assert "テストの市場" in first["prompt"] and "体の具合" in first["prompt"]
     assert "過ぎた時間にしていたこと" in first["prompt"] and "眠っていた" in first["prompt"]
     assert "あなたが知っていること" not in second["prompt"] and "体の具合" in second["prompt"]
-    assert (first["model"], first["effort"]) == (constants.ACT_MODEL, constants.ACT_EFFORT)
+    assert (first["model"], first["effort"]) == models.character()
     judge_call = ai.calls_of(DayOutcomeDraft)[0]
-    assert (judge_call["model"], judge_call["effort"]) == (constants.ACT_JUDGE_MODEL, constants.ACT_JUDGE_EFFORT)
+    # 記録する段はモデルを渡さず、既定で回す
+    assert (judge_call["model"], judge_call["effort"]) == ("", "")
     assert "その日の行動(起きた順)" in judge_call["prompt"]
     # 動いた人物が当事者の、前の出来事の名前を渡す(同じ名前の記録を続けて立てないように)
     judged = json.loads(judge_call["prompt"].rsplit("\n", 1)[0])

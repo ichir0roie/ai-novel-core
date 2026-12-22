@@ -8,8 +8,7 @@ from __future__ import annotations
 import json
 import logging
 
-from ai.claude_code import ai_client
-from data_access_logic import constants
+from ai.claude_code import ai_client, models
 from data_access_logic.ai_client import AIClient
 from data_access_logic.caller import call
 from data_access_logic.expansion import routines
@@ -31,11 +30,12 @@ _SYSTEM = """\
 def draft_routines(form: RoutineForm, ai: AIClient = ai_client) -> RoutineRun:
     targets = call(expansion_steps.routine_targets, form)
     run = RoutineRun(time=targets.time, skipped=targets.skipped)
+    model, effort = models.character()
     for character in targets.characters:
         prompt = "\n".join([json.dumps(character.for_prompt(), ensure_ascii=False, indent=2),
                             f"{character.name}の、毎日決まって過ごす時間帯と場所を決める。"])
         draft = ai.generate(prompt, RoutineDraft, system=_SYSTEM, style_scope=StyleScope.CHARACTER,
-                            model=constants.ACT_MODEL, effort=constants.ACT_EFFORT)
+                            model=model, effort=effort)
         if draft is None:
             logger.warning(f"{character.name}(id={character.character_id})の決まった居場所が得られなかった")
             run.skipped.append(RoutineSkipped(character_id=character.character_id, name=character.name,

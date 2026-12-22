@@ -2,7 +2,7 @@
 
 人物一人に会話(エージェント)を一つ持たせ、その人物の一日を一つの会話で回す(`AIClient.session`)。一度目の問いに、一日のあいだ変わらない材料
 (知っていること・思い・行ける場所・今日の予定)を渡し、二度目からは、その一時間の様子の差分だけを渡す(前の問いと答えは会話が覚えている)。
-人物の目(人物役と同じ書き方の範囲)は中くらいのモデルで回す。一日の記録は記録する段(出来事の書き方の範囲)で、人物ごとに一度だけ強いモデルで回す。
+人物の目(人物役と同じ書き方の範囲)は人物役のモデル(`models.character()`)で回す。一日の記録は記録する段(出来事の書き方の範囲)で、人物ごとに一度だけ既定のモデルで回す。
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from ai.claude_code import models
 from ai.instructions.materials import EVENT_PARTICIPANT_NOTE, TIME_NOTE
 from data_access_logic import constants
 from data_access_logic.event.progress_models import NUANCE_CHANGES_NOTE
@@ -64,14 +65,14 @@ _AGENT_SYSTEM = f"""\
 
 def agent(ai: AIClient) -> AISession:
     """人物一人の一日を回す会話。"""
-    return ai.session(_AGENT_SYSTEM, StyleScope.ACTING, constants.ACT_MODEL, constants.ACT_EFFORT)
+    return ai.session(_AGENT_SYSTEM, StyleScope.ACTING, *models.character())
 
 
 def _ask[Output: BaseModel](session: AISession, payload: dict[str, Any], request: str, output: type[Output],
                             name: str | None) -> Output | None:
     """返せなければ控えのモデルで一度だけやり直す(モデルの安全装置が、ふつうの人物のやり取りを止めることがある)。"""
     prompt = "\n".join([json.dumps(payload, ensure_ascii=False, indent=2), request])
-    for model in dict.fromkeys([constants.ACT_MODEL, constants.ACT_FALLBACK_MODEL]):
+    for model in dict.fromkeys([models.character().model, constants.ACT_FALLBACK_MODEL]):
         draft = session.ask(prompt, output, model=model)
         if draft is not None:
             return draft
@@ -127,7 +128,7 @@ _RESPONDER_SYSTEM = """\
 
 def responder(ai: AIClient) -> AISession:
     """動かしていない人物一人の、その日の応じる会話。働きかけられるたびに同じ会話で聞く(前の応じを覚えている)。"""
-    return ai.session(_RESPONDER_SYSTEM, StyleScope.ACTING, constants.ACT_MODEL, constants.ACT_EFFORT)
+    return ai.session(_RESPONDER_SYSTEM, StyleScope.ACTING, *models.character())
 
 
 def response_draft(session: AISession, brief: DayBrief, scene: ResponseScene, first: bool,
@@ -181,8 +182,7 @@ motivation_changes は、この一日のあとの、居合わせた人物の思�
 
 def judge_draft(ai: AIClient, request: DayRequest) -> DayOutcomeDraft | None:
     prompt = "\n".join([json.dumps(request.model_dump(), ensure_ascii=False, indent=2), "この人物の一日を記録する。"])
-    outcome = ai.generate(prompt, DayOutcomeDraft, system=_JUDGE_SYSTEM, style_scope=StyleScope.EVENT,
-                          model=constants.ACT_JUDGE_MODEL, effort=constants.ACT_JUDGE_EFFORT)
+    outcome = ai.generate(prompt, DayOutcomeDraft, system=_JUDGE_SYSTEM, style_scope=StyleScope.EVENT)
     if outcome is None:
         logger.warning(f"{request.actor_name}の一日の記録が得られなかった")
     return outcome
