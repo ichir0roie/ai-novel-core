@@ -70,13 +70,13 @@ export const T = {
     searchPlaceholder: "Search name / text",
     search: "Search",
     removeFilter: "Remove this filter",
-    allChapters: "All chapters",
     filterBy: (label: string) => `Filter by this ${label}`,
     name: "Name",
     text: "Text",
     prev: "Prev",
     next: "Next",
     range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
+    allRows: (total: number) => `${total} ${total === 1 ? "row" : "rows"}`,
     selectAll: "Select all on this page",
     select: "Select",
     deleteSelected: (count: number) => `Delete selected (${count})`,
@@ -257,6 +257,12 @@ export const T = {
     collapseAll: "Collapse all",
   },
 
+  // 画面を章で絞る欄(`components/ChapterPicker`)
+  chapter: {
+    label: "Chapter",
+    all: "All chapters",
+  },
+
   characterTree: {
     characters: (n: number) => `${n} characters`,
     openLocation: "Open location",
@@ -264,8 +270,6 @@ export const T = {
     noLocation: "No location",
     noLocationAt: "No location at this time",
     noMatch: "No characters match these filters",
-    story: "Story",
-    allStories: "all",
     location: "Location",
     at: "At",
   },
@@ -585,7 +589,7 @@ export const T = {
     },
 
     home: {
-      intro: "始めの画面。上の Views は画面の札で、押すとその画面を開く。Overview の札は、Menu の Story で選んだ作品があればその作品の見取り図を開く。下の Tables は札一枚が db の表一つで、行の数を出す。札を押すとその表の一覧を開く。",
+      intro: "始めの画面。上の Views は画面の札で、押すとその画面を開く。下の Tables は札一枚が db の表一つで、行の数を出す。札を押すとその表の一覧を開く。",
       sections: [
         {
           heading: "表",
@@ -621,8 +625,10 @@ export const T = {
           heading: "行を探す",
           points: [
             "Search は名前と本文から探す。",
-            "参照の列(作品・人物・親など)の値を押すと、その値の行だけに絞る。絞り込みは札(チップ)で出て、押すと外れる。",
-            "列の見出しを押すとその列で並べ、もう一度押すと逆順にする。",
+            "Chapter は章で絞る。親の作品を選ぶと、その章・外伝の分も出す。選んだ章は、一覧・Overview・Map・Relations・Groups で共有し、次に開いたときの既定になる(まだ選んでいなければ Menu の Story)。All chapters も覚える。",
+            "章の行は、character・character_skill・character_motivation は章のプロットの登場人物(名前だけ出る人物は除く)、location は章のプロットの場所、event は章のプロットの期間に重なるもの、social_group は Groups の画面がその章で出す群れから拾う。idea は章との結び付きを持たないので、作品の全部を出す。meme・oracle・style_preference・custom_stamp は章で絞れない。",
+            "参照の列(作品・人物・親など)の値を押すと、その値の行だけに絞る。絞り込みは札(チップ)で出て、押すと外れる。絞っているあいだは、ページに分けずに全部の行を出す。",
+            "列の見出しを押すとその列で並べ、もう一度押すと逆順にする。並びは表ごとに、このブラウザに覚える。",
             "Prev / Next でページを移る。",
           ],
         },
@@ -733,7 +739,6 @@ export const T = {
         heading: "この表: plot",
         points: [
           "プロット一つ。話はプロットから作り(一対一)、題・時刻・場所・登場人物はプロットが持つ。",
-          "一覧は時刻の古い順に並ぶ。Chapter で章を選ぶと、その章に直に付いたプロットだけに絞る。選んだ章と並びは、このブラウザに覚えて次に開いたときも使う。",
           "PC の幅の一覧で行を押すと、Overview の札を押したときと同じ右の枠で開き、一覧は開いたまま動かせる。枠の Open record で、スマホの幅で行を押したときと同じプロットの画面を開く。",
           "◀ Prev / Next ▶(枠とプロットの画面)で、同じ作品のプロットを時刻の順に移る(時刻の無いものは後ろ)。Overview の枠では札の列の時刻の順に移る。",
           "プロットの画面の Upper plots は、親をたどった一番上までのプロットを近い順にカードで並べる(読むだけ。直すのはそれぞれのプロットの画面)。話を書くときは上位の流れも読む。",
@@ -866,7 +871,7 @@ export const T = {
         {
           heading: "絞り込み",
           points: [
-            "Chapter: 見渡す章。章を付けずに開くと(Menu・トップの Views から)、Menu の Story で選んでいる作品を開く。作品の一覧(story)の各行の Overview、作品のページの Overview からは、その作品を開いて来る。",
+            "Chapter: 見渡す章。章を付けずに開くと(Menu・トップの Views から)、ほかの画面とも共有する、最後に選んだ章(まだ無ければ Menu の Story の作品)を開く。作品の一覧(story)の各行の Overview、作品のページの Overview からは、その作品を開いて来る。",
             "Min size: これより小さい人物モードの出来事を隠す。大きさ = 関わった人数。",
             "Scale: 画面の幅に見せる期間。Squeeze empty stretches: 札の無い広い区間を細い帯に詰める。",
             "ホイールは、上の時間の軸に乗せて回すと横へ送る。札の欄の上では縦にスクロールし(行が見える高さに収まるときは横へ送る)、Shift を押しながら回すと横へ送る。",
@@ -904,7 +909,7 @@ export const T = {
         {
           heading: "道のりの地図",
           points: [
-            "作品から開くと、作品の話の場所を作品の順に番号を振って出す。続けて同じ場所の話は同じ番号にまとめる。",
+            "Chapter で章を選ぶ(か、作品から開く)と、その章の話の場所を順に番号を振って出す。All chapters で場所だけの地図に戻る。続けて同じ場所の話は同じ番号にまとめる。",
             "別の惑星の話と、地図に置けない場所の話は、地図の下に一覧で出す。",
           ],
         },
@@ -933,7 +938,7 @@ export const T = {
         {
           heading: "使い方",
           points: [
-            "Chapter で章を切り替える。章はその章のプロットの登場人物と、プロットの時刻の幅(period)で決まる。",
+            "Chapter で章を切り替える。選んだ章はほかの画面とも共有する。章はその章のプロットの登場人物と、プロットの時刻の幅(period)で決まる。",
             "period に効いている所属・役・群れの上下・関係だけを使う。",
             "章の人物が一人でもじかに属する群れと、その上の群れを一番上までたどって出す。上の群れが複数あれば、一番下の段の親の真下に置き、ほかの親からは点線を引く。線の脇の文字は、下の群れの成員が上の群れで持つ役。",
             "札の中は序列(1 が頭)の順に並べ、序列が変わる所に区切り線を引く。頭の役は太く出す。序列の無い人は後ろに置き、点線で区切る。",
@@ -954,11 +959,12 @@ export const T = {
         {
           heading: "使い方",
           points: [
+            "Chapter で、その章に登場する人物と、その間の関係だけに絞る。",
             "上のチェックで、種別(人物・国・組織など)ごとに出す・隠す。",
             "Year: その年に続いている関係だけを出す。All time なら全部。",
             "人物を押すとその関係を一覧で出し、矢印を押すと関係の本文を出す。",
             "人物をダブルクリックすると行を開く。人物はドラッグで動かせ、Re-layout で並べ直す。",
-            "人物の行の「Relation graph」から開くと、その人物と直接つながる相手だけを出す。Full graph で全員に戻る。",
+            "人物の行の「Relation graph」から開くと、その人物と直接つながる相手だけを出す。Full graph で Chapter の章の人物に戻る。",
             "人物が多いと、全員の表示は描くのに時間がかかる。",
           ],
         },

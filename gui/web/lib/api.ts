@@ -260,7 +260,9 @@ export type Relation = components["schemas"]["Relation"];
 export const getMaps = () => api<MapsResponse>("/api/maps");
 export const getDetailMap = (locationId: number) => api<DetailMapResponse>(`/api/maps/detail?location_id=${locationId}`);
 export const getStoryRoute = (storyId: number) => api<StoryRoute>(`/api/story_route?story_id=${storyId}`);
-export const getRelations = () => api<RelationsResponse>("/api/relations");
+/** `chapter`(章の作品の id)を渡せば、その章の人物とその間の関係だけ */
+export const getRelations = (chapter: number | null = null) =>
+  api<RelationsResponse>(`/api/relations${chapter === null ? "" : `?chapter=${chapter}`}`);
 export type ChapterGroups = components["schemas"]["ChapterGroups"];
 export type ChapterGroup = components["schemas"]["Group"];
 export type ChapterCharacter = components["schemas"]["ChapterCharacter"];
@@ -305,12 +307,21 @@ export const getOverview = (params: { story_id: number; since?: string; until?: 
     })}`,
   );
 
-/** 一覧を末尾まで全部引く(`limit` の上限 500 ごとに繰り返す)。 */
-export async function listAllRecords(table: string, params: Record<string, string> = {}): Promise<Rec[]> {
+/** 一覧を末尾まで全部引き、一ページの一覧と同じ形にまとめる(`limit` の上限 500 ごとに繰り返す)。 */
+export async function listWhole(table: string, params: URLSearchParams): Promise<RecordList> {
   const items: Rec[] = [];
+  const labels: Labels = {};
   for (let offset = 0; ; offset += 500) {
-    const page = await listRecords(table, new URLSearchParams({ ...params, limit: "500", offset: String(offset) }));
+    const query = new URLSearchParams(params);
+    query.set("limit", "500");
+    query.set("offset", String(offset));
+    const page = await listRecords(table, query);
     items.push(...page.items);
-    if (items.length >= page.total || page.items.length === 0) return items;
+    for (const [column, names] of Object.entries(page.labels ?? {})) labels[column] = { ...labels[column], ...names };
+    if (items.length >= page.total || page.items.length === 0) return { ...page, offset: 0, items, labels };
   }
 }
+
+/** 一覧を末尾まで全部引き、行だけを返す。 */
+export const listAllRecords = async (table: string, params: Record<string, string> = {}): Promise<Rec[]> =>
+  (await listWhole(table, new URLSearchParams(params))).items;

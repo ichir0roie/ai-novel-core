@@ -15,6 +15,8 @@ db(RDS)をブラウザから見て直すための道具。API(`gui/api`、FastAP
   所属は所属の行(`social_group_member`)、役は所属の役の行(`terms`)の名前。章のプロットの時刻の幅に効いている所属・役・上下だけを使う
 - `data_access_logic/` の入口を画面(`/interface`)と API(`/api/interface/{id}`)から呼ぶ。
   `claude` コマンドを叩く入口は出さず、呼んでも 403 にする(AI は Claude のセッションが回す。`.docs/claude-tasks.md`)
+- 一覧と `/overview`・`/maps`・`/relations`・`/groups` は章で絞れる(`gui/web/components/ChapterPicker.tsx`)。最後に選んだ章は全部の画面で共有する既定で、
+  ブラウザの localStorage に覚える(`gui/web/lib/chapter.ts`)。表ごとに章の行をどう拾うかは `gui/api/chapter_filter.py`
 - 参照の選択欄(場所の木の選択を含む)と話の登場人物の並びには、選んだ行のページへのリンク(`RecordLink`)を添える
 
 ## 構成の決め方
@@ -74,7 +76,7 @@ Windows は `netstat` で探す)。止められなければ終了コード 1 で
 | メソッド | パス | 中身 |
 | --- | --- | --- |
 | GET | `/api/table_counts` | テーブルごとの行の数(トップページ)。列の情報は API でなく `gui/web/lib/tables.json` |
-| GET | `/api/tables/{table}/records?q=&limit=&offset=&sort=&order=&<列>=<値>` | 一覧。`q` は名前・本文の部分一致、列名の query は等値(`null` で空)。`sort` は並べる列(空の行は後ろ)、`order` は `asc`/`desc`。省くとテーブルの既定(`TableMeta.sort`/`order`。話は開始の降順、ほかは id の降順) |
+| GET | `/api/tables/{table}/records?q=&limit=&offset=&sort=&order=&chapter=&<列>=<値>` | 一覧。`chapter` は章(作品の id。子孫の作品も含む)で絞る。`q` は名前・本文の部分一致、列名の query は等値(`null` で空)。`sort` は並べる列(空の行は後ろ)、`order` は `asc`/`desc`。省くとテーブルの既定(`TableMeta.sort`/`order`。話は開始の降順、プロットは開始の昇順、ほかは表ごと) |
 | GET | `/api/tables/{table}/records/{id}` | 一件。参照先の名前(`labels`)と表示用の関連(`related`)付き |
 | POST | `/api/tables/{table}/records` | 追加。確定の入口(`CommitIdea` など)の `execute` を通す |
 | PATCH | `/api/tables/{table}/records/{id}` | 修正。渡した欄だけ直す(`UpdateIdea` などの `execute`) |
@@ -82,7 +84,7 @@ Windows は `netstat` で探す)。止められなければ終了コード 1 で
 | POST | `/api/interface/{id}` | `{"args": {...}}`。`id` は `location.list_locations.ListLocations` のような「領域.ファイル.クラス」。`claude` を叩く入口は 403 |
 | GET | `/api/ping` | 起きているかだけ(`NOVEL_API_KEYS` があっても合言葉なしで通す) |
 | GET | `/api/maps` | 星ごとの地図の元データ(星・経緯度を持つ場所・輪郭を持つ場所・色分け)。画面 `/maps` が描く |
-| GET | `/api/relations` | 人物相関図の元データ(人物・関係)。画面 `/relations` が描く |
+| GET | `/api/relations?chapter=` | 人物相関図の元データ(人物・関係)。`chapter` を渡せば、その章の人物とその間の関係だけ。画面 `/relations` が描く |
 | GET | `/api/chapter_groups?story_id=` | 章ごとの群れの木の元データ(章の人物が属する群れとその上の群れ・上下の線・群れごとの成員と役割)。画面 `/groups` が描く |
 | GET | `/api/character_locations?time=` | 人物ごとの居場所(一番新しく始まった行)。`time` を渡せば、その時刻に効いている行だけから選び、その時刻に居場所の無い人物・没年を過ぎた人物は出さない。人物一覧のツリーが引く |
 | GET | `/api/character_candidates?story_id=&time=&q=&ids=` | 人物を選ぶモーダル(プロットの登場人物・名前だけ出る人物、出来事の当事者)の候補。`q` が無ければ、`story_id` の章のプロットのうち `time` までに始まるものに登場した人物(名前だけ出る人物は数えない)。`q` があれば、`time` に生きている人物(誕生が `time` 以前で、没年を過ぎていない)から探す。章での登場の回数・全体での登場の回数の多い順で、`ids`(選んである人物)はいつも先頭に出す。一回の問い合わせで名前・誕生まで返す |

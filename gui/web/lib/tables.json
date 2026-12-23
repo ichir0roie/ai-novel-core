@@ -119,7 +119,8 @@
       ],
       "child_lists": [],
       "sort": "display_order",
-      "order": "asc"
+      "order": "asc",
+      "chapter_filter": true
     },
     {
       "name": "episode",
@@ -296,7 +297,8 @@
       ],
       "child_lists": [],
       "sort": "start",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "plot",
@@ -473,7 +475,8 @@
       ],
       "child_lists": [],
       "sort": "start",
-      "order": "asc"
+      "order": "asc",
+      "chapter_filter": true
     },
     {
       "name": "character",
@@ -1403,7 +1406,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "character_relation",
@@ -1613,7 +1617,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "character_skill",
@@ -1744,7 +1749,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "character_motivation",
@@ -1837,7 +1843,8 @@
       ],
       "child_lists": [],
       "sort": "start",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "event",
@@ -2014,7 +2021,8 @@
       ],
       "child_lists": [],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "location",
@@ -2355,7 +2363,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "idea",
@@ -2542,7 +2551,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "meme",
@@ -2613,7 +2623,8 @@
       ],
       "child_lists": [],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": false
     },
     {
       "name": "oracle",
@@ -2664,7 +2675,8 @@
       ],
       "child_lists": [],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": false
     },
     {
       "name": "style_preference",
@@ -2733,7 +2745,8 @@
       ],
       "child_lists": [],
       "sort": "id",
-      "order": "asc"
+      "order": "asc",
+      "chapter_filter": false
     },
     {
       "name": "custom_stamp",
@@ -2906,7 +2919,8 @@
         }
       ],
       "sort": "id",
-      "order": "asc"
+      "order": "asc",
+      "chapter_filter": false
     },
     {
       "name": "social_group",
@@ -3288,7 +3302,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "social_group_member",
@@ -3549,7 +3564,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "social_group_norm",
@@ -3776,7 +3792,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "social_group_tie",
@@ -3935,7 +3952,8 @@
         }
       ],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     },
     {
       "name": "social_group_view",
@@ -4070,7 +4088,8 @@
       ],
       "child_lists": [],
       "sort": "id",
-      "order": "desc"
+      "order": "desc",
+      "chapter_filter": true
     }
   ]
 }

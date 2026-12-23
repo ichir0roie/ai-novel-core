@@ -13,6 +13,7 @@ from sqlalchemy import inspect as sa_inspect
 from data_access_logic.label import LABEL_COLUMNS
 from db.child_lists import child_columns, child_model
 from db.schema import TIMESTAMP_COLUMNS, Plot, PolygonType, StampType
+from gui.api.chapter_filter import filters_by_chapter
 from gui.api.fields import choices_of, field_meta, members
 from gui.api.models import ChildListMeta, ColumnMeta, TableMeta
 from gui.api.tables import TABLES, TableSpec, writer_of
@@ -156,5 +157,6 @@ def child_lists(spec: TableSpec) -> list[ChildListMeta]:
 
 def all_tables() -> list[TableMeta]:
     return [TableMeta(name=spec.name, label_column=LABEL_COLUMNS[spec.model], columns=table_columns(spec),
-                      child_lists=child_lists(spec), sort=spec.sort, order=spec.order)
+                      child_lists=child_lists(spec), sort=spec.sort, order=spec.order,
+                      chapter_filter=filters_by_chapter(spec.model))
             for spec in TABLES]

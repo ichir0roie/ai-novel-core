@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select, true
 from sqlalchemy.orm import Session
 
 from data_access_logic.character.parameters import parameters_at
@@ -57,8 +57,9 @@ def relation_of(relation: CharacterRelation) -> Relation:
                     text=relation.text or "")
 
 
-def relation_graph(s: Session) -> RelationGraph:
-    characters = s.scalars(select(Character).order_by(Character.id)).all()
-    relations = s.scalars(select(CharacterRelation).order_by(CharacterRelation.id)).all()
+def relation_graph(s: Session, characters_where: ColumnElement[bool] = true(),
+                   relations_where: ColumnElement[bool] = true()) -> RelationGraph:
+    characters = s.scalars(select(Character).where(characters_where).order_by(Character.id)).all()
+    relations = s.scalars(select(CharacterRelation).where(relations_where).order_by(CharacterRelation.id)).all()
     return RelationGraph(characters=[relation_character_of(character) for character in characters],
                          relations=[relation_of(relation) for relation in relations])

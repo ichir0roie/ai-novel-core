@@ -6,17 +6,15 @@ import { getTableCounts } from "@/lib/api";
 import { HIDDEN_TABLES } from "@/lib/hidden";
 import { PageTitle, TABLES } from "@/lib/meta";
 import { useRefresh } from "@/lib/refresh";
-import { useSelectedStoryId } from "@/lib/selectedStory";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
 
 export default function Home() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const storyId = useSelectedStoryId();
-  // 画面の札。Overview は Menu で選んだ作品があれば、その作品の見取り図へ直に飛ぶ
+  // 画面の札
   const views = [
-    { href: storyId === null ? "/overview" : `/overview?story_id=${storyId}`, label: T.nav.overview, sub: T.home.view.overview },
+    { href: "/overview", label: T.nav.overview, sub: T.home.view.overview },
     { href: "/maps", label: T.nav.maps, sub: T.home.view.maps },
     { href: "/relations", label: T.nav.relations, sub: T.home.view.relations },
     { href: "/groups", label: T.nav.groups, sub: T.home.view.groups },

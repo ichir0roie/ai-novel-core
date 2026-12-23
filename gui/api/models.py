@@ -62,6 +62,8 @@ class TableMeta(BaseModel):
     # 一覧の既定の並び
     sort: str = "id"
     order: Literal["asc", "desc"] = "desc"
+    # 章で絞れるか(`gui/api/chapter_filter.py`)
+    chapter_filter: bool = False
 
 
 class TablesResponse(BaseModel):

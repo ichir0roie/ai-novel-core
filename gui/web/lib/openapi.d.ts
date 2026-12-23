@@ -284,7 +284,7 @@ export interface paths {
         };
         /**
          * Relations
-         * @description 人物相関図の元データ。画面(`/relations`)が描く
+         * @description 人物相関図の元データ。画面(`/relations`)が描く。`chapter`(章の作品の id)を渡せば、その章の人物とその間の関係だけ
          */
         get: operations["relations_api_relations_get"];
         put?: never;
@@ -1188,6 +1188,11 @@ export interface components {
              * @enum {string}
              */
             order: "asc" | "desc";
+            /**
+             * Chapter Filter
+             * @default false
+             */
+            chapter_filter: boolean;
         };
         /**
          * TablesResponse
@@ -1326,6 +1331,7 @@ export interface operations {
                 offset?: number;
                 sort?: string | null;
                 order?: string | null;
+                chapter?: number | null;
             };
             header?: never;
             path: {
@@ -1684,7 +1690,9 @@ export interface operations {
     };
     relations_api_relations_get: {
         parameters: {
-            query?: never;
+            query?: {
+                chapter?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1698,6 +1706,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RelationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
