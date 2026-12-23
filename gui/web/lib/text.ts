@@ -77,6 +77,7 @@ export const T = {
     prev: "Prev",
     next: "Next",
     range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
+    allRows: (total: number) => `${total} ${total === 1 ? "row" : "rows"}`,
     selectAll: "Select all on this page",
     select: "Select",
     deleteSelected: (count: number) => `Delete selected (${count})`,
@@ -733,7 +734,7 @@ export const T = {
         heading: "この表: plot",
         points: [
           "プロット一つ。話はプロットから作り(一対一)、題・時刻・場所・登場人物はプロットが持つ。",
-          "一覧は時刻の古い順に並ぶ。Chapter で章を選ぶと、その章に直に付いたプロットだけに絞る。選んだ章と並びは、このブラウザに覚えて次に開いたときも使う。",
+          "一覧は時刻の古い順に並ぶ。Chapter で章を選ぶと、その章に直に付いたプロットだけに絞る。絞っているあいだは、ページに分けずに全部の行を出す。選んだ章と並びは、このブラウザに覚えて次に開いたときも使う。",
           "PC の幅の一覧で行を押すと、Overview の札を押したときと同じ右の枠で開き、一覧は開いたまま動かせる。枠の Open record で、スマホの幅で行を押したときと同じプロットの画面を開く。",
           "◀ Prev / Next ▶(枠とプロットの画面)で、同じ作品のプロットを時刻の順に移る(時刻の無いものは後ろ)。Overview の枠では札の列の時刻の順に移る。",
           "プロットの画面の Upper plots は、親をたどった一番上までのプロットを近い順にカードで並べる(読むだけ。直すのはそれぞれのプロットの画面)。話を書くときは上位の流れも読む。",

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { deleteMemes, getRecord, labelOf, listRecords, type RecordList } from "@/lib/api";
+import { deleteMemes, getRecord, labelOf, listRecords, listWhole, type RecordList } from "@/lib/api";
 import { remembersList, rememberListParams, savedListParams } from "@/lib/listDefaults";
 import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
@@ -89,16 +89,18 @@ export default function TablePage() {
     if (!p.has("order")) p.set("order", meta.order);
     return p;
   }, [search, meta, restoring]);
+  // プロットの一覧は、章・参照の列で絞っているあいだ、ページに分けずに全部の行を出す
+  const showAll = table === "plot" && !!meta?.columns.some((c) => search.get(c.key));
 
   const loadList = useCallback(async () => {
     if (!params) return;
     try {
-      setData(await listRecords(table, params));
+      setData(await (showAll ? listWhole : listRecords)(table, params));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [table, params]);
+  }, [table, params, showAll]);
 
   useEffect(() => {
     setError(null);
@@ -309,7 +311,11 @@ export default function TablePage() {
           },
         } : undefined}
       />
-      <Pager offset={offset} size={PAGE} total={total} onOffset={(next) => setParam("offset", String(next))} />
+      {showAll ? (
+        <div className="pager">{T.list.allRows(total)}</div>
+      ) : (
+        <Pager offset={offset} size={PAGE} total={total} onOffset={(next) => setParam("offset", String(next))} />
+      )}
     </>
   );
   if (!sidePanel || side === null) return list;
