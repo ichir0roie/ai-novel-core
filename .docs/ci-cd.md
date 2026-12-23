@@ -6,6 +6,8 @@
 | 画面(Amplify) | `main` への push | Amplify が GitHub を見て `amplify.yml` で建てる(GitHub Actions は使わない) |
 | db のマイグレーション | API と同じ。API を差し替える前に流す | `.github/workflows/deploy-api.yml` → Lambda `novel-migrate`(下の「マイグレーション」) |
 
+PR では `.github/workflows/pr-checks.yml` が型・lint・テスト・ビルドを確かめる(デプロイはせず、秘密も本番の db も使わず、AI も呼ばない)。
+
 ## API の流れ
 
 1. `ruff check`(実行時の誤りだけを見る設定。`ruff.toml`)

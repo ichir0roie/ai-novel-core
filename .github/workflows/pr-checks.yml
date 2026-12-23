@@ -1,0 +1,101 @@
+# PR ごとに、型・lint・テスト・ビルドを確かめる。デプロイはしない(main へのマージで deploy-api.yml と Amplify が行う)。
+# 秘密・変数・本番の db は使わない。テストの db は infra_local/postgis.sh が Docker で用意する
+# 空の PostGIS に、作り物の行を足して使う(.claude/docs/testing.md の「web のセッション」と同じ用意)。AI(claude・Bedrock)は呼ばない。
+name: pr-checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install
+        run: |
+          pipx install 'uv>=0.9'
+          uv venv --python "$(cat .python-version)" .venv
+          uv pip install --python .venv/bin/python -r requirements.txt -r requirements-narou.txt
+
+      - name: ruff
+        run: uvx ruff check .
+
+      - name: pyright
+        if: ${{ !cancelled() }}
+        run: npx -y pyright --pythonpath .venv/bin/python
+
+      - name: test db
+        id: db
+        if: ${{ !cancelled() }}
+        run: |
+          dev=$(bash infra_local/postgis.sh .venv/bin/python)
+          echo "DEM_DEV_DATABASE_URL=$dev" >> "$GITHUB_ENV"
+          .venv/bin/python -m db.postgres.init_db --url "${dev%/*}/novel_test" --create-database
+          DEM_DEV_DATABASE_URL=$dev .venv/bin/python -m tool.test.seed_mock_db --n 100
+
+      - name: pytest
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: .venv/bin/python -m pytest tests -q -p no:warnings
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gui/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # node のバージョンは amplify.yml に合わせる
+      - name: node 24
+        run: |
+          . "$NVM_DIR/nvm.sh"
+          nvm install 24
+          dirname "$(nvm which 24)" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+      # 本番の変数は渡さない。建つことだけを確かめ、成果物は使わない
+      - name: build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  infra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: npm ci
+
+      - name: typecheck
+        run: npm run typecheck
