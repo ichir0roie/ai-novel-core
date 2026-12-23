@@ -56,7 +56,8 @@ def close() -> None:
 
 
 def _random_stamp(after: Stamp | None = None) -> Stamp:
-    low = after.western_digits[0] if after is not None else _YEAR_RANGE[0]
+    # 同じ年だと月日の引き方で `after` より前になり、表の「start < end」の制約で落ちるので、次の年から引く
+    low = after.western_digits[0] + 1 if after is not None else _YEAR_RANGE[0]
     year = randgen.randint(low, max(low, _YEAR_RANGE[1]))
     return Stamp.western(year, randgen.randint(1, 12), randgen.randint(1, 28),
                          randgen.randint(0, 23), randgen.randint(0, 59), randgen.randint(0, 59))
