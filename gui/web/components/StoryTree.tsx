@@ -30,7 +30,7 @@ const renumber = (draft: Draft, ids: number[]): Draft => {
  *  兄弟の中の並びは ▲▼ で入れ替え、兄弟みんなの `display_order` を上から 1, 2, … に振り直す。
  *  変更はブラウザに溜め、Apply で一件ずつの `story.update_story.UpdateStory` をバッチ(`batch.run_batch.RunBatch`)にまとめて渡す。
  *  行の右クリックで、子の作品を足すメニューを出す。 */
-export default function StoryTree() {
+export default function StoryTree({ chapterId }: { chapterId: number | null }) {
   const openPage = useOpenPage();
   const [source, setSource] = useState<Source | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +76,12 @@ export default function StoryTree() {
     () => (source && stories ? buildStoryTree(stories, source.episodes) : null),
     [source, stories],
   );
+  // 章で絞っても、並べ替え・親の付け替えは全部の作品(nodes)で数える。見せる枝だけを絞る
+  const shown = useMemo(() => {
+    if (nodes === null || chapterId === null) return nodes;
+    const chapter = findNode(nodes, chapterId);
+    return chapter ? [chapter] : [];
+  }, [nodes, chapterId]);
 
   useEffect(() => {
     if (changes.length === 0) return;
@@ -122,8 +128,8 @@ export default function StoryTree() {
   useSaveShortcut(() => void apply(), editing && changes.length > 0 && !saving);
 
   if (error) return <div className="status error">{error}</div>;
-  if (!nodes) return <div className="status info">{T.loading}</div>;
-  if (nodes.length === 0) return <div className="status info">{T.storyTree.noStories}</div>;
+  if (!nodes || !shown) return <div className="status info">{T.loading}</div>;
+  if (shown.length === 0) return <div className="status info">{T.storyTree.noStories}</div>;
 
   return (
     <div className="panel">
@@ -153,7 +159,7 @@ export default function StoryTree() {
       {saveError && <div className="status error">{saveError}</div>}
       <MoveTree
         name="story"
-        nodes={nodes}
+        nodes={shown}
         movable={editing}
         movingId={movingId}
         onMovingChange={setMovingId}

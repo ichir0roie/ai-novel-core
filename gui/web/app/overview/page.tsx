@@ -54,7 +54,7 @@ import {
   type View,
 } from "@/lib/timelineAxis";
 import { useRefresh } from "@/lib/refresh";
-import { useRecentChapter } from "@/lib/recentChapter";
+import { shareChapter, useDefaultChapter } from "@/lib/chapter";
 import { cardUnder, useReplaceQuery, useScrollBox, useWarnBeforeUnload } from "@/lib/timelinePage";
 
 // 縮尺と詰め方・絞り込みを覚えておく localStorage のキー。話のタイムラインとは別に覚える
@@ -428,7 +428,7 @@ export default function OverviewPage() {
   // 群れの名前。絞り込みの知らせと、プロットのカードに出す
   const groupOptions = useOptions("social_group");
   const groupLabel = (id: number) => T.nameId(groupOptions.find((o) => o.id === id)?.label ?? null, id);
-  useRecentChapter(
+  useDefaultChapter(
     storyId,
     useCallback((id: number) => navigate({ story_id: id }), [navigate]),
   );
@@ -1559,6 +1559,7 @@ export default function OverviewPage() {
               if (!closePlot() || !discardPending()) return;
               setSelected(null);
               setMessage(null);
+              shareChapter(value);
               navigate({ story_id: value });
             }}
             title={T.overview.story}

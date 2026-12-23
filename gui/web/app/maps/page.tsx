@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ChapterPicker from "@/components/ChapterPicker";
 import Marker from "@/components/MapMarker";
 import NameId from "@/components/NameId";
 import SideHead from "@/components/SideHead";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getMaps, getStoryRoute, type MapLocation, type MapsResponse, type StoryRoute } from "@/lib/api";
+import { useDefaultChapter } from "@/lib/chapter";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
@@ -18,6 +20,7 @@ import {
 import { badgeText, legPath, ROUTE_COLOR, routeLegs, routeVisits, type Visit } from "@/lib/storyRoute";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
+import { useReplaceQuery } from "@/lib/timelinePage";
 
 type Point = MapLocation & { lon: number; lat: number };
 type Shape = MapLocation & { polygon: Polygon };
@@ -28,8 +31,14 @@ export default function MapsPage() {
   const search = useSearchParams();
   // 場所の詳細から飛んできたとき。その場所の星を選び、その場所を中心に置いて描く
   const focus = Number(search.get("location")) || null;
-  // 作品から飛んできたとき。話の場所を作品の中の順に結んで描く
+  // 章。話の場所を章の中の順に結んで描く
   const storyId = Number(search.get("story")) || null;
+  const navigate = useReplaceQuery("/maps");
+  useDefaultChapter(
+    storyId,
+    useCallback((id: number) => navigate({ story: id }), [navigate]),
+    focus === null,
+  );
   const [data, setData] = useState<MapsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planetIndex, setPlanetIndex] = useState(0);
@@ -43,8 +52,11 @@ export default function MapsPage() {
   const { tip, show, hide } = useTooltip();
 
   useEffect(() => {
+    let alive = true;
     Promise.all([getMaps(), storyId == null ? null : getStoryRoute(storyId)])
       .then(([result, story]) => {
+        if (!alive) return;
+        setError(null);
         setData(result);
         setRoute(story);
         if (story) {
@@ -62,7 +74,10 @@ export default function MapsPage() {
         setPlanetIndex(index);
         if (result.planets[index].points.some((p) => p.id === focus)) setOrigin(focus);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
   }, [focus, storyId]);
 
   // 更新ボタンでは、選んだ星・立ち寄りはそのままにして中身だけ読み直す
@@ -118,7 +133,9 @@ export default function MapsPage() {
     sideRef.current?.querySelector("tr.on")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected, route]);
 
-  if (error) return <div className="status error">{error}</div>;
+  const chapterPicker = <ChapterPicker value={storyId} onChange={(id) => navigate({ story: id, location: null })} />;
+  // 覚えた章が消えていても選び直せるよう、読めないときも章の欄は出す
+  if (error) return <>{chapterPicker}<div className="status error">{error}</div></>;
   if (!data) return <div className="status info">{T.loading}</div>;
 
   const { categories, category_colors: colors, shape_opacity: opacity, bearings } = data;
@@ -217,11 +234,7 @@ export default function MapsPage() {
             : focusLocation ? T.maps.centeredOn(T.nameId(focusLocation.name, focusLocation.id)) : T.maps.title}
         </h1>
         <PageHelp page={T.maps.title} help={T.help.maps} />
-        {route && (
-          <Link href="/maps" className="hint">
-            {T.maps.fullMap}
-          </Link>
-        )}
+        {chapterPicker}
         {!route && focus != null && (
           <>
             {focusLocation && (

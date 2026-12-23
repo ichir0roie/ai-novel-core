@@ -224,6 +224,22 @@
               ],
               "title": "Order"
             }
+          },
+          {
+            "name": "chapter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chapter"
+            }
           }
         ],
         "responses": {
@@ -731,8 +747,26 @@
     "/api/relations": {
       "get": {
         "summary": "Relations",
-        "description": "人物相関図の元データ。画面(`/relations`)が描く",
+        "description": "人物相関図の元データ。画面(`/relations`)が描く。`chapter`(章の作品の id)を渡せば、その章の人物とその間の関係だけ",
         "operationId": "relations_api_relations_get",
+        "parameters": [
+          {
+            "name": "chapter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chapter"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -740,6 +774,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RelationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3508,6 +3552,11 @@
             ],
             "title": "Order",
             "type": "string"
+          },
+          "chapter_filter": {
+            "default": false,
+            "title": "Chapter Filter",
+            "type": "boolean"
           }
         },
         "required": [

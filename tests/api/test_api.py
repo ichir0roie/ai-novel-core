@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 from gui.api import app as api_app
 from gui.api.app import app
 from db.schema import (
-    Character, Episode, Plot, PlotCharacter, SocialGroup, SocialGroupMember, SocialGroupMemberTerm,
-    SocialGroupParent, SocialGroupTie, Story, get_env_session,
+    Character, CharacterRelation, CharacterSkill, Episode, Event, Idea, Location, Plot, PlotCharacter, SocialGroup,
+    SocialGroupMember, SocialGroupMemberTerm, SocialGroupParent, SocialGroupTie, Story, get_env_session,
 )
 
 
@@ -327,3 +327,60 @@ def test_chapter_groups(client):
     assert (characters[ids["head"]]["appears"], characters[ids["head"]]["mentioned"]) == (True, False)
     assert (characters[ids["rookie"]]["appears"], characters[ids["rookie"]]["mentioned"]) == (False, True)
     assert (characters[ids["absent"]]["appears"], characters[ids["absent"]]["mentioned"]) == (False, False)
+
+
+def test_filter_by_chapter(client):
+    with get_env_session() as s:
+        work = Story(name="絞り込みの作品", text="")
+        s.add(work)
+        s.flush()
+        chapter, other = (Story(name=name, text="", parent_story_id=work.id) for name in ("一章", "二章"))
+        s.add_all([chapter, other])
+        s.flush()
+        lead, friend, named, stranger = (Character(name=name, text="", kind="人物", story_id=work.id)
+                                         for name in ("主役", "友", "名前だけの人", "二章の人"))
+        inn, tower = (Location(name=name, text="", kind="建物", story_id=work.id) for name in ("宿", "塔"))
+        idea = Idea(name="術", text="", kind="魔法", story_id=work.id)
+        s.add_all([lead, friend, named, stranger, inn, tower, idea])
+        s.flush()
+        plot = Plot(story_id=chapter.id, name="一話", text="", start="1200/04/01", end="1200/04/10", location_id=inn.id,
+                    plot_characters=[PlotCharacter(character_id=lead.id), PlotCharacter(character_id=friend.id),
+                                     PlotCharacter(character_id=named.id, mentioned=True)])
+        later = Plot(story_id=other.id, name="二話", text="", start="1201/04/01", location_id=tower.id,
+                     plot_characters=[PlotCharacter(character_id=stranger.id)])
+        within, after = (Event(name=name, text="", time=time) for name, time in (("章の中", "1200/04/05"), ("章の後", "1200/05/01")))
+        pair, apart = (CharacterRelation(character_1_id=lead.id, character_2_id=other_id, relation="友", text="")
+                       for other_id in (friend.id, stranger.id))
+        skill, outside = (CharacterSkill(character_id=id_, name="剣術", text="") for id_ in (lead.id, stranger.id))
+        s.add_all([plot, later, within, after, pair, apart, skill, outside])
+        s.commit()
+        chapter_id, work_id = chapter.id, work.id
+        in_chapter = {"story": {chapter.id}, "plot": {plot.id}, "character": {lead.id, friend.id}, "location": {inn.id},
+                      "event": {within.id}, "character_relation": {pair.id}, "character_skill": {skill.id}, "idea": {idea.id}}
+        only_other = {"story": {other.id}, "plot": {later.id}, "character": {named.id, stranger.id}, "location": {tower.id},
+                      "event": {after.id}, "character_relation": {apart.id}, "character_skill": {outside.id}, "idea": set()}
+
+    def ids_of(table: str, story_id: int) -> set[int]:
+        response = client.get(f"/api/tables/{table}/records", params={"chapter": story_id, "limit": 500})
+        assert response.status_code == 200, table
+        return {item["id"] for item in response.json()["items"]}
+
+    for table, expected in in_chapter.items():
+        found = ids_of(table, chapter_id)
+        # 出来事は作品に結ばず期間で拾うので、ほかのテストの行も入る
+        assert expected <= found if table == "event" else found == expected, table
+        assert not only_other[table] & found, table
+        # 親の作品を選べば、章の分も全部入る
+        assert expected | only_other[table] <= ids_of(table, work_id), table
+
+    graph = client.get("/api/relations", params={"chapter": chapter_id}).json()
+    assert {character["id"] for character in graph["characters"]} == in_chapter["character"]
+    assert {relation["id"] for relation in graph["relations"]} == in_chapter["character_relation"]
+
+
+@pytest.mark.parametrize("table", ["social_group", "social_group_member", "social_group_norm", "social_group_tie",
+                                   "social_group_view", "episode", "character_motivation", "meme"])
+def test_filter_by_chapter_every_table(client, world, table):
+    response = client.get(f"/api/tables/{table}/records", params={"chapter": world.story_id})
+
+    assert response.status_code == 200

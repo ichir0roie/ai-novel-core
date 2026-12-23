@@ -3,15 +3,18 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ChapterPicker from "@/components/ChapterPicker";
 import NameId from "@/components/NameId";
 import SideHead from "@/components/SideHead";
 import Tooltip, { useTooltip } from "@/components/Tooltip";
 import { getRelations, type Relation, type RelationCharacter, type RelationsResponse } from "@/lib/api";
+import { useDefaultChapter } from "@/lib/chapter";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
+import { useReplaceQuery } from "@/lib/timelinePage";
 
 const R_NODE = 18;
 const BASE = 720;
@@ -80,6 +83,13 @@ export default function RelationsPage() {
   const search = useSearchParams();
   // 人物の詳細から飛んできたとき。その人物に関わる関係だけを描く
   const focus = Number(search.get("character")) || null;
+  const chapterId = Number(search.get("chapter")) || null;
+  const navigate = useReplaceQuery("/relations");
+  useDefaultChapter(
+    chapterId,
+    useCallback((id: number) => navigate({ chapter: id }), [navigate]),
+    focus === null,
+  );
   const [data, setData] = useState<RelationsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -92,19 +102,24 @@ export default function RelationsPage() {
   const { tip, show, hide } = useTooltip();
 
   useEffect(() => {
-    getRelations()
+    let alive = true;
+    getRelations(chapterId)
       .then((all) => {
+        if (!alive) return;
         const result = focus == null ? all : scopeTo(all, focus);
         setData(result);
         setPos(layout(result.characters, result.relations));
         setSelected(focus == null ? null : { type: "character", id: focus });
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [focus]);
+      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [focus, chapterId]);
 
   // 更新ボタンでは、選んだもの・動かした人物の置き場所はそのままにし、増えた人物だけを並べる
   useRefresh(() =>
-    getRelations()
+    getRelations(chapterId)
       .then((all) => {
         const result = focus == null ? all : scopeTo(all, focus);
         setData(result);
@@ -307,6 +322,7 @@ export default function RelationsPage() {
             {T.relations.fullGraph}
           </Link>
         )}
+        <ChapterPicker value={chapterId} onChange={(id) => navigate({ chapter: id, character: null })} />
         <span className="layers">
           {kinds.map((k) => (
             <label key={k}>

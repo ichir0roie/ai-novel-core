@@ -4,25 +4,25 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deleteMemes, getRecord, labelOf, listRecords, listWhole, type RecordList } from "@/lib/api";
-import { remembersList, rememberListParams, savedListParams } from "@/lib/listDefaults";
+import { defaultChapter } from "@/lib/chapter";
+import { rememberSort, savedSort } from "@/lib/listSort";
 import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
 import StoryTree from "@/components/StoryTree";
 import IdeaTree from "@/components/IdeaTree";
 import CharacterTree from "@/components/CharacterTree";
+import ChapterPicker from "@/components/ChapterPicker";
 import StylePreferenceEditor from "@/components/StylePreferenceEditor";
 import ListTable, { nextSort, Pager } from "@/components/ListTable";
 import NameId from "@/components/NameId";
 import PlotRecordPanel from "@/components/PlotRecordPanel";
 import PageHelp from "@/components/PageHelp";
-import { ChoicePicker } from "@/components/Picker";
-import { useOptions } from "@/components/ReferenceSelect";
 import { T, type Help } from "@/lib/text";
 
 const PAGE = 50;
 // 列名の query として扱わない(絞り込みのチップに出さない)もの
-const RESERVED = new Set(["q", "limit", "offset", "sort", "order"]);
+const RESERVED = new Set(["q", "limit", "offset", "sort", "order", "chapter"]);
 // 一覧で選んでまとめて消せるテーブル。抜き出しで溜まるミームを、本文を見て間引く
 const BULK_DELETE: Partial<Record<string, (ids: number[]) => Promise<unknown>>> = { meme: deleteMemes };
 // 横の枠(`PlotPanel`)が全面に重なる幅(globals.css の .side-panel)。この幅までは、行を押すとプロットの画面へ移る
@@ -65,18 +65,19 @@ export default function TablePage() {
     sideDirty.current = dirty;
   }, []);
   const sidePanel = table === "plot" && wide;
-  // プロットの一覧は章で絞る欄を出す
-  const chapterFilter = table === "plot";
-  const chapters = useOptions(chapterFilter ? "story" : null);
-  const chapterId = chapterFilter ? Number(search.get("story_id")) || null : null;
+  // 話の一覧を作品から開いたとき(story_id)は、見出しがその作品を出すので、章の欄は出さない
+  const chapterFilter = !!meta?.chapter_filter && !storyId;
+  const chapterId = chapterFilter ? Number(search.get("chapter")) || null : null;
 
-  // 引数の無い URL(Menu など)で開いたら、覚えてある章と並びを URL に入れてから読む
-  const restoring = remembersList(table) && search.toString() === "";
+  // 引数の無い URL(Menu など)で開いたら、全部の画面で共有する章と、この表で覚えた並びを URL に入れてから読む
+  const restoring = search.toString() === "";
   useEffect(() => {
     if (!restoring || !meta) return;
-    const p = savedListParams(table);
+    const p = savedSort(table);
     if (!p.has("sort")) p.set("sort", meta.sort);
     if (!p.has("order")) p.set("order", meta.order);
+    const chapter = meta.chapter_filter ? defaultChapter() : null;
+    if (chapter !== null) p.set("chapter", String(chapter));
     router.replace(`/tables/${table}?${p.toString()}`);
   }, [restoring, meta, table, router]);
 
@@ -90,15 +91,20 @@ export default function TablePage() {
     return p;
   }, [search, meta, restoring]);
   // 章・参照の列で絞っているあいだは、ページに分けずに全部の行を出す
-  const showAll = !!meta?.columns.some((c) => search.get(c.key));
+  const showAll = chapterId !== null || !!meta?.columns.some((c) => search.get(c.key));
 
+  // 全部の行は読むのに時間が掛かるので、条件を変えたら、前の条件で読んだ結果は捨てる
+  const latestLoad = useRef(0);
   const loadList = useCallback(async () => {
     if (!params) return;
+    const load = ++latestLoad.current;
     try {
-      setData(await (showAll ? listWhole : listRecords)(table, params));
+      const result = await (showAll ? listWhole : listRecords)(table, params);
+      if (load !== latestLoad.current) return;
+      setData(result);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (load === latestLoad.current) setError(e instanceof Error ? e.message : String(e));
     }
   }, [table, params, showAll]);
 
@@ -135,7 +141,6 @@ export default function TablePage() {
       else p.set(key, value);
     }
     if (!("offset" in changes)) p.delete("offset");
-    rememberListParams(table, p, Object.keys(changes));
     router.push(`/tables/${table}?${p.toString()}`);
   };
   const setParam = (key: string, value: string | null) => setParams({ [key]: value });
@@ -165,20 +170,31 @@ export default function TablePage() {
       </button>
     </span>
   );
+  const chapterPicker = chapterFilter && (
+    <ChapterPicker value={chapterId} onChange={(id) => setParam("chapter", id === null ? null : String(id))} />
+  );
   if (tree) {
+    // 章を変えたら、前の章で読んだ木が後から届いて重ならないよう作り直す(story は並べ替えの途中を捨てないよう作り直さず、読み直しもしない)
     return (
       <>
         <PageTitle kind={table} record={recordName} />
         {heading(table, T.help.tableList)}
         <div className="toolbar">
           {viewSwitch}
+          {chapterPicker}
           <Link href={`/tables/${table}/new`}>
             <button type="button" className="primary">
               {T.list.add}
             </button>
           </Link>
         </div>
-        {table === "story" ? <StoryTree /> : table === "idea" ? <IdeaTree /> : <CharacterTree />}
+        {table === "story" ? (
+          <StoryTree chapterId={chapterId} />
+        ) : table === "idea" ? (
+          <IdeaTree key={chapterId} chapterId={chapterId} />
+        ) : (
+          <CharacterTree key={chapterId} chapterId={chapterId} />
+        )}
       </>
     );
   }
@@ -194,11 +210,15 @@ export default function TablePage() {
     );
   }
 
-  const sortBy = (key: string) => setParams(nextSort(meta, sort, order, key));
+  const sortBy = (key: string) => {
+    const next = nextSort(meta, sort, order, key);
+    rememberSort(table, next);
+    setParams(next);
+  };
 
-  // 列名の query で絞り込んでいるもの(参照列のセルをクリックすると増える)。見出しに出す作品と、欄で選ぶ章は除く
+  // 列名の query で絞り込んでいるもの(参照列のセルをクリックすると増える)。見出しに出す作品は除く
   const filters = [...search.entries()].filter(
-    ([key]) => !RESERVED.has(key) && !((storyId || chapterFilter) && key === "story_id")
+    ([key]) => !RESERVED.has(key) && !(storyId && key === "story_id")
       && meta.columns.some((c) => c.key === key),
   );
   const toggle = (id: number) => {
@@ -248,19 +268,7 @@ export default function TablePage() {
       {heading(title, T.help.tableList)}
       <div className="toolbar">
         {viewSwitch}
-        {chapterFilter && (
-          <div className="hint timeline-filter">
-            {T.overview.story}
-            <ChoicePicker
-              title={T.overview.story}
-              choices={chapters.map((o) => ({ value: o.id, label: T.nameId(o.label, o.id) }))}
-              value={chapterId}
-              onChange={(id) => setParam("story_id", id === null ? null : String(id))}
-              emptyLabel={T.list.allChapters}
-              placeholder={chapterId === null ? T.list.allChapters : T.idMark(chapterId)}
-            />
-          </div>
-        )}
+        {chapterPicker}
         <form
           style={{ display: "contents" }}
           onSubmit={(e) => {

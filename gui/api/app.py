@@ -224,15 +224,16 @@ def table_counts(s: Session = Depends(session_dep)) -> TableCounts:
 def list_records(table: str, request: Request, q: str | None = None,
                  limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
                  sort: str | None = None, order: str | None = Query(None, pattern="^(asc|desc)$"),
+                 chapter: int | None = None,
                  s: Session = Depends(session_dep)) -> RecordList:
     from gui.api import records
     from gui.api.tables import spec_of
 
     spec = spec_of(table)
-    reserved = {"q", "limit", "offset", "sort", "order"}
+    reserved = {"q", "limit", "offset", "sort", "order", "chapter"}
     filters = {key: value for key, value in request.query_params.items() if key not in reserved}
     return records.list_records(s, spec, q=q, limit=limit, offset=offset,
-                                sort=sort or spec.sort, order=order or spec.order, filters=filters)
+                                sort=sort or spec.sort, order=order or spec.order, filters=filters, chapter=chapter)
 
 
 @app.get("/api/tables/{table}/options", response_model=OptionList)
@@ -358,11 +359,14 @@ def get_story_route(story_id: int, s: Session = Depends(session_dep)) -> StoryRo
 
 
 @app.get("/api/relations", response_model=RelationsResponse)
-def relations(s: Session = Depends(session_dep)) -> RelationsResponse:
-    """人物相関図の元データ。画面(`/relations`)が描く"""
+def relations(chapter: int | None = None, s: Session = Depends(session_dep)) -> RelationsResponse:
+    """人物相関図の元データ。画面(`/relations`)が描く。`chapter`(章の作品の id)を渡せば、その章の人物とその間の関係だけ"""
     from data_access_logic.character.relation_graph import COLORS, relation_graph
+    from db.schema import Character, CharacterRelation
+    from gui.api.chapter_filter import chapter_condition
 
-    graph = relation_graph(s)
+    graph = relation_graph(s) if chapter is None else relation_graph(
+        s, chapter_condition(s, Character, chapter), chapter_condition(s, CharacterRelation, chapter))
     return RelationsResponse(characters=graph.characters, relations=graph.relations, colors=list(COLORS))
 
 

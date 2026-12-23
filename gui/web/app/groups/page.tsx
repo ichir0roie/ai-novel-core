@@ -12,7 +12,7 @@ import { buildForest, inChapter, membersByGroup } from "@/lib/groupTree";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
-import { useRecentChapter } from "@/lib/recentChapter";
+import { shareChapter, useDefaultChapter } from "@/lib/chapter";
 import { T } from "@/lib/text";
 import { useReplaceQuery } from "@/lib/timelinePage";
 
@@ -42,7 +42,7 @@ export default function GroupsPage() {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-group-id="${groupId}"]`)?.focus());
   }, [navigate, pickedGroupId]);
 
-  useRecentChapter(
+  useDefaultChapter(
     storyId,
     useCallback((id: number) => navigate({ story_id: id }), [navigate]),
   );
@@ -115,7 +115,10 @@ export default function GroupsPage() {
               table="story"
               value={storyId}
               nullable
-              onChange={(value) => navigate({ story_id: value, group: null })}
+              onChange={(value) => {
+                shareChapter(value);
+                navigate({ story_id: value, group: null });
+              }}
               title={T.groups.chapter}
             />
           </div>

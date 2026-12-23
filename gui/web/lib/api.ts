@@ -260,7 +260,9 @@ export type Relation = components["schemas"]["Relation"];
 export const getMaps = () => api<MapsResponse>("/api/maps");
 export const getDetailMap = (locationId: number) => api<DetailMapResponse>(`/api/maps/detail?location_id=${locationId}`);
 export const getStoryRoute = (storyId: number) => api<StoryRoute>(`/api/story_route?story_id=${storyId}`);
-export const getRelations = () => api<RelationsResponse>("/api/relations");
+/** `chapter`(章の作品の id)を渡せば、その章の人物とその間の関係だけ */
+export const getRelations = (chapter: number | null = null) =>
+  api<RelationsResponse>(`/api/relations${chapter === null ? "" : `?chapter=${chapter}`}`);
 export type ChapterGroups = components["schemas"]["ChapterGroups"];
 export type ChapterGroup = components["schemas"]["Group"];
 export type ChapterCharacter = components["schemas"]["ChapterCharacter"];

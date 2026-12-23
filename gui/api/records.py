@@ -31,6 +31,7 @@ from db import story_scope
 from db.child_lists import child_model
 from db.schema import Base, Character, Episode, Event, Plot
 from db.stamp import using_calendar
+from gui.api.chapter_filter import chapter_condition, filters_by_chapter
 from gui.api.models import Labels, Option, RecordList, RecordResponse
 from gui.api.tables import TABLE_BY_NAME, TableSpec, spec_of, writer_of
 
@@ -192,9 +193,12 @@ def _search_condition(spec: TableSpec, q: str) -> ColumnElement[bool]:
 
 
 def list_records(s: Session, spec: TableSpec, q: str | None, limit: int, offset: int,
-                 sort: str, order: str, filters: dict[str, str]) -> RecordList:
+                 sort: str, order: str, filters: dict[str, str], chapter: int | None = None) -> RecordList:
+    """`chapter` は章(作品の id)。章で絞れない表(`chapter_filter.py`)では効かない"""
     model = spec.model
     conditions = []
+    if chapter is not None and filters_by_chapter(model):
+        conditions.append(chapter_condition(s, model, chapter))
     if q:
         conditions.append(_search_condition(spec, q))
     for key, value in filters.items():
@@ -210,9 +214,25 @@ def list_records(s: Session, spec: TableSpec, q: str | None, limit: int, offset:
     rows = s.scalars(loading(select(model).where(*conditions).order_by(*_ordering(model, sort, order))
                              .limit(limit).offset(offset), spec.record_model)).all()
     summaries, labels = summaries_of(s, spec, rows)
+    # session は行を弱い参照でしか持たないので、書き出すまで手元に置く
+    _owners = _calendar_owners(s, model, rows)
     return RecordList(total=total, limit=limit, offset=offset,
                       items=[_dumped_in_own_calendar(s, spec, row, summary) for row, summary in zip(rows, summaries)],
                       labels=labels)
+
+
+def _calendar_owners(s: Session, model: type[Base], rows: Sequence[Base]) -> list[Base]:
+    """暦を持たない子の行の、持ち主の行。`custom_stamp_of_row` が一行ずつ引かないよう、先にまとめて読む"""
+    if "custom_stamp_id" in model.__table__.columns:
+        return []
+    owners: list[Base] = []
+    for column in model.__table__.columns:
+        for foreign_key in column.foreign_keys:
+            target = TABLE_BY_NAME.get(foreign_key.column.table.name)
+            ids = {getattr(row, column.key) for row in rows} - {None}
+            if target is not None and ids:
+                owners.extend(s.scalars(select(target.model).where(target.model.id.in_(ids))).all())
+    return owners
 
 
 def _dumped_in_own_calendar(s: Session, spec: TableSpec, row: Base, summary: RecordSummary) -> dict[str, Any]:

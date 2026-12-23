@@ -7,7 +7,7 @@
 出した群れと、群れどうしの線(`social_group_tie`)か上下でじかにつながる群れも、その上の群れまで含めて関連の群れ
 (`related`)として出す(画面は薄く出す)。章の人物のいない組織でも、出ている組織から何がつながっているかを見せるため。
 章の期間(章のプロットの時刻の幅)に効いている所属・役・上下だけを使う。群れは作品の木の一番上の作品にあるので、
-章から上の作品までたどって絞る。
+章から上の作品までたどって絞る。章のプロットには、子孫の作品(章・外伝)のプロットも入れる。
 """
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ def _member_of(member: SocialGroupMember, start: Stamp | None, end: Stamp | None
 
 def chapter_groups(s: Session, story_id: int) -> ChapterGroups:
     story = common_query.get_row(s, Story, story_id)
-    plots = s.scalars(select(Plot).where(Plot.story_id == story.id)).all()
+    plots = s.scalars(select(Plot).where(Plot.story_id.in_(common_query.descendant_story_ids(s, story.id)))).all()
     times = [time for plot in plots for time in (plot.start, plot.end) if time is not None]
     start, end = (min(times), max(times)) if times else (None, None)
 

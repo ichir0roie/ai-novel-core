@@ -11,7 +11,7 @@ import { T } from "@/lib/text";
 import { useRefresh } from "@/lib/refresh";
 
 /** アイデア一覧を、親の右へ子を連ねる組織図の形の木で出す。親の付け替えはその場で `parent_idea_id` を保存する。 */
-export default function IdeaTree() {
+export default function IdeaTree({ chapterId }: { chapterId: number | null }) {
   const openPage = useOpenPage();
   const [ideas, setIdeas] = useState<Rec[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,13 +20,17 @@ export default function IdeaTree() {
 
   const load = useCallback(async () => {
     try {
-      const items = await listAllRecords("idea", { sort: "id", order: "asc" });
+      const items = await listAllRecords("idea", {
+        sort: "id",
+        order: "asc",
+        ...(chapterId === null ? {} : { chapter: String(chapterId) }),
+      });
       setIdeas(items);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [chapterId]);
 
   useEffect(() => {
     void load();
