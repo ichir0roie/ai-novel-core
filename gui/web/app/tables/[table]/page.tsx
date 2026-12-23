@@ -89,8 +89,8 @@ export default function TablePage() {
     if (!p.has("order")) p.set("order", meta.order);
     return p;
   }, [search, meta, restoring]);
-  // プロットの一覧は、章・参照の列で絞っているあいだ、ページに分けずに全部の行を出す
-  const showAll = table === "plot" && !!meta?.columns.some((c) => search.get(c.key));
+  // 章・参照の列で絞っているあいだは、ページに分けずに全部の行を出す
+  const showAll = !!meta?.columns.some((c) => search.get(c.key));
 
   const loadList = useCallback(async () => {
     if (!params) return;
