@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deleteMemes, getRecord, labelOf, listRecords, type RecordList } from "@/lib/api";
+import { remembersList, rememberListParams, savedListParams } from "@/lib/listDefaults";
 import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
@@ -15,6 +16,8 @@ import ListTable, { nextSort, Pager } from "@/components/ListTable";
 import NameId from "@/components/NameId";
 import PlotRecordPanel from "@/components/PlotRecordPanel";
 import PageHelp from "@/components/PageHelp";
+import { ChoicePicker } from "@/components/Picker";
+import { useOptions } from "@/components/ReferenceSelect";
 import { T, type Help } from "@/lib/text";
 
 const PAGE = 50;
@@ -62,16 +65,30 @@ export default function TablePage() {
     sideDirty.current = dirty;
   }, []);
   const sidePanel = table === "plot" && wide;
+  // プロットの一覧は章で絞る欄を出す
+  const chapterFilter = table === "plot";
+  const chapters = useOptions(chapterFilter ? "story" : null);
+  const chapterId = chapterFilter ? Number(search.get("story_id")) || null : null;
+
+  // 引数の無い URL(Menu など)で開いたら、覚えてある章と並びを URL に入れてから読む
+  const restoring = remembersList(table) && search.toString() === "";
+  useEffect(() => {
+    if (!restoring || !meta) return;
+    const p = savedListParams(table);
+    if (!p.has("sort")) p.set("sort", meta.sort);
+    if (!p.has("order")) p.set("order", meta.order);
+    router.replace(`/tables/${table}?${p.toString()}`);
+  }, [restoring, meta, table, router]);
 
   // 並びの既定はテーブルごと(TableMeta.sort / order)。meta が来るまでは決められない
   const params = useMemo(() => {
-    if (!meta) return null;
+    if (!meta || restoring) return null;
     const p = new URLSearchParams(search.toString());
     if (!p.has("limit")) p.set("limit", String(PAGE));
     if (!p.has("sort")) p.set("sort", meta.sort);
     if (!p.has("order")) p.set("order", meta.order);
     return p;
-  }, [search, meta]);
+  }, [search, meta, restoring]);
 
   const loadList = useCallback(async () => {
     if (!params) return;
@@ -116,6 +133,7 @@ export default function TablePage() {
       else p.set(key, value);
     }
     if (!("offset" in changes)) p.delete("offset");
+    rememberListParams(table, p, Object.keys(changes));
     router.push(`/tables/${table}?${p.toString()}`);
   };
   const setParam = (key: string, value: string | null) => setParams({ [key]: value });
@@ -176,9 +194,9 @@ export default function TablePage() {
 
   const sortBy = (key: string) => setParams(nextSort(meta, sort, order, key));
 
-  // 列名の query で絞り込んでいるもの(参照列のセルをクリックすると増える)。見出しに出す作品は除く
+  // 列名の query で絞り込んでいるもの(参照列のセルをクリックすると増える)。見出しに出す作品と、欄で選ぶ章は除く
   const filters = [...search.entries()].filter(
-    ([key]) => !RESERVED.has(key) && !(storyId && key === "story_id")
+    ([key]) => !RESERVED.has(key) && !((storyId || chapterFilter) && key === "story_id")
       && meta.columns.some((c) => c.key === key),
   );
   const toggle = (id: number) => {
@@ -228,6 +246,19 @@ export default function TablePage() {
       {heading(title, T.help.tableList)}
       <div className="toolbar">
         {viewSwitch}
+        {chapterFilter && (
+          <div className="hint timeline-filter">
+            {T.overview.story}
+            <ChoicePicker
+              title={T.overview.story}
+              choices={chapters.map((o) => ({ value: o.id, label: T.nameId(o.label, o.id) }))}
+              value={chapterId}
+              onChange={(id) => setParam("story_id", id === null ? null : String(id))}
+              emptyLabel={T.list.allChapters}
+              placeholder={chapterId === null ? T.list.allChapters : T.idMark(chapterId)}
+            />
+          </div>
+        )}
         <form
           style={{ display: "contents" }}
           onSubmit={(e) => {

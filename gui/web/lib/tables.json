@@ -473,7 +473,7 @@
       ],
       "child_lists": [],
       "sort": "start",
-      "order": "desc"
+      "order": "asc"
     },
     {
       "name": "character",
