@@ -13,6 +13,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import EpisodeChart, { type ChartEpisode } from "@/components/EpisodeChart";
 import HoverCard from "@/components/HoverCard";
 import Modal from "@/components/Modal";
 import PlotPanel, { changedPlotKeys, plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
@@ -519,6 +520,29 @@ export default function OverviewPage() {
     () => new Map((data?.characters ?? []).map((character) => [character.id, character.name ?? `#${character.id}`])),
     [data],
   );
+  const characterName = useCallback((id: number) => names.get(id) ?? `#${id}`, [names]);
+  // 下のグラフに並べる、章の話。溜めた変更を当てた時刻の順
+  const chartEpisodes = useMemo((): ChartEpisode[] => {
+    const letters = new Map(episodes.map((episode) => [episode.id, episode.letters]));
+    return plotSteps.flatMap((plot) =>
+      plot.episode_id === null || !plot.in_story
+        ? []
+        : [
+            {
+              id: plot.episode_id,
+              plotId: plot.id,
+              title: plot.name,
+              period: T.span(plot.start, plot.end) || plot.start,
+              storyId: plot.story_id,
+              storyName: storyNames.get(plot.story_id) ?? T.nameId(null, plot.story_id),
+              letters: letters.get(plot.episode_id) ?? 0,
+              posted: plot.episode_posted,
+              characterIds: plot.character_ids,
+              mentionedIds: plot.mentioned_character_ids,
+            },
+          ],
+    );
+  }, [plotSteps, episodes, storyNames]);
   // 子を持つ出来事(企て)
   const parentIds = useMemo(
     () => new Set((data?.events ?? []).map((event) => event.parent_event_id).filter((id) => id != null)),
@@ -709,6 +733,20 @@ export default function OverviewPage() {
       mentioned_character_ids: plot.mentioned_character_ids,
     };
     setPlotEdit({ id: plot.id, episodeId: plot.episode_id, saved: form, form });
+  };
+
+  /** 下のグラフで押した話のプロットを右の枠に開き、札の欄をその札が見える所まで送る */
+  const openFromChart = (id: number, e: OpenModifiers) => {
+    const plot = plotById.get(id);
+    if (!plot) return;
+    openPlot(plot, e);
+    const card = tree.placed.find((one) => one.item.key === plotKey(id));
+    if (inNewTab(e) || !card) return;
+    scrollRef.current?.scrollTo({
+      left: Math.max(0, card.at - box.viewport / 4),
+      top: Math.max(0, laneTop(card.lane) - box.height / 3),
+      behavior: "smooth",
+    });
   };
 
   /** 札の欄の空いた所を押したら、その時刻に話の付かないプロットを足す枠を出す */
@@ -1647,6 +1685,17 @@ export default function OverviewPage() {
           </div>
           {plotEdit && renderPlot(plotEdit)}
         </div>
+      )}
+      {data && scope && (
+        <EpisodeChart
+          episodes={chartEpisodes}
+          characterName={characterName}
+          activePlotId={hoverKey?.startsWith("pl") ? Number(hoverKey.slice(2)) : (plotEdit?.id ?? null)}
+          onHover={(id) => setHoverKey(id === null ? null : plotKey(id))}
+          onOpen={openFromChart}
+          showTip={show}
+          hideTip={hide}
+        />
       )}
       {/* 溜めた変更があるあいだだけ、画面の下の真ん中に浮かべる。表の並びを押し下げず、スクロールしても見えたままにする */}
       {pendingCount > 0 && (

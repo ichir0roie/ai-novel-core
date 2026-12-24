@@ -494,6 +494,30 @@ export const T = {
       noName: "(no name)",
       noText: "(no text)",
     },
+    chart: {
+      title: "Length & appearances",
+      average: (letters: number) => `avg ${letters.toLocaleString()}`,
+      averageOf: (written: number, letters: number) =>
+        `avg ${letters.toLocaleString()} chars over ${written} written episode${written === 1 ? "" : "s"}`,
+      letters: (letters: number) => `${letters.toLocaleString()} chars`,
+      noText: "no text yet",
+      posted: "posted",
+      written: "written",
+      appears: "appears",
+      mentioned: "name only",
+      character: "Character",
+      count: "eps",
+      countHint: "Number of episodes the character appears in. Click to sort by it.",
+      away: "away",
+      awayHint: "Written episodes since the last appearance. Click to sort by it.",
+      awayCount: (n: number | null) =>
+        n === null
+          ? "not in a written episode yet"
+          : n === 0
+            ? "in the latest written episode"
+            : `away for ${n} written episode${n === 1 ? "" : "s"}`,
+      noCharacters: "No characters are linked to these plots.",
+    },
   },
 
   episodeSheet: {
@@ -890,6 +914,16 @@ export const T = {
             "プロットの札(話の札も)を押すと、画面の右の 1/3 ほどに、名前・始まり・終わり・場所・登場人物(characters)・名前だけ出る人物(mentioned)・本文を直す枠を開く。登場人物は、プロットの画面と同じくボタンからモーダルで選び、並んだ名前を押すとその人物をプロットの始まりの時点で見る。枠を開いたまま札の欄を動かせ、別の札を押すと枠の中身が替わる。枠で直した時刻は Save ですぐ保存し、その札に溜めてあった時刻の変更は外す。話の札の名前は話の題、時刻は話の時刻、本文は話のプロット。Open episode でそのプロットの話のページへ移る。押した時に db を読み直し、話があればそれを開き、無ければ Create episode としてプロットから作ってから開く(題・時刻はプロットのもの。一つのプロットに話は一つ)。話の付かないプロットは Delete で消せる(子のプロットが残っていれば消せない)。話を作る前に、書きかけは先に Save する。Ctrl(⌘)を押しながらならプロットのページを別タブで開く。話はここで足さず、プロットから作る。",
             "札の欄の空いた所を押すと、その時刻に話の付かないプロットを足す枠を右に開き、押した所に仮の札(破線の札)を出す(選んだ章の作品に足す)。仮の札は掴んで左右に動かすと時刻、左端・右端を掴むと期間が変わり、枠の始まり・終わりに入る。枠で時刻を直しても仮の札が動く。名前を入れて枠の Add で足す。名前も本文も無いうちに別の所を押すと、そこへ仮の札を移す。章の時期の外に足したプロットは、読み直すとこの画面には出ない。",
             "出来事の札を押すと、時刻・親・場所・重視度・当事者・本文を読むだけの枠で出す。そこから出来事のページを開ける。",
+          ],
+        },
+        {
+          heading: "話の長さと人物の出番(画面の下)",
+          points: [
+            "選んだ章の話を時刻の順に等間隔の列で並べ、上の棒で本文の字数、下の行で人物の出番を見せる。Group で絞っていれば、その群れを結んだプロットの話だけを並べる。",
+            "棒の色は札と同じ(黄は書いただけ、青は投稿済み)。本文の無い話は棒を出さない。破線は、本文のある話の平均の字数。作品が替わる所には縦の線を引く。",
+            "塗った丸は登場人物(characters)、輪は名前だけ出る人物(mentioned)。一度も登場しない人物は出さない。本文の無い話の丸は薄く出す(プロットの予定)。",
+            "eps は登場する話の数、away は最後に登場してから、本文のある話が何話続いたか(予定の話は数えない。登場する話にまだ本文が無ければ –)。見出しを押すと、その数の多い順に並べる。",
+            "列に乗せると、その話の字数と人物を吹き出しで出し、上の札の線も濃くする。押すと、その話のプロットを右の枠に開き、上の欄をその札まで送る。",
           ],
         },
       ],

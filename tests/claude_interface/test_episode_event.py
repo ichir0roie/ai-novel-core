@@ -7,7 +7,7 @@ from data_access_logic.episode.read_episode_brief import ReadEpisodeBrief
 from data_access_logic.episode.read_episode_events import ReadEpisodeEvents
 from data_access_logic.episode.unlink_episode_events import UnlinkEpisodeEvents
 from data_access_logic.event.delete_event import DeleteEvent
-from db.schema import EpisodeEvent, EpisodeEventUse, get_env_session
+from db.schema import Episode, EpisodeEvent, EpisodeEventUse, get_env_session
 from gui.api.overview import overview
 
 
@@ -61,3 +61,17 @@ def test_overview_lists_linked_events(shown, world):
 
     [episode] = [episode for episode in result.episodes if episode.id == world.episode_id]
     assert episode.event_ids == [world.child_event_id]
+
+
+def test_overview_gives_letters_of_the_text(world):
+    with get_env_session() as s:
+        episode = s.get_one(Episode, world.episode_id)
+        episode.main_text = "あいうえお"
+        s.commit()
+        written = overview(s, world.story_id)
+        episode.main_text = ""
+        s.commit()
+        unwritten = overview(s, world.story_id)
+
+    assert [one.letters for one in written.episodes if one.id == world.episode_id] == [5]
+    assert [one.letters for one in unwritten.episodes if one.id == world.episode_id] == [0]

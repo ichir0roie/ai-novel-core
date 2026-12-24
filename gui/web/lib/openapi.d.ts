@@ -706,6 +706,8 @@ export interface components {
             in_story: boolean;
             /** Plot Id */
             plot_id: number;
+            /** Letters */
+            letters: number;
             /** Event Ids */
             event_ids: number[];
         };

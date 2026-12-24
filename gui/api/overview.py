@@ -51,7 +51,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
         linked[episode_id].append(event_id)
     episodes = [OverviewEpisode(id=episode.id, title=episode.title, start=str(episode.start), end=_text(episode.end),
                                 story_id=episode.story_id, story_name=story_names.get(episode.story_id),
-                                in_story=episode.story_id in chapter_ids, plot_id=episode.plot_id, event_ids=linked[episode.id])
+                                in_story=episode.story_id in chapter_ids, plot_id=episode.plot_id, letters=episode.letters,
+                                event_ids=linked[episode.id])
                 for episode in found if episode.start is not None]
 
     found_plots = s.scalars(

@@ -929,6 +929,48 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
 .overview-plot-card-text.empty { color: var(--muted); }
 /* 縦のスクロールバーをいつも出しておき、行の数が変わっても見える幅(縮尺)が変わらないようにする */
 .timeline.overview .timeline-scroll { overflow-y: scroll; }
+/* 見取り図の下の、話の字数の棒と人物の出番(components/EpisodeChart)。左の人物の欄と上の棒を貼り付け、残りを縦横にスクロールする */
+.episode-chart { --chart-name: 230px; flex-shrink: 0; min-height: 0; max-height: 42%; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); font-size: 0.8rem; }
+.episode-chart-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; padding: 4px 10px; flex-shrink: 0; }
+.episode-chart-toggle { border: 0; background: none; padding: 0.1rem 0.2rem; font-weight: 600; }
+.episode-chart-legend { display: inline-flex; flex-wrap: wrap; gap: 0 0.9rem; margin-left: auto; }
+.episode-chart-key { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; }
+.episode-chart-key > span { position: static; transform: none; }
+.episode-chart-swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--written); }
+.episode-chart-swatch.posted { background: var(--episode); }
+.episode-chart-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+.episode-chart-row { display: flex; width: max-content; min-width: 100%; height: 22px; }
+.episode-chart-row.bars { position: sticky; top: 0; z-index: 3; height: 92px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.episode-chart-row:not(.bars):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.episode-chart-name { position: sticky; left: 0; z-index: 2; width: var(--chart-name); flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0 6px 0 12px; background: var(--panel); border-right: 1px solid var(--line); }
+.bars > .episode-chart-name { align-items: flex-end; padding-bottom: 1px; color: var(--muted); }
+.episode-chart-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.episode-chart-number, .episode-chart-sort { width: 2.9rem; flex-shrink: 0; text-align: right; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.episode-chart-number.none { color: var(--muted); opacity: 0.6; }
+.episode-chart-sort { border: 0; background: none; padding: 0; color: var(--muted); }
+.episode-chart-sort[aria-pressed="true"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* 列の幅は話の数で割る。話が多ければ min-width までしか縮めず、横にスクロールする */
+.episode-chart-track { position: relative; flex: 1; cursor: pointer; }
+.episode-chart-plot { position: absolute; inset: 10px 0 18px; border-bottom: 1px solid var(--line); pointer-events: none; }
+.episode-chart-bar { position: absolute; bottom: 0; background: var(--written); border-radius: 3px 3px 0 0; border: solid transparent; border-width: 0 max(1px, 12%); background-clip: padding-box; }
+.episode-chart-bar.posted { background-color: var(--episode); }
+.episode-chart-average { position: absolute; left: 0; right: 0; z-index: 1; height: 0; border-top: 1px dashed var(--muted); }
+.episode-chart-average > span { position: sticky; left: calc(var(--chart-name) + 4px); display: inline-block; vertical-align: top; transform: translateY(-100%); padding: 0 3px; font-size: 0.68rem; line-height: 1.3; background: color-mix(in srgb, var(--panel) 80%, transparent); }
+.episode-chart-episode { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-family: var(--mono); font-size: 0.65rem; line-height: 16px; white-space: nowrap; overflow: visible; }
+.episode-chart-episode:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.episode-chart-story { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--muted); opacity: 0.5; }
+.episode-chart-active { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+/* 最初に出る話から最後に出る話までの線。途中の抜けが、丸の間の線の長さで見える */
+.episode-chart-span { position: absolute; top: 50%; border-top: 1px solid var(--line); }
+.episode-chart-dot { position: absolute; top: 50%; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid var(--accent); background: var(--accent); }
+.episode-chart-dot.mentioned { background: var(--panel); border-color: var(--muted); }
+.episode-chart-dot.planned { opacity: 0.45; }
+.episode-chart-empty { padding: 0.5rem 12px; }
+@media (max-width: 640px) {
+  .episode-chart { --chart-name: 150px; }
+  .episode-chart-legend { display: none; }
+  .episode-chart-number, .episode-chart-sort { width: 2.1rem; }
+}
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }
 .episode-sheet-character { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
 .episode-sheet-relations { display: flex; flex-wrap: wrap; gap: 0.3rem; }
