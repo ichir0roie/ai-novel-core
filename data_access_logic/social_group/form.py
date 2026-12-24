@@ -26,6 +26,7 @@ def _not_cleared(value: Any) -> Any:
 
 class SocialGroupCreateForm(Form):
     name: str = Field(min_length=1)
+    reading: str | None = None
     # 国・都市・町・村・家・親族・冒険者・冒険者チーム・商会・組・教団など(タグ。扱いは分けない)
     kind: str = Field(min_length=1)
     story_id: Annotated[int | None, References("story")] = None
@@ -49,6 +50,7 @@ class SocialGroupCreateForm(Form):
 class SocialGroupUpdateForm(Form):
     id: int
     name: str | None = Field(default=None, min_length=1)
+    reading: str | None = None
     kind: str | None = Field(default=None, min_length=1)
     story_id: Annotated[int | None, References("story")] = None
     custom_stamp_id: Annotated[int | None, References("custom_stamp")] = _CALENDAR_FIELD

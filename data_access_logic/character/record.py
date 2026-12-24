@@ -107,6 +107,7 @@ class CharacterRelationHistoryRow(_HistoryRow):
 class CharacterHead(Material):
     id: int
     name: str | None = None
+    reading: str | None = None
     kind: str
     main_character: bool
     story_id: int | None = None

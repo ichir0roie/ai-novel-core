@@ -9,6 +9,7 @@ from data_access_logic.material import Form, References, Timestamp
 
 class IdeaCreateForm(Form):
     name: str = Field(min_length=1)
+    reading: str | None = None
     kind: str = Field(min_length=1)
     text: str = ""
     # 渡さなければ、kind の分類アイデアを履歴の行の場所から探して親にする
@@ -23,6 +24,7 @@ class IdeaCreateForm(Form):
 class IdeaUpdateForm(Form):
     id: int
     name: str | None = None
+    reading: str | None = None
     kind: str | None = None
     text: str | None = None
     parent_idea_id: int | None = None

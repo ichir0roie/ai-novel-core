@@ -24,6 +24,7 @@ class IdeaHistoryRow(Form):
 class IdeaRecord(Material):
     id: int
     name: str
+    reading: str | None = None
     kind: str
     parent_idea_id: int | None = None
     story_id: int | None = None

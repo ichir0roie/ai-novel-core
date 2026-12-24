@@ -400,6 +400,8 @@ class CharacterCreation(Material):
     """生んだ人物・対象として足す値。"""
 
     name: str
+    # 名の読み。人物以外の対象は、読みを決めないので空
+    reading: str | None = None
     kind: str
     writing: CharacterWriting
     # 装いの物(人目に見える跡と身に着けている物)。人物以外は空

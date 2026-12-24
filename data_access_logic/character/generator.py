@@ -308,6 +308,7 @@ def character_creation(
                 + "".join(f"    ミーム: {drawn.position}: {drawn.text}\n" for drawn in material.memes))
     return CharacterCreation(
         name=name,
+        reading=(draft.reading.strip() or None) if isinstance(draft, PersonNameDraft) else None,
         kind=decided.kind,
         writing=writing,
         worn=worn,
@@ -323,6 +324,7 @@ def character_creation(
 def save_character(s: Session, creation: CharacterCreation) -> Character:
     record = Character(
         name=creation.name,
+        reading=creation.reading,
         kind=creation.kind,
         text=creation.writing.text,
         meme=creation.writing.meme,

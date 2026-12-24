@@ -41,8 +41,9 @@ def character_candidates(s: Session, story_id: int | None, at: Stamp | None, q: 
     alive = true() if at is None else and_(or_(births.c.born.is_(None), births.c.born <= at),
                                             or_(Character.end.is_(None), Character.end > at))
     # 検索は名前(と id)だけに当てる。説明文にも当てると、名前を挙げられただけの人物まで並ぶ
-    matched = (or_(Character.name.contains(q, autoescape=True), Character.id == int(q)) if q.isdigit()
-               else Character.name.contains(q, autoescape=True)) if q else chapter > 0
+    named = or_(Character.name.contains(q, autoescape=True), Character.reading.contains(q, autoescape=True)) if q else None
+    matched = (or_(named, Character.id == int(q)) if q.isdigit()
+               else named) if q else chapter > 0
     rows = s.execute(
         select(Character, births.c.born)
         .outerjoin(counts, counts.c.character_id == Character.id)

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Rec, TableMeta } from "@/lib/api";
 import ChildListEditor, { type ExtraColumn } from "./ChildListEditor";
 import EpisodeCharacters from "./EpisodeCharacters";
+import EpisodeText from "./EpisodeText";
 import FieldInput from "./FieldInput";
 import { Spec } from "./Hint";
 import { childListHint, columnHint } from "@/lib/hint";
@@ -180,8 +181,14 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
           <label>
             <Spec hint={columnHint(column)}>{column.key}</Spec>
           </label>
-          <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-            collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
+          {meta.name === "episode" && column.key === "main_text" && typeof value.id === "number" ? (
+            <EpisodeText episodeId={value.id} value={(value[column.key] as string | null) ?? ""} onChange={(v) => set(column.key, v)}
+              title={T.record.sectionTitles[column.key] ?? column.key} label={sectionLabel} onSave={onSave}
+              onRefresh={onRefresh && (() => onRefresh([column.key]))} />
+          ) : (
+            <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
+              collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
+          )}
         </div>
       ))}
       {flowLists}

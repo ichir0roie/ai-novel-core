@@ -460,6 +460,13 @@ a.button-link:hover { border-color: var(--accent); }
   background: var(--panel); line-height: 1.8;
 }
 .fullscreen-text textarea:focus { outline: none; }
+/* 本文をルビ付きで読む形(components/RubyText)。書く形の textarea と同じ字の大きさ・余白にする */
+.fullscreen-text-read { padding: 1rem; font-size: 1rem; line-height: 2; }
+.ruby-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ruby-text rt { font-size: 0.5em; user-select: none; }
+.episode-text-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin-bottom: 0.4rem; }
+.episode-text-tools button { padding: 0.15rem 0.6rem; font-size: 0.85rem; }
+.episode-text-read { line-height: 2; cursor: default; }
 /* 狭い画面の入力中は、キーボードに場所を譲るため見出しの一行を隠す */
 @media (max-width: 960px) {
   .fullscreen-text.typing .fullscreen-text-head { display: none; }
@@ -467,6 +474,7 @@ a.button-link:hover { border-color: var(--accent); }
 /* 広い画面では文を左に寄せ、余白と行間を広げて読みやすくする */
 @media (min-width: 961px) {
   .fullscreen-text textarea { padding: 1.5rem 2rem; font-size: 1.05rem; line-height: 1.9; }
+  .fullscreen-text-read { padding: 1.5rem 2rem; font-size: 1.05rem; }
 }
 /* 作品・話の AI への指示のモーダル(InstructionModal)の入力欄 */
 .instruction-input { width: 100%; min-height: 50dvh; resize: vertical; box-sizing: border-box; font: inherit; }

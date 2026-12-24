@@ -13,7 +13,7 @@ from data_access_logic.idea.models import (
     WholeIdeaMaterial, whole_idea_for_prompt,
 )
 from data_access_logic.location.models import LocationLine, LocationMaterial
-from data_access_logic.material import Material, Named
+from data_access_logic.material import Material, Named, reading_for_prompt
 from db.stamp import Stamp
 
 
@@ -79,7 +79,8 @@ class CastEpisodesSerialized(Material):
 
 
 def _location_lines(locations: list[LocationLine]) -> list[dict[str, Any]]:
-    return [{"名前": location.name, "種別": location.kind, "説明": location.text, "環境": location.environment,
+    return [{"名前": location.name, **reading_for_prompt(location.reading), "種別": location.kind,
+             "説明": location.text, "環境": location.environment,
              "来歴(古い順)": [f"{start_for_prompt(history.start)}: {history.description}" for history in location.histories]}
             for location in locations]
 

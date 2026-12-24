@@ -70,6 +70,7 @@ class CharacterForm(Draft):
 
 class CharacterCreateForm(Form):
     name: str | None = None
+    reading: str | None = None
     text: str | None = None
     appearance: str | None = None
     meme: str | None = None
@@ -92,6 +93,7 @@ class CharacterCreateForm(Form):
 class CharacterUpdateForm(Form):
     id: int
     name: str | None = None
+    reading: str | None = None
     text: str | None = None
     appearance: str | None = None
     meme: str | None = None

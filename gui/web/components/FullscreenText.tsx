@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
@@ -20,6 +20,8 @@ type Props = {
   onSave?: () => void;
   /** ↻ で、この欄を db から読み直す(書きかけを捨ててよいかは呼ぶ側が尋ねる)。渡さなければ ↻ を出さない */
   onRefresh?: () => Promise<void>;
+  /** 書き方の印を整えて読む形(本文のルビなど)。渡せば、書く形との切り替えを出す */
+  preview?: (value: string) => ReactNode;
 };
 
 /** 本文の欄を画面全体に広げて読み書きする。左上にどの行の文か(label)と欄の名前、右上に読み直し・戻る・保存のアイコン。Escape で戻る。
@@ -27,10 +29,11 @@ type Props = {
  * 広い画面では見出しの一行は隠さない(キーボードが無く、隠すと戻る口が見えなくなる)。
  * ↻ や画面の更新ボタンで読み直して替わった中身は、そのまま映す。
  * 文の欄は中でスクロールせず中身の行数ぶん伸び、読む位置は画面全体のスクロールで動かす(見出しの一行は上に貼り付ける)。 */
-export default function FullscreenText({ title, label, value, onChange, onBack, onSave, onRefresh }: Props) {
+export default function FullscreenText({ title, label, value, onChange, onBack, onSave, onRefresh, preview }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const [typing, setTyping] = useState(false);
+  const [reading, setReading] = useState(false);
   // キーボードが開くと見えている高さ(visualViewport)だけが縮み、fixed の 100dvh のままでは下がキーボードに隠れる
   const [view, setView] = useState<{ top: number; height: number } | null>(null);
   useSaveShortcut(() => onSave?.(), onSave !== undefined);
@@ -68,7 +71,7 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
       area.setSelectionRange(Math.min(start, value.length), Math.min(end, value.length));
       box.scrollTop = scrollTop.current;
     }
-  }, [value]);
+  }, [value, reading]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -109,6 +112,11 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
           {label && <span className="fullscreen-text-label">{label}</span>}
           {title}
         </h2>
+        {preview && (
+          <button type="button" className="ghost" aria-pressed={reading} onClick={() => setReading(!reading)}>
+            {reading ? T.ruby.write : T.ruby.read}
+          </button>
+        )}
         {onRefresh && (
           <button
             type="button"
@@ -136,20 +144,24 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
           </svg>
         </button>
       </div>
-      <textarea
-        ref={ref}
-        value={value}
-        placeholder={T.record.emptyText}
-        onChange={(e) => {
-          typed.current = e.target.value;
-          onChange(e.target.value);
-        }}
-        onSelect={(e) => {
-          selection.current = [e.currentTarget.selectionStart, e.currentTarget.selectionEnd];
-        }}
-        onFocus={() => setTyping(true)}
-        onBlur={() => setTyping(false)}
-      />
+      {preview && reading ? (
+        <div className="fullscreen-text-read">{preview(value)}</div>
+      ) : (
+        <textarea
+          ref={ref}
+          value={value}
+          placeholder={T.record.emptyText}
+          onChange={(e) => {
+            typed.current = e.target.value;
+            onChange(e.target.value);
+          }}
+          onSelect={(e) => {
+            selection.current = [e.currentTarget.selectionStart, e.currentTarget.selectionEnd];
+          }}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+        />
+      )}
     </div>,
     document.body,
   );

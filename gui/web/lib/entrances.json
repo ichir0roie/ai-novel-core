@@ -1166,6 +1166,27 @@
       "writes": false
     },
     {
+      "id": "episode.read_rubied_text.ReadRubiedText",
+      "area": "episode",
+      "name": "ReadRubiedText",
+      "doc": "話の本文に出る名前へ、人物・群れ・場所・アイデアの読みからルビを付けた文を返す。db には書かない",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "text",
+          "required": false,
+          "default": null,
+          "annotation": "str | None"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "episode.revise_episode.ReviseEpisode",
       "area": "episode",
       "name": "ReviseEpisode",
