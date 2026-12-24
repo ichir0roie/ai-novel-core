@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { authorize, postApi } from "@/lib/apiServer";
 import { EMBEDDING_MODEL, embed } from "@/lib/embedding";
+import { isLocal } from "@/lib/mode";
 import { T } from "@/lib/text";
 
 // 古い・無い埋め込みを作り直す口。画面は行を保存したあとに叩く(python の流れは data_access_logic/flows/embedding.py)。
@@ -17,6 +18,8 @@ type StaleDocument = {
 export async function POST(request: NextRequest): Promise<Response> {
   const caller = await authorize(request);
   if (!caller) return Response.json({ detail: T.signInRequired }, { status: 401 });
+  // ローカル版は Bedrock を使わない
+  if (isLocal) return Response.json({ model: EMBEDDING_MODEL, refreshed: 0 });
   try {
     const stale = (await postApi("/api/steps/embedding.steps.stale_documents", { model: EMBEDDING_MODEL }, request, caller)) as StaleDocument[];
     for (let start = 0; start < stale.length; start += STORE_BATCH) {

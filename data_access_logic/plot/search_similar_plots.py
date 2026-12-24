@@ -43,7 +43,8 @@ class SearchSimilarPlots(SessionEntrypoint):
     def execute(self, s: Session) -> list[SimilarPlot]:
         if self.query_vectors is None:
             raise ValueError("埋め込みが使えないので、似たプロットを探せない"
-                             "(web のセッションでは curl でなく `web_session.flows.run` で呼ぶ。上限に当たったなら少し待って呼び直す)")
+                             "(web のセッションでは curl でなく `web_session.flows.run` で呼ぶ。上限に当たったなら少し待って呼び直す。"
+                             "ローカル版にこの検索は無いので、作品のプロットを読んで確かめる)")
         model = self.query_vectors.model
         story_id = self.story_id if self.story_id is not None else story_scope.current_story_id()
         story_ids = None if story_id is None else common_query.world_story_ids(s, story_id)

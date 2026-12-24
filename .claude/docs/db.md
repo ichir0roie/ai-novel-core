@@ -1,6 +1,7 @@
 # 手元からの db(`CLAUDE_CODE_REMOTE` が `true` でない)
 
 - db は AWS の RDS(PostgreSQL + PostGIS)ただ一つ。ここは手元で db に直に繋ぐときの決まり
+- ローカル版(`.env` に `NOVEL_MODE=local`)は、下の「手元からの道」「マイグレーションの確認」の代わりに `.docs/local.md` を読む
 - web のセッションは db に繋がない。代わりに `.claude/docs/web-db.md` を読む
 - テスト・デバッグ・動作確認ではこの道を使わない(`CLAUDE.md` の「デバッグ・テストの db」)
 - ユーザは `gui/` の GUI(FastAPI + Next.js。起動は `gui/readme.md`、ページは `/tables/<table>/<id>`)で見て直す

@@ -32,6 +32,8 @@ export const T = {
   idMark,
   nameId,
 
+  localMode: "Local",
+
   nav: {
     menu: "Menu",
     endpoints: "Endpoints",

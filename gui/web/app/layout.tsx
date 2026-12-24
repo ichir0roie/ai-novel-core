@@ -7,6 +7,7 @@ import HintLayer from "@/components/Hint";
 import Nav from "@/components/Nav";
 import SavingOverlay from "@/components/SavingOverlay";
 import { SelectedStoryScope } from "@/lib/scope";
+import { isLocal } from "@/lib/mode";
 import { T } from "@/lib/text";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <HintLayer />
             <SavingOverlay />
             <ApiWarmUp />
+            {isLocal && <div className="mode-badge">{T.localMode}</div>}
           </SelectedStoryScope>
         </AuthGate>
       </body>

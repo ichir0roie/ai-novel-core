@@ -10,11 +10,14 @@ import sys
 
 from sqlalchemy.engine import make_url
 
+from db import local_env
 from db.postgres.init_db import ALEMBIC_INI, admin_engine, database_exists
 
 logger = logging.getLogger(__name__)
 
 TEST_DATABASE_NAME = "novel_test"
+# ローカル版(`.docs/local.md`)の本番は `.env` に書いた手元の db
+local_env.load()
 PRODUCTION_DATABASE_URL = os.environ.get("DEM_DATABASE_URL") or None
 PRODUCTION_IAM_AUTH = os.environ.get("DEM_DATABASE_IAM_AUTH") == "1"
 
@@ -36,8 +39,11 @@ def _dev_database_url() -> str:
 def _test_database_url() -> str:
     url = make_url(_dev_database_url()).set(database=TEST_DATABASE_NAME)
     production = make_url(PRODUCTION_DATABASE_URL) if PRODUCTION_DATABASE_URL else None
-    # 取り違えて本番(転送越しの RDS も 127.0.0.1)に書かないよう、開発用の db と同じサーバーの別の db だけを許す
-    if url.host not in ("127.0.0.1", "localhost") or production and (production.host, production.port) == (url.host, url.port):
+    # 取り違えて本番(転送越しの RDS も 127.0.0.1)に書かないよう、開発用の db と同じサーバーの別の db だけを許す。
+    # ローカル版は本番も同じサーバーに置くので、db の名前が違えばよい
+    local = PRODUCTION_DATABASE_URL == local_env.database_url()
+    if url.host not in ("127.0.0.1", "localhost") or production and (production.host, production.port) == (url.host, url.port) \
+            and not (local and production.database != url.database):
         raise RuntimeError(f"テスト用の db が手元の PostGIS を指していない: {url.render_as_string(hide_password=True)}")
     return url.render_as_string(hide_password=False)
 

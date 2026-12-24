@@ -2,11 +2,11 @@
 # 開発用の PostgreSQL + PostGIS を用意し、空の db の SQLAlchemy の URL を標準出力に出す(.docs/postgres.md「開発用の db」)。
 # 何度走らせてもよい。サーバーが無ければ入れて起動し、db が無ければ schema.py から空の db を作る。
 # クラウド(Claude Code on the web)では apt で入れた既定のクラスタ、それ以外では Docker のコンテナで動かす。
-# リポジトリのルートを cwd にし、引数に python を渡して呼ぶ。
+# リポジトリのルートを cwd にし、引数に python を渡して呼ぶ。二つ目の引数で db の名前を変えられる(ローカル版の本番の db `novel`。tool/local/setup.py)。
 set -euo pipefail
 
 py=${1:-.venv/bin/python}
-db=novel_dev
+db=${2:-novel_dev}
 user=novel
 password=novel
 
@@ -29,11 +29,14 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
 else
   port=55432
   container=novel-postgis
+  # 元のイメージは amd64 だけなので、Apple シリコンでも amd64 として動かす
+  platform=linux/amd64
   # イメージの名前は Dockerfile の中身のハッシュで付ける。Dockerfile を直すと名前が変わり、下でビルドし直してコンテナを作り直す
   dockerfile=infra_local/postgis.Dockerfile
-  image=novel-postgis:$(sha256sum "$dockerfile" | cut -c1-12)
+  # (macOS に sha256sum が無いことがあるので python で取る)
+  image=novel-postgis:$("$py" -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()[:12])' "$dockerfile" | tr -d '\r')
   if ! docker image inspect "$image" >/dev/null 2>&1; then
-    docker build -q -t "$image" -f "$dockerfile" infra_local >&2
+    docker build -q --platform "$platform" -t "$image" -f "$dockerfile" infra_local >&2
   fi
   # 古いイメージのコンテナは消して作り直す。db の中身はボリューム(novel-postgis-data)に残る
   if docker container inspect "$container" >/dev/null 2>&1 \
@@ -41,7 +44,7 @@ else
     docker rm -f "$container" >&2
   fi
   if ! docker container inspect "$container" >/dev/null 2>&1; then
-    docker run -d --name "$container" --restart unless-stopped \
+    docker run -d --platform "$platform" --name "$container" --restart unless-stopped \
       -e POSTGRES_USER="$user" -e POSTGRES_PASSWORD="$password" \
       -p "127.0.0.1:$port:5432" -v novel-postgis-data:/var/lib/postgresql/data \
       "$image" >&2

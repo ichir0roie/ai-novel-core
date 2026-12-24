@@ -43,6 +43,7 @@ uvx --from 'uv>=0.9' uv pip install --python .venv/bin/python -r requirements.tx
 - 手元から RDS へは踏み台越しの転送で繋ぐ(VS Code ではタスク「db tunnel」で起こす。決まりは `.claude/docs/db.md`)
 - web のセッションは RDS に繋がず API を通す(`.claude/docs/web-db.md`)
 - テストは `novel_test` に差し替える(`.claude/docs/testing.md`)
+- ローカル版(AWS を使わない。`.docs/local.md`)は、`.env` の `NOVEL_MODE=local` で見分け、`DEM_DATABASE_URL` も `.env` に書く
 - `DEM_DATABASE_URL` が無くても import はできる(web のセッションは表の定義だけを使う)。繋いだ時点で止まる
 
 ## 文字コード
