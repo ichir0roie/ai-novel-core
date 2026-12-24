@@ -4,6 +4,8 @@ AI にラノベを書いてもらうためのプロジェクト。
 これで生成されるデータ(世界の記録と本文)は、自分の AWS に建てた db(RDS for PostgreSQL)に置き、このリポジトリには入れない。
 建て方は `.docs/aws-deploy.md`、手元の用意は `.claude/docs/setup.md`。
 
+**AWS を使わず、自分のパソコンだけで始めるなら [`.docs/local.md`](.docs/local.md)(ローカル版)。**
+
 ## 特徴
 
 - **世界が先、本文が後。** 場所・人物・人物相関・出来事・アイデアをすべて db に記録し、
@@ -42,7 +44,7 @@ ai/                 AI に渡す文面と client
 gui/                データ編集 GUI。api/(FastAPI)と web/(Next.js)
 tool/               危険操作(danger/)、テスト用の道具(test/。必ず手元の PostGIS のテスト用の db を使う。
                     mock_ai_client で AI 無しに生成を回す、seed_mock_db で全テーブルにモックデータを流し込む。テスト用の db は copy_production_db で本番を写して作る)、
-                    AWS の RDS へ踏み台越しに繋ぐ aws/rds(--serve でふだんの転送、-- <コマンド> でマスターで流す)
+                    ローカル版の用意とバックアップの local/(.docs/local.md)、AWS の RDS へ踏み台越しに繋ぐ aws/rds(--serve でふだんの転送、-- <コマンド> でマスターで流す)
 web_session/        Claude Code on the web のセッションが入口を呼ぶ口。手元と同じ流れ(data_access_logic/flows/)を、db の段だけ API 越しにして回す
                     (API に届くかを見る check_api)
 infra/              AWS のリソース(CDK、TypeScript。npx cdk deploy)。既存の db・踏み台は作り直さず参照する

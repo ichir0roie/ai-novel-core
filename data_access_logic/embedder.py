@@ -2,7 +2,7 @@
 """文を、意味の近さで比べるベクトルにする口。
 
 手元は Amazon Bedrock を直に呼び(`ai/bedrock/embedder.py`)、web のセッションは画面の SSR の口(`web_session/embedder.py`)を通す。
-API の Lambda は NAT の無い VPC にいて Bedrock に届かないので、埋め込みを持たない(`current()` が None)。そのときアイデアの検索は
+API の Lambda は NAT の無い VPC にいて Bedrock に届かず、ローカル版(`.docs/local.md`)は Bedrock を使わないので、埋め込みを持たない(`current()` が None)。そのときアイデアの検索は
 名前の一致だけで動く。差し替えは `embedding_with` で行う(web のセッションの流れ・テストの偽物)。
 """
 from __future__ import annotations
@@ -29,12 +29,15 @@ class Embedder(Protocol):
     def embed(self, texts: list[str], kind: EmbedKind) -> list[list[float]]: ...
 
 
+# `DEM_EMBED_MODEL` にこれを置くと、埋め込みを使わない(ローカル版の `.env`)
+NO_EMBEDDING = "none"
+
 _embedder: ContextVar[Embedder | None] = ContextVar("embedder", default=None)
 
 
 @cache
 def _default() -> Embedder | None:
-    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or os.environ.get("DEM_EMBED_MODEL") == NO_EMBEDDING:
         return None
     from ai.bedrock.embedder import BedrockEmbedder
 

@@ -33,7 +33,9 @@ import urllib.error
 import urllib.request
 import webbrowser
 
+from data_access_logic.embedder import NO_EMBEDDING
 from data_access_logic.logs import configure_logging
+from db import local_env
 
 # `python -m gui.dev` で起こすと `__name__` は `__main__` になるので、名前を書く
 logger = logging.getLogger("gui.dev")
@@ -233,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
                          help="ブラウザだけ開く(API・画面はすでに起きている前提で、起こしも死活監視もしない)")
     args = parser.parse_args(argv)
     configure_logging()
+    local_env.load()
 
     if args.browser_only:
         _open_browser(f"http://localhost:{args.web_port}/")
@@ -256,6 +259,8 @@ def main(argv: list[str] | None = None) -> int:
 
     def spawn_web() -> subprocess.Popen:
         web_env = {**os.environ, "NOVEL_API_URL": f"http://127.0.0.1:{args.api_port}"}
+        if os.environ.get("DEM_EMBED_MODEL") == NO_EMBEDDING:
+            web_env["NOVEL_EMBED_MODEL"] = NO_EMBEDDING
         web_args = [_npm(), "run", "dev", "--", "--port", str(args.web_port)]
         return _popen(web_args, cwd=WEB_DIR, env=web_env)
 

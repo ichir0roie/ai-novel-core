@@ -47,7 +47,7 @@ from sqlalchemy.engine import make_url
 
 from db.polygon import parse_polygon
 from db.postgres.timestamps import install_updated_at
-from db import story_scope
+from db import local_env, story_scope
 from db.stamp import Stamp, StampError, active_calendar, misread_western
 
 
@@ -2042,6 +2042,8 @@ def _install_row_hooks() -> None:
     text_history.install()
 
 
+# ローカル版(AWS を使わない。`.docs/local.md`)は、`.env` から読む
+local_env.load()
 # 読み書きする db の SQLAlchemy の URL。手元は踏み台越しの RDS(`tool.aws.rds --serve`)、Lambda は VPC の中の RDS、
 # テストは手元の PostGIS(`tool.test`)を指す。web のセッションは db に繋がず表の定義だけを使うので、無くても import はできる
 DATABASE_URL = os.environ.get("DEM_DATABASE_URL") or None
@@ -2067,7 +2069,8 @@ def seed_master_rows(engine) -> None:
 def database_url() -> str:
     if not DATABASE_URL:
         raise RuntimeError("DEM_DATABASE_URL が無い。手元は `tool.aws.rds --serve` の転送と、"
-                           "SessionStart フックか .vscode が渡す DEM_DATABASE_URL で RDS に繋ぐ(.claude/docs/setup.md)")
+                           "SessionStart フックか .vscode が渡す DEM_DATABASE_URL で RDS に繋ぐ(.claude/docs/setup.md)。"
+                           "AWS を使わないなら `python -m tool.local.setup` で手元の db を用意する(.docs/local.md)")
     return DATABASE_URL
 
 

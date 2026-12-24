@@ -6,6 +6,8 @@ import { SignatureV4 } from "@smithy/signature-v4";
 
 // infra/lib/config.ts の embedding.modelId と同じ(IAM の権限はこのモデルにだけ付ける)
 export const EMBEDDING_MODEL = process.env.NOVEL_EMBED_MODEL ?? "cohere.embed-v4:0";
+// ローカル版(.docs/local.md)は Bedrock を使わない。gui/dev.py が "none" を渡す
+export const EMBEDDING_ENABLED = EMBEDDING_MODEL !== "none";
 // db/schema.py の EMBEDDING_DIMENSIONS
 const DIMENSIONS = 1024;
 // Cohere の埋め込みが一回で受ける文の数

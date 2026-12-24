@@ -5,6 +5,7 @@
 | 文書 | 中身 |
 | --- | --- |
 | [postgres.md](postgres.md) | PostgreSQL + PostGIS の db の作り方、開発・テスト用の手元の db、db から db への写し方、SQLite との違い |
+| [local.md](local.md) | AWS を使わず、自分のパソコンの PostgreSQL だけで動かすローカル版の始め方・バックアップ・AWS 版との違い |
 | [aws-deploy.md](aws-deploy.md) | AWS に置く形(Amplify の画面 / Lambda Web Adapter の API / RDS)、`infra/` の CDK、手元から db へ繋ぐ道(`tool.aws.rds`) |
 | [ci-cd.md](ci-cd.md) | GitHub から Lambda・Amplify への自動デプロイ(OIDC・変数・マイグレーションの流し方) |
 | [claude-tasks.md](claude-tasks.md) | AI(claude)を回す仕組み(流れ `data_access_logic/flows/` と段、web の口 `web_session/`)と、後回しの AI の段 |
