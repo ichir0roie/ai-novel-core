@@ -7,7 +7,7 @@
 # PostgreSQL(DEM_DATABASE_URL)へは psycopg で繋ぐ(`.docs/postgres.md`)。boto3 は RDS の IAM データベース認証のトークンと、
 # 手元の転送越しに繋ぐときの RDS のエンドポイント(SSM)を引くのに使う
 sqlalchemy>=2.1.6
-pydantic>=2.0
+pydantic>=2.14.4
 alembic>=1.20.1
 factory-boy>=3.3
 pytest>=8.0
