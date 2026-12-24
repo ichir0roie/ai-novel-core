@@ -212,7 +212,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この話の登場人物・場所を結んで」 | 話のプロットに `plot.commit_plot.CommitPlot(plot=PlotForm(id=<話の plot_id>, character_ids=…, mentioned_character_ids=…, location_id=…))`。登場人物・名前だけ出る人物は渡したときだけ、その並びに置き換える(残る人物の行はそのまま)。今の結びを渡さずに一人ずつ足す・外すのは `plot.link_plot.LinkPlot(plot_id, character_ids=…, mentioned_character_ids=…)` / `plot.unlink_plot.UnlinkPlot(...)`(群れ `social_group_ids`・親 `parent_plot_ids` も同じ) |
 | 「プロット・来歴・アイデアを書く前に書き方を読ませて」 | `style_preference.read_writing_style.ReadWritingStyle(WritingStyleForm(scope=…))`。書く文に合う範囲(`scope`。プロット・人物・来歴・出来事・アイデア・関係など。省けば全体)を渡し、全体の行 → その範囲の行をこの順に足した書き方を `text` で返す。人物役・語り部・出来事の範囲は、`story_id` か `episode_id` を渡すと、そのあいだに作品の指示が入る。db だけで読む |
 | 「この話に出来事を結んで」「ep61 は ev12 と ev15 から」 | `episode.link_episode_events.LinkEpisodeEvents(episode_id, links=[{'event_id': …, 'use': '前提' / '取り込み' / '食い違い'}])`。結んである出来事は使い方だけを直す。外すのは `episode.unlink_episode_events.UnlinkEpisodeEvents(episode_id, event_ids)`(出来事は消さない)。読むのは `episode.read_episode_events.ReadEpisodeEvents(episode_id=…)`(話に結んだ出来事)か `(event_id=…)`(出来事を結んだ話)。どれも話と出来事の頭(題・名前・時刻)を添えて、出来事の時刻の順に返す |
-| 「この話を書く材料を読ませて」 | `episode.read_episode_brief.ReadEpisodeBrief(episode_id)`。書き方(文体の決まりと `style_preference` の行)・作品・この話(題・時刻・場所・登場人物・名前だけ出る人物・関係(登場人物どうしのものだけ)・設定・プロット・今の本文)・場所の直近の出来事を、日本語の見出しと id 付きで返す。登場人物の直近の出来事・関係と場所の出来事は話のプロットに結んだ登場人物・場所から引くので、先に `CommitPlot` で結んでから読む。設定は話に結ばず、プロット・話のセッションの行(本文がまだ無い話だけ)・今の本文から AI が元ごとに挙げた語(`keywords_of`)をアイデアと照らし(`resolve_ideas`)、当たったものとその上位(下位は付けない)と、足した候補を渡す(呼び名はアイデアの履歴 `idea_history` のうち話の時刻・場所に効くもの)。時刻が空なら止まる。前の話の本文は文体の見本として渡さない。出来事の要約は作り直さず、そのまま読む(本文は書かない) |
+| 「この話を書く材料を読ませて」 | `episode.read_episode_brief.ReadEpisodeBrief(episode_id)`。書き方(文体の決まりと `style_preference` の行)・作品・この話(題・時刻・場所・登場人物・名前だけ出る人物・関係(登場人物どうしのものだけ)・設定・プロット・今の本文)・場所の直近の出来事を、日本語の見出しと id 付きで返す。登場人物の直近の出来事・関係と場所の出来事は話のプロットに結んだ登場人物・場所から引くので、先に `CommitPlot` で結んでから読む。設定は話に結ばず、プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文から AI が元ごとに挙げた語(`keywords_of`)をアイデアと照らし(`resolve_ideas`)、当たったものとその上位(下位は付けない)と、足した候補を渡す(呼び名はアイデアの履歴 `idea_history` のうち話の時刻・場所に効くもの)。時刻が空なら止まる。前の話の本文は文体の見本として渡さない。出来事の要約は作り直さず、そのまま読む(本文は書かない) |
 
 筋書きのテーブルは無い。場所に掛かる筋書きは作品(`story`)の
 `text` に、人物に掛かる筋書きはその人物の `plot` に書く。
@@ -550,10 +550,10 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 生成 | 下書き | 清書 |
 | ---- | ------ | ---- |
 | 人物の自動生成 | 中身を決めた説明 | 世界との検め(`consistency.py`)で、関係する設定と合わせて直す |
-| 本文の材料(`data_access_logic/episode/brief.py`) | プロット・話のセッションの行(本文がまだ無い話だけ)・今の本文(元ごとに語を挙げる) | このセッションの Claude が書く本文 |
+| 本文の材料(`data_access_logic/episode/brief.py`) | プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文(元ごとに語を挙げる) | このセッションの Claude が書く本文 |
 
 claude が対話で書くときは、自分で語と言い換えを挙げて `ResolveIdeas` を呼び、返った `ideas` を踏まえて書く。
-話の本文(スキル `episode` / `revise-episode`)は、`ReadEpisodeBrief` がプロット・話のセッションの行(本文がまだ無い話だけ)・今の本文を下書きとして 1〜3 を回し、
+話の本文(スキル `episode` / `revise-episode`)は、`ReadEpisodeBrief` がプロット・話のセッションの行(差分を入れ終える前だけ)・今の本文を下書きとして 1〜3 を回し、
 その「設定」を読んで本文を書く。語り部の材料(`ReadStage`)には設定を渡さず、
 人物役(`ReadKnowledge`)は、効く場所・期間に住むか知る相手に当たる履歴の行だけを、プロットに名前の出るアイデアについて読み、
 手番の要求に出た語は `ReadKnownIdeas` で引く。語り部は場面に出した新しい語を `AddIdeas` で候補として足す。
@@ -636,7 +636,7 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 | 場所 | 場所の説明と来歴を書く所(このセッションの Claude が `ReadWritingStyle` で読む。AI の生成には使わない) |
 | 筋書き | 作品・章の筋書きを書く所(このセッションの Claude が `ReadWritingStyle` で読む。AI の生成には使わない) |
 | 人物役 | 人物役・対話役のエージェントの一手・返事(`tool.episode_session knowledge --with-style` で読む) |
-| 語り部 | 手番の語り・要求と、場面の運び方(スキル `episode`・`interactive-episode`・`fill-episode` の語り部が `ReadWritingStyle` で、話の id を渡して読む。人物モードには使わない) |
+| 語り部 | 手番の語り・要求と、場面の運び方(スキル `episode`・`interactive-episode` の語り部が `ReadWritingStyle` で、話の id を渡して読む。人物モードには使わない) |
 | 推敲 | これまでの推敲で直したことと、その直し方をまとめた記録。本文の範囲の本文の行の後に足す(本文を書く・直すときに見直す)。作者の推敲の指示のうち、ほかの話にも当たる決まりを、スキル `revise-episode` が書き方の項目として整理して入れる |
 | 講評 | 本文の講評で見つけた、作者の書く力の課題と、その移り変わりの記録。AI に書かせる文にはどこにも足さない(作者が読み返し、スキル `critique-episode` が次の講評で読む)。講評のたびに整理して書き直す |
 
@@ -683,10 +683,10 @@ claude が対話で書くときは、自分で語と言い換えを挙げて `Re
 人物モード(`SimulateDay`)は、その日に始まるプロット(話の付かないものも)の登場人物の時間を予定で埋め、記録する段に前後
 `constants.ACT_NARRATOR_EPISODE_DAYS` 日のプロットを渡して逆らわせない(遠くのプロットは見ない)。
 プロットは画面からも、このセッションの Claude(手元・web のセッション)からも書き直せる。
-プロットの文と時刻を Claude が書くのは、本文づくりの前に、作者に頼まれたとき(スキル `create-event`・`expand`・`simulate-episode`・直接の依頼)だけで、直した所は報告する。本文づくり(スキル `episode`・`fill-episode`・`interactive-episode`・`revise-episode`・`auto-revision`)のあいだは、どの段でも直さない。走れないプロットは止めて作者に返し、手番で外れたら矛盾するプロットを飛ばしてアドリブで繋ぐ(スキル `episode` の `turns.md` の「プロットから外れたら」。変えた運びはプロットに残さない)。
+プロットの文と時刻を Claude が書くのは、本文づくりの前に、作者に頼まれたとき(スキル `create-event`・`expand`・`simulate-episode`・直接の依頼)だけで、直した所は報告する。本文づくり(スキル `episode`・`interactive-episode`・`revise-episode`・`auto-revision`)のあいだは、どの段でも直さない。走れないプロットは止めて作者に返し、手番で外れたら矛盾するプロットを飛ばしてアドリブで繋ぐ(スキル `episode` の `turns.md` の「プロットから外れたら」。変えた運びはプロットに残さない)。
 プロットの文を直す前の文は、どの書き方(GUI・入口・API の段)でも `plot_text_history` に残る(`db/text_history.py`。読むのは `ReadPlotTextHistory`)。
 
-**話と出来事の結び**: 話がどの出来事を使ったかは `episode_event`(多対多)で持つ。使い方(`use`)は、前提(話より前に起き、登場人物に効く)・取り込み(場面として描いた)・食い違い(話と両立せず、まだ片付いていない)。結ぶのは、本文を書くときに出来事を指したとき(スキル `episode`・`interactive-episode`・`fill-episode`・`simulate-episode`)で、`LinkEpisodeEvents` で書く。結んだ出来事は、本文を書く材料(`ReadEpisodeBrief`)に「この話に結んだ出来事」として本文ごと渡る。話・出来事のどちらを消しても(人物モードの取り消しで出来事が消えても)、結びは db が消す(外部キーの `ON DELETE CASCADE`)。
+**話と出来事の結び**: 話がどの出来事を使ったかは `episode_event`(多対多)で持つ。使い方(`use`)は、前提(話より前に起き、登場人物に効く)・取り込み(場面として描いた)・食い違い(話と両立せず、まだ片付いていない)。結ぶのは、本文を書くときに出来事を指したとき(スキル `episode`・`interactive-episode`・`simulate-episode`)で、`LinkEpisodeEvents` で書く。結んだ出来事は、本文を書く材料(`ReadEpisodeBrief`)に「この話に結んだ出来事」として本文ごと渡る。話・出来事のどちらを消しても(人物モードの取り消しで出来事が消えても)、結びは db が消す(外部キーの `ON DELETE CASCADE`)。
 
 **名前だけ出る人物**: 登場人物でなく、話題・回想・噂に名前だけ出る人物は、話のプロットの `plot_character` に
 `mentioned=true` の行として持つ。本文を書く前に Claude がプロットから推して、話のプロットに `CommitPlot` の `mentioned_character_ids` で結ぶ。

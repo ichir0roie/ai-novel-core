@@ -144,8 +144,10 @@ def apply(store: SessionStore) -> Any:
     unclosed = [name for id_, name in store.load().cast.items() if id_ not in closed]
     if unclosed:
         raise ValueError(f"締めていない人物: {'・'.join(unclosed)}。その人物役に「話を締める」を送り、「締めた」を受けてから打つ")
-    return call("episode.apply_outcomes.ApplyOutcomes", {
+    applied = call("episode.apply_outcomes.ApplyOutcomes", {
         "episode_id": store.episode_id, "outcomes": outcomes, "motivations": motivations})
+    store.mark_applied()
+    return applied
 
 
 def close(args: argparse.Namespace) -> Any:
