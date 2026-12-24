@@ -97,10 +97,10 @@ def resolve_ideas(
     query_vectors: QueryVectors | None = None,
 ) -> IdeaContextSerialized:
     """洗い出した語をアイデアと照らし、既にあるアイデアに結べなかった固有の語を候補として足す。
-    結ぶのは、語が名前・呼び名に入っているか、意味が同じものとみなすほど近い(`IDEA_VECTOR_SAME`)ときだけ。それより遠い当たりは
-    材料には載せるが結ばず、`near` に並べる(作者が `MergeIdea` で畳むかを決める)。`IDEA_VECTOR_NEAR` 以上近いアイデアか、
-    同じ呼び出しで先に足した候補で `IDEA_QUERY_NEAR` 以上近いものがあれば候補を足さず、無ければ候補を足す。
-    `names_only` なら、本文と比べない(`search`)。`query_vectors` は語と同じ順の問いのベクトル。
+    結ぶのは、語が名前・呼び名に入っているときだけ。意味が近いだけのアイデアは `near` に並べ、候補は足す
+    (作者が `MergeIdea` で畳むかを決める)。
+    `names_only` なら、名前・呼び名に当たったアイデアだけを材料に載せる(本文だけ・意味だけの当たりは載せない)。
+    `query_vectors` は語と同じ順の問いのベクトル。
 
     足す候補の効く期間は、履歴の行の語の `start` / `end`(時期のはっきりしない語は `time` から)。
     """
@@ -115,25 +115,19 @@ def resolve_ideas(
         if idea_draft.keyword in bound or not idea_draft.coined:
             continue
         vector = vectors.get(idea_draft.keyword)
-        close = _near_of(idea_draft.keyword, hits, added, vector)
-        added_ids = {candidate.id for candidate, _ in added}
-        if any(idea.similarity >= (constants.IDEA_QUERY_NEAR if idea.idea_id in added_ids else constants.IDEA_VECTOR_NEAR)
-               for idea in close):
-            near += close
-            logger.info(f"候補を足さなかった: {idea_draft.keyword}。近いアイデア: {_near_line(close)}")
-            continue
         candidate = _candidate(s, idea_draft, location_id, time)
         if candidate is None:
             continue
         candidates.setdefault(candidate.id, candidate)
-        close = [idea for idea in close if idea.idea_id != candidate.id]
+        close = [idea for idea in _near_of(idea_draft.keyword, hits, added, vector) if idea.idea_id != candidate.id]
         near += close
         if close:
             logger.info(f"候補 {candidate.name}(id={candidate.id}) の近いアイデア: {_near_line(close)}")
         if vector is not None:
             added.append((candidate, vector))
 
-    dated_hits = _dated([hit.idea for hit in hits[:constants.IDEA_CONTEXT_LIMIT]], time)
+    shown = [hit for hit in hits if hit.bound] if names_only else hits
+    dated_hits = _dated([hit.idea for hit in shown[:constants.IDEA_CONTEXT_LIMIT]], time)
     related = _related(s, dated_hits, time)
     histories = called(s, [idea.id for idea in related], location_id, time)
 

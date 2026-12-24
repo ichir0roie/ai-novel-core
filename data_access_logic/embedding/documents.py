@@ -3,16 +3,25 @@
 
 アイデアは名前(`種別: 名前`)と本文(`名前: 本文`)を一本ずつ、アイデアの来歴(呼び名)は行ごとに `呼び名: 受け止め方` を一本。
 来歴の文には本質の名前を入れない(作中の人物が知る形だけにして、人物の記憶を探る検索にもそのまま使えるようにする)。
+プロットは題と本文を一本にする。文の無いプロットは埋め込まない。
 """
 from __future__ import annotations
 
+import enum
 import hashlib
 
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from db.schema import EmbeddingPart, Idea, IdeaHistory
+from data_access_logic.query.plot_query import has_text
+from db.schema import EmbeddingPart, Idea, IdeaHistory, Plot
+
+
+class EmbeddedTable(enum.StrEnum):
+    # アイデアと、その来歴(呼び名)
+    IDEA = "idea"
+    PLOT = "plot"
 
 
 class EmbeddingSource(BaseModel):
@@ -20,11 +29,12 @@ class EmbeddingSource(BaseModel):
 
     idea_id: int | None = None
     idea_history_id: int | None = None
+    plot_id: int | None = None
     part: EmbeddingPart
 
     @property
-    def key(self) -> tuple[int | None, int | None, str]:
-        return self.idea_id, self.idea_history_id, self.part
+    def key(self) -> tuple[int | None, int | None, int | None, str]:
+        return self.idea_id, self.idea_history_id, self.plot_id, self.part
 
 
 class EmbeddingDocument(EmbeddingSource):
@@ -53,8 +63,15 @@ def history_document(history_id: int, name: str, detail: str | None) -> Embeddin
     return _document(joined(name, detail), idea_history_id=history_id, part=EmbeddingPart.CALLED)
 
 
-def all_documents(s: Session) -> list[EmbeddingDocument]:
-    """埋め込むべき文の全部。列だけを読む(関連を読まない)。"""
+def plot_document(plot_id: int, name: str, text: str) -> EmbeddingDocument:
+    return _document(f"{name}\n{text}", plot_id=plot_id, part=EmbeddingPart.TEXT)
+
+
+def all_documents(s: Session, table: EmbeddedTable) -> list[EmbeddingDocument]:
+    """`table` の埋め込むべき文の全部。列だけを読む(関連を読まない)。"""
+    if table is EmbeddedTable.PLOT:
+        return [plot_document(plot_id, name, text) for plot_id, name, text in s.execute(
+            select(Plot.id, Plot.name, Plot.text).where(has_text()).order_by(Plot.id)).all()]
     documents = [document for idea_id, name, kind, text in s.execute(
         select(Idea.id, Idea.name, Idea.kind, Idea.text).order_by(Idea.id)).all()
         for document in idea_documents(idea_id, name, kind, text)]

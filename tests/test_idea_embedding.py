@@ -8,11 +8,13 @@ from sqlalchemy import select
 
 from data_access_logic import constants, embedder
 from data_access_logic.embedding import steps as embedding_steps
-from data_access_logic.embedding.documents import history_document, idea_documents
+from data_access_logic.embedding.documents import EmbeddedTable, history_document, idea_documents
 from data_access_logic.flows.embedding import query_text, refresh_embeddings
-from data_access_logic.idea.models import IdeaDraft
+from data_access_logic.idea.context import resolve_ideas
+from data_access_logic.idea.models import IdeaDraft, QueryVectors
 from data_access_logic.step import run
 from db.schema import Embedding, EmbeddingPart, Idea, Story, get_env_session
+from db.stamp import Stamp
 from gui.api import interface
 
 
@@ -29,7 +31,7 @@ def _call(entrance_id: str, args: dict):
 
 
 def test_refresh_embeds_only_stale_documents(world, mock_embedder):
-    refresh_embeddings(mock_embedder)
+    refresh_embeddings(mock_embedder, EmbeddedTable.IDEA)
     assert _stale(mock_embedder.model) == []
 
     with get_env_session() as s, s.begin():
@@ -40,7 +42,7 @@ def test_refresh_embeds_only_stale_documents(world, mock_embedder):
     stale = _stale(mock_embedder.model)
     assert {(document.idea_id, document.idea_history_id, document.part) for document in stale} == {
         (world.idea_id, None, EmbeddingPart.TEXT), (None, history_id, EmbeddingPart.CALLED)}
-    assert refresh_embeddings(mock_embedder) == 2
+    assert refresh_embeddings(mock_embedder, EmbeddedTable.IDEA) == 2
 
     with get_env_session() as s:
         s.delete(s.get_one(Idea, world.child_idea_id))
@@ -136,29 +138,38 @@ def _nearest(mock_embedder, draft: IdeaDraft, idea_id: int) -> float:
     return max(_cosine(query, mock_embedder.embed([document.text], "document")[0]) for document in documents)
 
 
-@pytest.mark.parametrize("case", ["bound", "near", "far"])
-def test_resolve_binds_only_near_enough_ideas(world, mock_embedder, monkeypatch, case):
+def test_resolve_adds_the_word_even_when_an_idea_is_near(world, mock_embedder, monkeypatch):
+    # どれだけ近くても、名前が違えば結ばずに候補を足し、近いアイデアは `near` に返す(「北門」と「南門」のような別物を弾かない)
     draft = IdeaDraft(keyword="テスト魔導灯", description="都の技術", kind="技術", start="1100")
     similarity = _nearest(mock_embedder, draft, world.idea_id)
-    # 偽物の近さに合わせて、同じものとみなす下限・候補を足さない下限を、当たりのすぐ下か上に置く
     monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
     monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 0.0)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_SAME", similarity - 0.01 if case == "bound" else similarity + 0.01)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_NEAR", similarity - 0.01 if case == "near" else similarity + 0.01)
 
     result = _call("idea.resolve_ideas.ResolveIdeas", {
         "ideas": [draft.model_dump(mode="json")], "location_id": world.location_id, "time": "1200/04/01"})
 
+    assert [candidate["name"] for candidate in result["candidates"]] == ["テスト魔導灯"]
     assert world.idea_id in result["hits"]
     near = {idea["idea_id"]: idea["similarity"] for idea in result["near"]}
-    if case == "bound":
-        assert result["candidates"] == [] and near == {}
-    elif case == "near":
-        # 近いアイデアがあれば候補を足さず、`near` にだけ返す
-        assert result["candidates"] == [] and near[world.idea_id] == pytest.approx(similarity)
-    else:
-        assert [candidate["name"] for candidate in result["candidates"]] == ["テスト魔導灯"]
-        assert world.idea_id in near
+    assert near[world.idea_id] == pytest.approx(similarity)
+
+
+@pytest.mark.parametrize("names_only", [False, True])
+def test_names_only_keeps_near_ideas_out_of_the_material(world, mock_embedder, monkeypatch, names_only):
+    # 話の材料(`names_only`)には、意味が近いだけのアイデアを載せない。`near` には残す
+    draft = IdeaDraft(keyword=f"魔導の灯{uuid.uuid4().hex[:6]}", description="都の技術", kind="技術", start="1100")
+    monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
+    monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 0.0)
+    refresh_embeddings(mock_embedder, EmbeddedTable.IDEA)
+    vectors = QueryVectors(model=mock_embedder.model, vectors=mock_embedder.embed([query_text(draft)], "query"))
+
+    with get_env_session() as s:
+        context = resolve_ideas(s, [draft], world.location_id, Stamp.parse("1200/04/01"), names_only=names_only,
+                                query_vectors=vectors)
+        s.rollback()
+
+    assert (world.idea_id in {related.idea.id for related in context.related}) == (not names_only)
+    assert world.idea_id in {idea.idea_id for idea in context.near}
 
 
 def test_near_tells_each_keywords_own_similarity(world, mock_embedder, monkeypatch):
@@ -169,8 +180,6 @@ def test_near_tells_each_keywords_own_similarity(world, mock_embedder, monkeypat
     expected = {draft.keyword: _nearest(mock_embedder, draft, world.idea_id) for draft in drafts}
     monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
     monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 0.0)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_SAME", 2.0)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_NEAR", 2.0)
 
     result = _call("idea.resolve_ideas.ResolveIdeas", {
         "ideas": [draft.model_dump(mode="json") for draft in drafts], "location_id": world.location_id, "time": "1200/04/01"})
@@ -179,27 +188,19 @@ def test_near_tells_each_keywords_own_similarity(world, mock_embedder, monkeypat
     assert near == pytest.approx(expected)
 
 
-def test_resolve_compares_candidates_of_the_same_call(world, mock_embedder, monkeypatch):
-    # 一度の呼び出しで、同じ事柄の語を二つ候補に足さない。後の語は先に足した候補の `near` に回す
+def test_near_lists_candidates_of_the_same_call(world, monkeypatch):
+    # 一度の呼び出しで似た語を二つ渡しても両方足し、後の語の `near` に先に足した候補を並べる
     suffix = uuid.uuid4().hex[:6]
     first = IdeaDraft(keyword=f"霧笛の灯台{suffix}", description="港の霧笛の灯台", kind="施設")
     second = IdeaDraft(keyword=f"霧笛の灯台守{suffix}", description="港の霧笛の灯台", kind="施設")
-    vectors = mock_embedder.embed([query_text(first), query_text(second)], "query")
-    between = _cosine(*vectors)
-    assert between > _nearest(mock_embedder, second, world.idea_id)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 0.0)
-    monkeypatch.setattr(constants, "IDEA_QUERY_NEAR", between - 0.01)
-    monkeypatch.setattr(constants, "IDEA_VECTOR_NEAR", 2.0)
 
     result = _call("idea.resolve_ideas.ResolveIdeas", {
         "ideas": [first.model_dump(mode="json"), second.model_dump(mode="json")],
         "location_id": world.location_id, "time": "1200/04/01"})
 
-    [candidate] = result["candidates"]
-    assert candidate["name"] == first.keyword
-    assert [(idea["keyword"], idea["idea_id"]) for idea in result["near"] if idea["idea_id"] == candidate["id"]] == [
-        (second.keyword, candidate["id"])]
+    ids = {candidate["name"]: candidate["id"] for candidate in result["candidates"]}
+    assert set(ids) == {first.keyword, second.keyword}
+    assert (second.keyword, ids[first.keyword]) in {(idea["keyword"], idea["idea_id"]) for idea in result["near"]}
 
 
 def test_search_keeps_short_keywords_to_whole_names(world, monkeypatch):

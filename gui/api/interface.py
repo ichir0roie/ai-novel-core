@@ -125,6 +125,7 @@ DB_ENTRANCES = frozenset({
     "plot.link_plot.LinkPlot",
     "plot.read_plot_text_history.ReadPlotTextHistory",
     "plot.read_plots.ReadPlots",
+    "plot.search_similar_plots.SearchSimilarPlots",
     "plot.unlink_plot.UnlinkPlot",
     "review.list_pending_reviews.ListPendingReviews",
     "social_group.append_history.AppendSocialGroupHistory",

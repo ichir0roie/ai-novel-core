@@ -1129,17 +1129,17 @@ class EmbeddingPart(enum.StrEnum):
 class Embedding(Base):
     """行の文を、意味の近さで探すために埋め込んだベクトル。どの行のどの部分かは、出どころの外部キーの列のどれか一つと `part` で決まる。
 
-    アイデアは名前と本文を一本ずつ、アイデアの来歴(呼び名)は行ごとに一本持つ。出どころの行を消せば一緒に消える。
+    アイデアは名前と本文を一本ずつ、アイデアの来歴(呼び名)は行ごとに一本、プロットは本文を一本持つ。出どころの行を消せば一緒に消える。
     `source_hash` は埋め込んだ文の sha256。今の文と食い違うか行が無ければ古いとみなし、検索の前に作り直す
     (どこから行を直しても、書く側に作り直しを任せずに済む)。
     """
 
     __tablename__ = "embedding"
     __table_args__ = (
-        CheckConstraint("num_nonnulls(idea_id, idea_history_id) = 1", name="ck_embedding_one_source"),
+        CheckConstraint("num_nonnulls(idea_id, idea_history_id, plot_id) = 1", name="ck_embedding_one_source"),
         CheckConstraint("(idea_history_id IS NOT NULL) = (part = '呼び名')", name="ck_embedding_part"),
         # 名前は、作り直しの upsert(`embedding/steps.store_vectors`)が当たり先に使う
-        UniqueConstraint("idea_id", "idea_history_id", "part", "model", name=EMBEDDING_SOURCE_CONSTRAINT,
+        UniqueConstraint("idea_id", "idea_history_id", "plot_id", "part", "model", name=EMBEDDING_SOURCE_CONSTRAINT,
                          postgresql_nulls_not_distinct=True),
     )
 
@@ -1148,6 +1148,8 @@ class Embedding(Base):
     idea_history_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("idea_history.id", ondelete="CASCADE"), index=True,
         comment="埋め込んだアイデアの来歴(呼び名)の行", sort_order=110)
+    plot_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, comment="埋め込んだプロット", sort_order=120)
     part: Mapped[str] = mapped_column(String, nullable=False, comment="埋め込んだ部分(名前・本文・呼び名)", sort_order=200)
     model: Mapped[str] = mapped_column(String, nullable=False, comment="埋め込んだモデル", sort_order=210)
     source_hash: Mapped[str] = mapped_column(String, nullable=False, comment="埋め込んだ文の sha256", sort_order=220)
