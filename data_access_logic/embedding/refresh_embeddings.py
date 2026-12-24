@@ -4,6 +4,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from data_access_logic.embedder import current
+from data_access_logic.embedding.documents import EmbeddedTable
 from data_access_logic.entrypoint import Entrypoint
 from data_access_logic.flows.embedding import refresh_embeddings
 
@@ -23,4 +24,5 @@ class RefreshEmbeddings(Entrypoint):
         embedder = current()
         if embedder is None:
             raise RuntimeError("埋め込みが使えない(API の Lambda では作れない。手元か web のセッションから呼ぶ)")
-        return RefreshedEmbeddings(model=embedder.model, refreshed=refresh_embeddings(embedder))
+        return RefreshedEmbeddings(model=embedder.model, refreshed=sum(
+            refresh_embeddings(embedder, table) for table in EmbeddedTable))

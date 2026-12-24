@@ -48,6 +48,16 @@ def plot_chain(s: Session, plot_id: int, *options: ORMOption, with_self: bool = 
     return [plot for plot, _ in plot_chain_depths(s, plot_id, *options, with_self=with_self)]
 
 
+def descendant_ids(plot_id: int) -> Select[tuple[int]]:
+    """`plot_id` のプロットの、子をたどった先のプロットの id(自分は含まない)。"""
+    chain = (select(PlotLink.child_plot_id.label("id"), literal(1).label("depth"))
+             .where(PlotLink.parent_plot_id == plot_id).cte("plot_descendants", recursive=True))
+    chain = chain.union_all(
+        select(PlotLink.child_plot_id, chain.c.depth + 1)
+        .where(PlotLink.parent_plot_id == chain.c.id, chain.c.depth < _DEPTH_LIMIT))
+    return select(chain.c.id)
+
+
 def _parent_links(s: Session, plot_id: int) -> list[PlotLink]:
     return list(s.scalars(select(PlotLink).where(PlotLink.child_plot_id == plot_id)).all())
 

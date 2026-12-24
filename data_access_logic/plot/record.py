@@ -64,6 +64,12 @@ class PlotRecord(PlotHead):
         return [link.character_id for link in self.plot_characters if link.mentioned]
 
 
+class SimilarPlot(Material):
+    # 意味の近さ(0〜1)
+    similarity: float
+    plot: PlotRecord
+
+
 class DeletedPlot(Material):
     id: int
     name: str

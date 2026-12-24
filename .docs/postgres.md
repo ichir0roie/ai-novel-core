@@ -124,7 +124,7 @@ alembic の autogenerate は、これらの列・索引と PostGIS の `spatial_
 
 ## pgvector
 
-意味の近さで行を探すための埋め込み(`embedding` の表)は、pgvector の `vector(1024)` の列に持つ。
+意味の近さで行(アイデアとプロット)を探すための埋め込み(`embedding` の表)は、pgvector の `vector(1024)` の列に持つ。
 
 - 型は `db/schema.py` の `VectorType`。python では float の list で、db とは `[0.1,0.2]` の文字列の形で受け渡す。pgvector の python パッケージは numpy を引き込んで API のイメージを太らせるので使わない
 - 近さは `Embedding.embedding.cosine_distance(ベクトル)`(演算子 `<=>`。0 が同じ向き)

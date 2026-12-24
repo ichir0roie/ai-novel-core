@@ -2036,6 +2036,45 @@
       "writes": false
     },
     {
+      "id": "plot.search_similar_plots.SearchSimilarPlots",
+      "area": "plot",
+      "name": "SearchSimilarPlots",
+      "doc": "似たプロットを探す入口。プロットを書く前に、同じ展開をもう書いていないかを確かめる。",
+      "params": [
+        {
+          "name": "text",
+          "required": false,
+          "default": null,
+          "annotation": "str | None"
+        },
+        {
+          "name": "plot_id",
+          "required": false,
+          "default": null,
+          "annotation": "int | None"
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "default": null,
+          "annotation": "int | None"
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "default": 5,
+          "annotation": "int"
+        },
+        {
+          "name": "query_vectors",
+          "required": false,
+          "default": null,
+          "annotation": "QueryVectors | None"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "plot.unlink_plot.UnlinkPlot",
       "area": "plot",
       "name": "UnlinkPlot",

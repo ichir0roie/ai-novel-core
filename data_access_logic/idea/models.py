@@ -203,7 +203,7 @@ class QueryVectors(BaseModel):
 
 
 class NearIdea(BaseModel):
-    """既にあるアイデアに結べなかった語と、意味は近いが同じものとまではみなさなかったアイデア(同じ呼び出しで先に足した候補も)。
+    """既にあるアイデアに名前で結べなかった語と、意味の近いアイデア(同じ呼び出しで先に足した候補も)。
     作者が `MergeIdea` で畳むかを決める。`similarity` はその語自身の近さ。"""
 
     keyword: str
@@ -219,7 +219,7 @@ class IdeaContextMaterial(Material):
     candidates: list[IdeaMaterial]
     # 清書に渡す。hits(時期の決まったもの)とその上位
     related: list[RelatedIdeaMaterial]
-    # 語が名前で、または同じものとみなすほど近くで当たったアイデア(知る相手を足してよい当たり)
+    # 語が名前で当たったアイデア(知る相手を足してよい当たり)
     bound: list[IdeaMaterial] = []
     near: list[NearIdea] = []
 
@@ -238,7 +238,7 @@ class IdeaHit(Material):
     idea: IdeaMaterial
     score: float
     keywords: list[str]
-    # 名前・呼び名に入っていたか、同じものとみなすほど近かった語(`keywords` の一部)
+    # 名前・呼び名に入っていた語(`keywords` の一部)
     bound: list[str] = []
     # 意味の近さで当たった語ごとの近さ(`keywords` の一部)。埋め込みで比べなければ空
     similarities: dict[str, float] = {}

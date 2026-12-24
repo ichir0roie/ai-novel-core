@@ -59,6 +59,8 @@
 
 - 一覧(`/records?…`)の項目には本文の列(`text`、`episode` は `plot_text`・`main_text`、`character` は `appearance`・`meme`・`principle`・`plot` も)が入らず、代わりに `label` と本文の頭の `preview` が入る。話に本文があるかは `letters`(字数)で見る。本文そのものは一件(`/records/<id>` の `.record.main_text`)か `ReadEpisodeTexts` で読む
 
+意味の近さで探す db だけの入口(`SearchIdeas`・`ResolveIdeas`・`SearchSimilarPlots`)も `flows.run` で呼ぶ。curl だと問いのベクトルが付かず、アイデアは名前と本文の一致だけになり、プロットは探せずに止まる。
+
 claude を叩く入口は、手元と同じ流れ(`data_access_logic/flows/`)で AI(`claude -p`)をこのセッションで回し、db の段だけを API で呼ぶ。数分〜十数分かかるので `run_in_background` で回す。入口の id と引数(JSON の形)で回す例:
 
 ```

@@ -121,11 +121,6 @@ def vectors_by_keyword(keywords: list[IdeaDraft], query_vectors: QueryVectors | 
     return found
 
 
-def world_story_ids(s: Session, story_id: int) -> list[int]:
-    """作品の木(一番上の作品と、その下の章・外伝)。同じ世界のアイデアは、章をまたいで使う。"""
-    return common_query.descendant_story_ids(s, common_query.story_path_ids(s, story_id)[0])
-
-
 def search(
     s: Session, keywords: list[IdeaDraft], location_id: int | None = None, time: Stamp | None = None,
     limit: int | None = None, names_only: bool = False, query_vectors: QueryVectors | None = None,
@@ -148,7 +143,7 @@ def search(
     """
     location_ids = common_query.idea_scope_ids(s, location_id) if location_id is not None else None
     story_id = story_scope.current_story_id()
-    story_ids = None if story_id is None else world_story_ids(s, story_id)
+    story_ids = None if story_id is None else common_query.world_story_ids(s, story_id)
     narrowed = dictionary_query.idea_narrowed(story_ids, custom_stamp_id)
     vectors = vectors_by_keyword(keywords, query_vectors)
     proper = proper_names(s, [draft.keyword for draft in keywords])
@@ -187,7 +182,7 @@ def search(
             # 上位に入り、足すと弱い当たりが積み上がって、一つの語にはっきり当たったアイデアより上に来る
             hit.score = max(hit.score, score)
             hit.keywords.append(idea_draft.keyword)
-            if name_hit or (similarity or 0.0) >= constants.IDEA_VECTOR_SAME:
+            if name_hit:
                 hit.bound.append(idea_draft.keyword)
             if similarity is not None:
                 hit.similarities[idea_draft.keyword] = similarity

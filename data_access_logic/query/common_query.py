@@ -110,6 +110,11 @@ def descendant_story_ids(s: Session, story_id: int) -> list[int]:
     return _descendant_ids(s, Story, Story.parent_story_id, story_id)
 
 
+def world_story_ids(s: Session, story_id: int) -> list[int]:
+    """作品の木(一番上の作品と、その下の章・外伝)の id。同じ世界のアイデア・プロットは、章をまたいで探す。"""
+    return descendant_story_ids(s, story_path_ids(s, story_id)[0])
+
+
 def idea_scope_ids(s: Session, location_id: int) -> list[int]:
     """アイデアの `location_id` は、そこから配下で効く。現在地から最上位までをたどる。"""
     get_row(s, Location, location_id)
