@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""ローカル版の設定(リポジトリのルートの `.env`)を環境変数に読む。
+"""動作モード。リポジトリのルートの `.env` に `NOVEL_MODE=local` があれば、AWS を使わず手元の PostgreSQL を本番の db とする
+ローカル版(`.docs/local.md`)。無ければ AWS 版で、ここは何も変えない。
 
-`.env` に `DEM_DATABASE_URL` があれば、AWS を使わず手元の PostgreSQL を本番の db とするローカル版(`.docs/local.md`)。
-無ければ何もしない。`db.schema` は import した時に db を固定するので、その前に読む。
+`db.schema` は import した時に db を固定するので、その前に `load` で `.env` の `DEM_DATABASE_URL` を環境変数に入れる。
 """
 from __future__ import annotations
 
@@ -12,23 +12,26 @@ from pathlib import Path
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
+def is_local() -> bool:
+    return _values().get("NOVEL_MODE") == "local"
+
+
 def database_url() -> str | None:
-    """`.env` に書いた、ローカル版の db の URL。ローカル版でなければ None。"""
-    return _values().get("DEM_DATABASE_URL")
+    """ローカル版の db の URL。AWS 版か、まだ用意していなければ None。"""
+    return _values().get("DEM_DATABASE_URL") if is_local() else None
 
 
 def load() -> None:
-    values = _values()
-    if "DEM_DATABASE_URL" not in values:
+    if not is_local():
         return
-    # `.vscode` は RDS への URL を IAM 認証で渡してくる。ローカル版に RDS は無いので `.env` の方を使う。
+    # `.vscode` は RDS への URL を IAM 認証で渡してくる。ローカル版に RDS は無いので捨てる。
     # IAM 認証でない URL(テスト用の db・手で渡したもの)は、渡された方を残す
     if os.environ.get("DEM_DATABASE_IAM_AUTH") == "1":
         del os.environ["DEM_DATABASE_IAM_AUTH"]
         os.environ.pop("DEM_DATABASE_URL", None)
-    for name, value in values.items():
-        if not os.environ.get(name):
-            os.environ[name] = value
+    url = database_url()
+    if url and not os.environ.get("DEM_DATABASE_URL"):
+        os.environ["DEM_DATABASE_URL"] = url
 
 
 def _values() -> dict[str, str]:

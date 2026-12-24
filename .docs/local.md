@@ -1,7 +1,7 @@
 # ローカル版(AWS を使わない)
 
 AWS を建てずに、自分のパソコンの PostgreSQL だけで動かす形。コードは AWS 版と同じで、リポジトリのルートの `.env` に
-`DEM_DATABASE_URL` があるとローカル版になる(読むのは `db/local_env.py`)。作品のデータは自分のパソコンの中だけに置く。
+`NOVEL_MODE=local` があるとローカル版になる(見分けるのは `db/local_env.py`。db は同じ `.env` の `DEM_DATABASE_URL`)。作品のデータは自分のパソコンの中だけに置く。
 AI(Claude)に渡した文は、Claude Code を通して Anthropic に送られる。
 
 ## 要るもの
@@ -24,7 +24,7 @@ uvx --from 'uv>=0.9' uv pip install --python .venv/bin/python -r requirements.tx
 
 - Windows の python は `.venv\Scripts\python.exe`
 - `tool.local.setup` は、Docker のコンテナ `novel-postgis` と db `novel` を作り、`.env` に向け先を書く。何度走らせてもよい
-- `gui.dev` は画面(http://localhost:3000)を開く。`Ctrl+C` で止める
+- `gui.dev` は画面(http://localhost:3000)を開く。ローカル版なら右下に「Local」と出る。`Ctrl+C` で止める
 - 話を書くときは、このフォルダで `claude` を起こして、合図(`CLAUDE.md` の表)か普通の言葉で頼む。最初は画面か Claude で作品を一つ足す
 - Claude Code が MCP サーバー `aws-mcp` を使うか聞いたら、断ってよい
 
@@ -75,13 +75,13 @@ PostGIS と pgvector の入ったサーバーに `db.postgres.init_db` で db �
 Docker は使わず、バックアップには手元の `pg_dump` を使う。
 
 ```
+NOVEL_MODE=local
 DEM_DATABASE_URL=postgresql+psycopg://<ユーザ>:<パスワード>@<ホスト>:5432/novel
-DEM_EMBED_MODEL=none
 ```
 
 ## Claude Code への読み替え
 
-ローカル版(`.env` に `DEM_DATABASE_URL` がある)では、`CLAUDE.md` と `.claude/docs/` を次のように読み替える。
+ローカル版(`.env` に `NOVEL_MODE=local` がある)では、`CLAUDE.md` と `.claude/docs/` を次のように読み替える。
 
 - 「AWS の RDS」「本番」は、`.env` の db を指す。入口はそのまま呼べる(`.claude/docs/db.md` の「読み書きの決まり」から後ろ)
 - 転送(`tool.aws.rds`)・IAM 認証・AWS CLI・aws-mcp・CDK・CI のデプロイは使わない

@@ -82,6 +82,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .nav .group { display: flex; flex-direction: column; gap: 0.8rem; }
 .nav .hint { color: var(--muted); font-size: 0.8rem; }
 .nav .nav-story { max-width: 16rem; }
+.mode-badge {
+  position: fixed; right: 14px; bottom: 14px; z-index: 20; pointer-events: none;
+  padding: 0.15rem 0.6rem; border: 1px solid var(--accent); border-radius: 999px;
+  background: var(--panel); color: var(--accent); font-size: 0.8rem; font-weight: 600;
+}
 
 /* Ctrl+K の検索付きメニュー */
 .palette-backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.3); display: flex; justify-content: center; align-items: flex-start; padding-top: 15vh; }
@@ -712,6 +717,7 @@ a.button-link:hover { border-color: var(--accent); }
 
   /* メニュー: ボタンは親指の届く右下に置き、メニューはその上に下から開く。群れを縦に積み、群れの中のリンクは横に流す */
   .nav-fab { top: auto; left: auto; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+  .mode-badge { right: auto; left: 14px; }
   .refresh-fab { top: auto; left: auto; right: 72px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
   .nav-panel {
     top: auto; left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom));

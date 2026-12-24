@@ -14,6 +14,8 @@ from contextvars import ContextVar
 from functools import cache
 from typing import Literal, Protocol
 
+from db import local_env
+
 # 問い(探す語)と文書(探される行)で、同じモデルの別の向きの埋め込みを使う(短い語で長い文を探すため)
 EmbedKind = Literal["query", "document"]
 
@@ -29,15 +31,12 @@ class Embedder(Protocol):
     def embed(self, texts: list[str], kind: EmbedKind) -> list[list[float]]: ...
 
 
-# `DEM_EMBED_MODEL` にこれを置くと、埋め込みを使わない(ローカル版の `.env`)
-NO_EMBEDDING = "none"
-
 _embedder: ContextVar[Embedder | None] = ContextVar("embedder", default=None)
 
 
 @cache
 def _default() -> Embedder | None:
-    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or os.environ.get("DEM_EMBED_MODEL") == NO_EMBEDDING:
+    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or local_env.is_local():
         return None
     from ai.bedrock.embedder import BedrockEmbedder
 

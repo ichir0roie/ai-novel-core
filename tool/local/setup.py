@@ -60,7 +60,7 @@ def _write_env(url: str) -> None:
     before = path.read_text(encoding="utf-8") if path.exists() else ""
     if before and not before.endswith("\n"):
         before += "\n"
-    path.write_text(f"{before}# ローカル版(.docs/local.md)\nDEM_DATABASE_URL={url}\nDEM_EMBED_MODEL=none\n", encoding="utf-8")
+    path.write_text(f"{before}# ローカル版(.docs/local.md)\nNOVEL_MODE=local\nDEM_DATABASE_URL={url}\n", encoding="utf-8")
     logger.info(f"{path} に向け先を書いた")
 
 

@@ -23,7 +23,7 @@ logger = logging.getLogger("tool.local.backup")
 def dump() -> Path:
     url = local_env.database_url()
     if url is None:
-        sys.exit(".env に DEM_DATABASE_URL が無い(ローカル版ではない)")
+        sys.exit(".env に NOVEL_MODE=local と DEM_DATABASE_URL が無い(ローカル版ではない)")
     parsed = make_url(url)
     if is_container(url):
         command = ["docker", "exec", "novel-postgis", "pg_dump", "-U", parsed.username or "", "-Fc", parsed.database or ""]
