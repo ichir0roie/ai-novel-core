@@ -46,11 +46,10 @@ def summarize_episodes(episode_id: int | None, ai: AIClient = ai_client) -> int:
 
 def read_episode_brief(episode_id: int, ai: AIClient = ai_client) -> EpisodeBriefSerialized:
     """`ReadEpisodeBrief` に当たる。前の話の概要・出来事の要約は作り直さず、そのときのまま読む。
-    設定は、プロット・今の本文から AI が挙げた語で引く。本文がまだ無ければ、話のセッションの行からも挙げる
-    (本文のある話のセッションの行は推敲の前のもので、直す前の呼び名が候補のアイデアとして足され直す)。
+    設定は、プロット・今の本文・話のセッションの行(差分を入れ終える前のものだけ)から AI が挙げた語で引く。
     語の数を AI が絞るので、元ごとに挙げさせる。話のセッションの行は db に無く、流れを回すこの機械の手番のファイルにある。"""
     targets = call(episode_steps.brief_targets, RowId(id=episode_id))
-    session = "" if targets.written else SessionStore(episode_id).text()
+    session = SessionStore(episode_id).text()
     sources = [*targets.word_sources, *([session] if session.strip() else [])]
     keywords = [keyword for text in sources for keyword in keywords_of(text, ai, targets.start)]
     return EpisodeBriefSerialized.model_validate(call(episode_steps.episode_brief, episode_steps.BriefForm(

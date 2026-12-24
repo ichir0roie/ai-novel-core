@@ -1,6 +1,6 @@
 # 本文を書く
 
-スキル `episode` の手順 7。スキル `interactive-episode`・`fill-episode` も、本文の書き方はここに従う。
+スキル `episode` の手順 7。スキル `interactive-episode` も、本文の書き方はここに従う。
 
 ## 本文に起こす
 

@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 /** mdast のうち、ここで触る形だけ。 */
 type MdNode = { type: string; value?: string; children?: MdNode[]; data?: Record<string, unknown> };
 
-/** 覚え書き・TODO の行の印(スキル fill-episode の「`@` の指示」)。全角も同じに読む */
+/** 覚え書き・TODO の行の印(スキル episode の draft.md の「`@` の指示」)。全角も同じに読む */
 const AUTHOR_NOTE = /^[@＠]/;
 
 /** 段落の子を、改行で行ごとに分ける。 */

@@ -653,9 +653,9 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
         return mock_ai.generate(prompt, output, *args, **kwargs)
     monkeypatch.setattr(ai_client, "generate", generate)
 
-    # 話のセッションの行から語を挙げるのは、本文がまだ無い話だけ
+    # 作者の断片があっても、話のセッションの行から語を挙げる
     with get_env_session() as s, s.begin():
-        s.get_one(Episode, world.episode_id).main_text = ""
+        s.get_one(Episode, world.episode_id).main_text = "市で二人が出会った。"
 
     result = shown(ReadEpisodeBrief(episode_id=world.episode_id))
 
@@ -673,9 +673,8 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
     assert idea["名前"] == "テスト術"
     assert idea["履歴(古い順)"] == IDEA_HISTORIES
 
-    # 本文のある話のセッションの行は推敲の前のもので、直す前の呼び名を拾うので語の元にしない
-    with get_env_session() as s, s.begin():
-        s.get_one(Episode, world.episode_id).main_text = "市で二人が出会った。"
+    # 差分を入れ終えた話のセッションの行は、直す前の呼び名を拾うので語の元にしない
+    session.mark_applied()
     sources.clear()
     shown(ReadEpisodeBrief(episode_id=world.episode_id))
     assert sources and not any("テスト術で灯をともす" in prompt for prompt in sources)
@@ -919,10 +918,17 @@ def test_apply_writes_the_actors_outcomes(world, mock_ai):
         episode_session.apply(session)
     session.close(hanako, {})
 
+    assert "よう、花子" in session.text()
+
     applied = episode_session.apply(session)
 
     assert not mock_ai.calls
     assert applied["histories"] == 1
+    # 差分を入れ終えた行は語の元にせず、消して演じ直せばまた元にする
+    assert session.text() == ""
+    session.clear()
+    session.add({"witness_ids": [hanako], "narration": "雨が降り出す", "time": "1200/04/01 13:00"})
+    assert "雨が降り出す" in session.text()
     with get_env_session() as s:
         assert s.scalars(select(CharacterHistory).where(
             CharacterHistory.character_id == taro, CharacterHistory.description == "市で花子に声をかけた")).one()

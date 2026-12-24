@@ -113,6 +113,8 @@ class SessionState:
     # 消した行の id を使い直さない(止めた人物役が古い行の id に一手を入れないように)
     next_id: int = 1
     records: list[Record] = field(default_factory=list)
+    # 差分を db に入れ終えた(本文を確定した)か。行を消して演じ直せば戻る
+    applied: bool = False
 
 
 def shown_beats(beats: list[dict[str, str]]) -> str:
@@ -167,7 +169,8 @@ class SessionStore:
                              f"clear --episode {self.episode_id} で消してから回す")
         session = SessionState(episode_id=self.episode_id, cast={int(key): name for key, name in value["cast"].items()},
                                names=value["names"], calendar=value.get("calendar"), next_id=value["next_id"],
-                               records=[_record_from_json(record) for record in value["records"]])
+                               records=[_record_from_json(record) for record in value["records"]],
+                               applied=value.get("applied", False))
         for record in session.records:
             path = self._answer_path(record.id)
             if record.kind == CHARACTER and path.exists():
@@ -358,9 +361,13 @@ class SessionStore:
 
     def text(self) -> str:
         """本文の材料で設定と照らす語を挙げる元(`episode/brief.py`)。語り・人物にだけ見えること・一手(行動・セリフ・内心・狙い)を
-        手番の順に並べたもの。プロットから写した行動・言う中身と返す範囲は、プロットからもう挙げているので入れない。"""
+        手番の順に並べたもの。プロットから写した行動・言う中身と返す範囲は、プロットからもう挙げているので入れない。
+        差分を入れ終えた行は、本文に直す前の呼び名が残っているので挙げない。"""
+        session = self.load()
+        if session.applied:
+            return ""
         parts = []
-        for record in self.load().records:
+        for record in session.records:
             parts.append(record.text)
             if record.request is not None:
                 parts.append(record.request.sense)
@@ -436,6 +443,11 @@ class SessionStore:
         return ([{key: value for key, value in outcome.items() if key != "motivations"} for outcome in outcomes],
                 [change for outcome in outcomes for change in outcome.get("motivations") or []])
 
+    def mark_applied(self) -> None:
+        session = self.load()
+        session.applied = True
+        self._save(session)
+
     def _outcome_path(self, character_id: int) -> Path:
         return self.dir / "outcomes" / f"{character_id}.json"
 
@@ -457,6 +469,7 @@ class SessionStore:
             raise ValueError(f"id={from_record_id} は話 id={self.episode_id} のセッションの行でない")
         dropped = [record for record in session.records if from_record_id is None or record.id >= from_record_id]
         session.records = [record for record in session.records if record not in dropped]
+        session.applied = False
         for record in dropped:
             self._answer_path(record.id).unlink(missing_ok=True)
         for character_id in session.cast:

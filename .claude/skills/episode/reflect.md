@@ -1,6 +1,6 @@
 # 世界に反映する(確定のあと)
 
-スキル `episode` の手順 9 と、「ep<話id> done」。スキル `interactive-episode`・`fill-episode` も、確定のあとはここに従う。
+スキル `episode` の手順 9 と、「ep<話id> done」。スキル `interactive-episode` も、確定のあとはここに従う。
 
 本文の確定(`CommitEpisode`)は AI を回さない。確定のあと、登場人物ごとの差分を一つの形で入れる(`data_access_logic/readme.md` の「話の差分」)。差分は次の欄で、AI を挟まずに db へ入る。
 
@@ -33,7 +33,7 @@
 5. 下の「群れの出入りを入れる」
 6. 人物役にはもう番を送らない
 
-**手番を回していない話**(一人だけの話・「ep<話id> done」・「ep<話id> fill」):
+**手番を回していない話**(一人だけの話・「ep<話id> done」):
 
 - 確定のあと、`episode.reflect_episode.ReflectEpisode` に `{'episode_id': …}` を渡す(AI が本文から全員の差分を一度で書き、同じように入れる。数分かかるので、web では `run_in_background`)
 - そのあと、上の 4 の `resolve-knowledge` を回し、下の「群れの出入りを入れる」をする
