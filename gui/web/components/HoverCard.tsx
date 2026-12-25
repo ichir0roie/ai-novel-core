@@ -10,7 +10,7 @@ const EDGE = 8;
  * マウスの右下に出すカード。画面の右・下からはみ出すなら、マウスの左・上へ回す。
  * x・y はマウスの画面の座標(clientX・clientY)。マウスに追いかけさせるなら、onMouseMove で座標を渡し直す
  */
-export default function HoverCard({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+export default function HoverCard({ x, y, className = "hover-card", children }: { x: number; y: number; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   // 中身が替わって大きさが変わったら測り直す(ResizeObserver は描く前に知らせる)
@@ -30,7 +30,7 @@ export default function HoverCard({ x, y, children }: { x: number; y: number; ch
   const left = size ? place(x, size.width, window.innerWidth) : x + OFFSET;
   const top = size ? place(y, size.height, window.innerHeight) : y + OFFSET;
   return (
-    <div ref={ref} className="hover-card" role="tooltip" style={{ left, top, visibility: size ? "visible" : "hidden" }}>
+    <div ref={ref} className={className} role="tooltip" style={{ left, top, visibility: size ? "visible" : "hidden" }}>
       {children}
     </div>
   );

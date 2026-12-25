@@ -13,6 +13,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import AppearanceChart, { type ChartEpisode } from "@/components/AppearanceChart";
 import HoverCard from "@/components/HoverCard";
 import Modal from "@/components/Modal";
 import PlotPanel, { changedPlotKeys, plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
@@ -657,6 +658,26 @@ export default function OverviewPage() {
     observer.observe(element);
     return () => observer.disconnect();
   }, [scrollRef, measureVisible, data]);
+
+  // 下のグラフに渡す章の話。帯が見えている横の範囲に掛かる話を、見えている話にする(縦に隠れた札も数える)
+  const chartEpisodes = useMemo(
+    (): ChartEpisode[] =>
+      plotSteps.flatMap((plot) => {
+        if (plot.episode_id === null || !plot.in_story || !scale || !bounds) return [];
+        const { start, end } = clipped(plot.start, plot.end, bounds, calendar);
+        const at = scale.toX(start);
+        return [
+          {
+            id: plot.episode_id,
+            written: plot.episode_written,
+            characterIds: plot.character_ids,
+            visible:
+              at + TREE_MARGIN < visible.left + visible.width && at + barOf(scale, start, end) - TREE_MARGIN > visible.left,
+          },
+        ];
+      }),
+    [plotSteps, scale, bounds, calendar, visible],
+  );
 
   const onScroll = () => {
     const element = scrollRef.current;
@@ -1627,23 +1648,31 @@ export default function OverviewPage() {
         !error && <div className="status info">{T.loading}</div>
       ) : (
         <div className="overview-split">
-          <div className={`timeline overview ${wiring ? "wiring" : ""}`}>
-            <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
-              <div className="timeline-body" style={{ width: scale?.width }}>
-                <TimelineAxis
-                  scale={scale}
-                  ticks={ticks}
-                  calendar={calendar}
-                  gapTitle={T.overview.gap}
-                  showTip={show}
-                  hideTip={hide}
-                />
-                <div className="timeline-field">
-                  <TimelineLines scale={scale} ticks={ticks} />
-                  {renderTree()}
+          <div className="overview-main">
+            <div className={`timeline overview ${wiring ? "wiring" : ""}`}>
+              <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
+                <div className="timeline-body" style={{ width: scale?.width }}>
+                  <TimelineAxis
+                    scale={scale}
+                    ticks={ticks}
+                    calendar={calendar}
+                    gapTitle={T.overview.gap}
+                    showTip={show}
+                    hideTip={hide}
+                  />
+                  <div className="timeline-field">
+                    <TimelineLines scale={scale} ticks={ticks} />
+                    {renderTree()}
+                  </div>
                 </div>
               </div>
             </div>
+            <AppearanceChart
+              episodes={chartEpisodes}
+              characterName={(id) => names.get(id) ?? `#${id}`}
+              showTip={show}
+              hideTip={hide}
+            />
           </div>
           {plotEdit && renderPlot(plotEdit)}
         </div>

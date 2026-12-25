@@ -878,7 +878,9 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 .overview .timeline-item { color: inherit; text-decoration: none; }
 /* 札の欄と右の枠。押したプロットは右の枠、出来事はモーダルで出す */
 .overview-split { flex: 1; min-height: 0; display: flex; }
-.overview-split > .timeline { flex: 1; min-width: 0; border-width: 1px 0 0; border-radius: 0; }
+/* 左の段。札の欄の下にグラフを置き、右の枠は画面の下まで使う */
+.overview-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.overview-main > .timeline { flex: 1; min-height: 0; border-width: 1px 0 0; border-radius: 0; }
 /* 押したプロットを直す右の枠(components/PlotPanel)。画面の 1/3 ほどを取り、見取り図の札の欄・プロットの一覧は開いたまま動かせる */
 .side-panel { width: max(360px, 33vw); flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .side-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); flex-shrink: 0; }
@@ -929,6 +931,29 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
 .overview-plot-card-text.empty { color: var(--muted); }
 /* 縦のスクロールバーをいつも出しておき、行の数が変わっても見える幅(縮尺)が変わらないようにする */
 .timeline.overview .timeline-scroll { overflow-y: scroll; }
+/* 見取り図の下の、人物ごとの登場回数の棒(components/AppearanceChart) */
+.appearance-chart { flex-shrink: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); font-size: 0.8rem; }
+.appearance-chart.open { height: 20dvh; min-height: 130px; }
+.appearance-chart-head { display: flex; align-items: center; gap: 1rem; padding: 2px 10px; flex-shrink: 0; white-space: nowrap; overflow: hidden; }
+.appearance-chart-toggle { border: 0; background: none; padding: 0.1rem 0.2rem; font-weight: 600; }
+.appearance-chart-key { display: inline-flex; align-items: center; gap: 0.35rem; margin-left: auto; }
+.appearance-chart-key > span { width: 10px; height: 10px; border-radius: 2px; }
+/* 人物が多くて幅に収まらなければ、横にスクロールする */
+.appearance-chart-bars { flex: 1; min-height: 0; display: flex; margin: 0; padding: 0 10px; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; }
+.appearance-chart-bars > li:not(.hint) { flex: 1 0 30px; max-width: 64px; display: flex; flex-direction: column; }
+.appearance-chart-bars > li:not(.hint):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.appearance-chart-bars > li.none { color: var(--muted); opacity: 0.6; }
+/* 上の余白は、一番高い棒の上に出す数の分 */
+.appearance-chart-bar { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-top: 18px; border-bottom: 1px solid var(--line); }
+.appearance-chart-bar > span:not(.appearance-chart-count) { width: min(24px, 70%); flex-shrink: 0; }
+.appearance-chart-bar > .appearance-chart-count + span { border-radius: 4px 4px 0 0; }
+.appearance-chart-count { height: 16px; margin-top: -16px; line-height: 16px; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+.appearance-chart-written { background: var(--accent); }
+.appearance-chart-planned { background: color-mix(in srgb, var(--accent) 35%, var(--panel)); }
+.appearance-chart-bar > .appearance-chart-planned + .appearance-chart-written { border-top: 2px solid var(--panel); }
+.appearance-chart-label { height: 20px; flex-shrink: 0; line-height: 20px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+/* スマホは、右下に浮かべたボタンの下から最後の棒を出せるだけ、右を空けておく */
+@media (max-width: 640px) { .appearance-chart-bars { padding-right: 130px; } }
 .episode-sheet-characters { display: flex; flex-direction: column; gap: 0.5rem; }
 .episode-sheet-character { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
 .episode-sheet-relations { display: flex; flex-wrap: wrap; gap: 0.3rem; }
