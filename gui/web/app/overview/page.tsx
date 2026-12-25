@@ -41,6 +41,7 @@ import { T } from "@/lib/text";
 import {
   DEFAULT_VIEW,
   DRAG_THRESHOLD,
+  TOUCH_DRAG_THRESHOLD,
   ITEM_HEIGHT,
   axisTicksOf,
   dayOf,
@@ -111,6 +112,8 @@ type Point = { x: number; y: number };
 type Drag = {
   id: number;
   mode: DragMode;
+  /** この px までのずれは、動かしたとみなさない(指はマウスより広く取る) */
+  slop: number;
   startX: number;
   startY: number;
   dx: number;
@@ -373,6 +376,8 @@ export default function OverviewPage() {
   const [pending, setPending] = useState<Pending>(NO_PENDING);
   const [applying, setApplying] = useState(false);
   const pendingCount = pending.size;
+  // 札を動かさずに離したか。続けて届く click で開く
+  const tapped = useRef(false);
   const [link, setLink] = useState<PickedLink | null>(null);
   const [draftDrag, setDraftDrag] = useState<DraftDrag | null>(null);
   // マウスを乗せている札(key)。その札の親子の線と、線の先の札を目立たせる
@@ -985,9 +990,9 @@ export default function OverviewPage() {
     return Math.round((scale.fromX(scale.toX(at) + dx) - at) * steps) / steps;
   };
 
-  /** 札を mode の所で掴んで横に dx px 動かしたあとの時刻。動かしていない(しきい値の内)・時刻が変わらないなら null */
-  const shiftedRange = (range: TimeRange, mode: EditMode, dx: number): TimeRange | null => {
-    if (Math.abs(dx) <= DRAG_THRESHOLD) return null;
+  /** 札を mode の所で掴んで横に dx px 動かしたあとの時刻。動かしていない(しきい値 slop の内)・時刻が変わらないなら null */
+  const shiftedRange = (range: TimeRange, mode: EditMode, dx: number, slop = DRAG_THRESHOLD): TimeRange | null => {
+    if (Math.abs(dx) <= slop) return null;
     const at = (stamp: string) => dayOf(stamp, calendar) ?? 0;
     const shift = (stamp: string, days: number) => shiftDays(stamp, days, calendar) ?? stamp;
     if (mode === "move") {
@@ -1008,7 +1013,7 @@ export default function OverviewPage() {
 
   /** 掴んで動かしている札の、動かしたあとの時刻。動かしていない・別のプロットに重ねている・線を引いているなら null */
   const draggedRange = (range: TimeRange, d: Drag | null): TimeRange | null =>
-    !d || d.mode === "out" || d.mode === "in" || d.over !== null ? null : shiftedRange(range, d.mode, d.dx);
+    !d || d.mode === "out" || d.mode === "in" || d.over !== null ? null : shiftedRange(range, d.mode, d.dx, d.slop);
 
   /** 仮の札を掴む。左端・右端の帯(data-edge)なら期間を、それ以外は札ごと時刻を動かす */
   const onDraftDown = (e: PointerEvent<HTMLElement>) => {
@@ -1067,6 +1072,7 @@ export default function OverviewPage() {
     e.currentTarget.setPointerCapture(e.pointerId);
     hide();
     setLink(null);
+    tapped.current = false;
     const { edge, port } = (e.target as HTMLElement).dataset;
     const mode: DragMode = port === "out" || port === "in" ? port : edge === "start" || edge === "end" ? edge : "move";
     const blocked =
@@ -1079,6 +1085,7 @@ export default function OverviewPage() {
     setDrag({
       id,
       mode,
+      slop: e.pointerType === "mouse" ? DRAG_THRESHOLD : TOUCH_DRAG_THRESHOLD,
       startX: e.clientX,
       startY: e.clientY,
       dx: 0,
@@ -1092,7 +1099,7 @@ export default function OverviewPage() {
 
   const onItemMove = (e: PointerEvent<HTMLElement>) => {
     if (!drag) return;
-    const moved = Math.abs(e.clientX - drag.startX) > DRAG_THRESHOLD || Math.abs(e.clientY - drag.startY) > DRAG_THRESHOLD;
+    const moved = Math.abs(e.clientX - drag.startX) > drag.slop || Math.abs(e.clientY - drag.startY) > drag.slop;
     const under = (drag.mode === "move" || isWire(drag.mode)) && moved ? plotUnder(e.clientX, e.clientY, drag.blocked) : null;
     setDrag({
       ...drag,
@@ -1104,7 +1111,7 @@ export default function OverviewPage() {
   };
 
   /**
-   * プロットの札を離す。動かさずに離したら開き、プロットの札に重ねたらその子にし(時刻は動かさない)、それ以外は動かした時刻にする。
+   * プロットの札を離す。動かさずに離したら、続けて届く click(onItemClick)で開く。プロットの札に重ねたらその子にし(時刻は動かさない)、それ以外は動かした時刻にする。
    * 丸点から引いた線は、プロットの札の上で離したときだけ結ぶ。話の付いたプロットを動かすと、話の時刻も変わる。
    * どれも溜めるだけで、書くのは保存のボタンを押したとき
    */
@@ -1114,6 +1121,11 @@ export default function OverviewPage() {
     setDrag(null);
     const plot = plotById.get(d.id);
     if (!plot) return;
+    // 丸点・端の帯も指では札の名前と押し分けられないので、動かさずに離したら、どこを押しても開く
+    if (Math.abs(d.dx) <= d.slop && Math.abs(d.dy) <= d.slop) {
+      tapped.current = true;
+      return;
+    }
     if (isWire(d.mode)) {
       if (d.over !== null) return stageWire(plot, d.mode, d.over);
       // 札の欄の空いた所で離したら、そこにプロットを足す枠を出す(保存すると、線を引いた向きに親子を結ぶ)
@@ -1121,12 +1133,23 @@ export default function OverviewPage() {
       if (track) addPlotAt(e.clientX, e.clientY, track, { plot: plot.id, as: d.mode === "out" ? "child" : "parent" });
       return;
     }
-    // Ctrl(⌘)を押しながらなら、行のページを別タブで開く
-    if (Math.abs(d.dx) <= DRAG_THRESHOLD && Math.abs(d.dy) <= DRAG_THRESHOLD) return openPlot(plot, e);
     // 重ねた札を一つ目の親にして、その下に置く。ほかの親はそのまま残す
     if (d.over !== null) return stagePlot(plot.id, { parents: [d.over, ...plot.parent_plot_ids.filter((id) => id !== d.over)] });
     const range = draggedRange({ start: plot.start, end: plot.end }, d);
     if (range && !sameRange(range, plot)) stagePlot(plot.id, { range });
+  };
+
+  /**
+   * 動かさずに離した札を開く(Ctrl(⌘)を押しながらなら、行のページを別タブで開く)。離したとき(pointerup)に開くと、指では続く click が、
+   * 開いた枠の、指の下にある欄・ボタンへ抜ける
+   */
+  const onItemClick = (e: MouseEvent<HTMLElement>, plot: OverviewPlot) => {
+    // 下の欄へ届くと、プロットを足すモーダルが出てしまう
+    e.stopPropagation();
+    if (!tapped.current) return;
+    tapped.current = false;
+    hide();
+    openPlot(plot, e);
   };
 
   /** 札を掴んでいるあいだ、札を動かしたあとの時刻の所に描く。返すのは左端・帯の長さと、動かしたあとの時刻 */
@@ -1325,8 +1348,7 @@ export default function OverviewPage() {
           style={cardStyle(lane, shownAt, shownBar)}
           {...grabPlot(plot.id)}
           {...keyOpen(T.nameId(plot.name, plot.id), (e) => openPlot(plot, e))}
-          // 下の欄へ届くと、プロットを足すモーダルが出てしまう
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => onItemClick(e, plot)}
           onMouseEnter={() => setHoverKey(plotKey(plot.id))}
           onMouseMove={(e) => !drag && followPlot(e, plot.id)}
           onMouseLeave={() => {
@@ -1690,7 +1712,7 @@ export default function OverviewPage() {
         </div>
       )}
       {/* 丸点から引いている線。札の欄のスクロールに切られないよう、画面の座標で全体に重ねて描く */}
-      {wiring && Math.hypot(wiring.dx, wiring.dy) > DRAG_THRESHOLD && (
+      {wiring && Math.hypot(wiring.dx, wiring.dy) > wiring.slop && (
         <svg className="overview-wire-layer">
           <path
             className={`overview-wire ${wiring.to ? "ready" : ""}`}

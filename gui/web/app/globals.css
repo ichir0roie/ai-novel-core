@@ -59,7 +59,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
   background: var(--panel); color: var(--muted); border: 1px solid var(--line); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
 }
 .nav-fab:hover, .nav-fab.open { color: var(--accent); border-color: var(--accent); }
-/* 今の画面を db から読み直すボタン(RefreshButton)。メニューボタンの隣に浮かべる。モーダル(z-index 30)の下に隠し、
+/* 今の画面を db から読み直すボタン(RefreshButton)。メニューボタンの隣に浮かべる。モーダル(z-index 33)の下に隠し、
    モーダルの書きかけの下で画面が読み直されないようにする */
 .refresh-fab {
   position: fixed; top: 10px; left: 54px; z-index: 29;
@@ -351,6 +351,9 @@ a.button-link:hover { border-color: var(--accent); }
   .record-side { overflow: visible; flex-shrink: 0; }
   .record-text { flex-shrink: 0; }
   .props > .field { grid-template-columns: 8rem minmax(0, 1fr); }
+  /* 長い列名(mentioned_character_ids など)は折り返し、右の欄の下に隠さない */
+  .props > .field > label { min-width: 0; }
+  .props > .field > label > .spec { min-width: 0; overflow-wrap: anywhere; }
   .record-text textarea.section, .record-text .markdown-preview { height: auto; min-height: 40rem; resize: vertical; }
   /* 話のプロット・本文は、その場の欄の代わりに、押すと画面全体に広げて直す(FullscreenText)ボタンを出す */
   .section-inline { display: none; }
@@ -425,10 +428,11 @@ a.button-link:hover { border-color: var(--accent); }
 .childlist.flow .knower-chip { display: inline-flex; align-items: center; gap: 0.2rem; border: 1px solid var(--line); border-radius: 999px; padding: 0 0.2rem 0 0.6rem; }
 .childlist.flow .knower-chip button { border: none; background: none; padding: 0.1rem 0.4rem; }
 
-/* モーダル(子の行の編集など) */
+/* モーダル(子の行の編集など)。狭い画面で全面に重ねる枠(.side-panel・.groups-side。z-index 32)とメニューボタン(31)からも開き、
+   その上に出す。本文を画面全体に広げたもの(.fullscreen-text)より下 */
 .modal-backdrop {
   position: fixed; inset: 0; background: color-mix(in srgb, #000 45%, transparent);
-  display: flex; align-items: center; justify-content: center; z-index: 30; padding: 1rem;
+  display: flex; align-items: center; justify-content: center; z-index: 33; padding: 1rem;
 }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: 100%; max-width: 640px; max-height: 90dvh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
 .modal.wide { max-width: min(96vw, 1600px); }
@@ -532,6 +536,14 @@ a.button-link:hover { border-color: var(--accent); }
 .plot-card-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .plot-card-head .spacer { flex: 1; }
 .plot-card-head button { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
+/* 親のプロットのカードの頭。押すと中身を開閉する(指で押しやすいよう、カードの幅いっぱいを押せるようにする) */
+.plot-card-head .plot-card-toggle, .plot-card-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.2rem 0.6rem; flex-wrap: wrap; text-align: left;
+  padding: 0.35rem 0; border: 0; background: none; font-size: inherit;
+}
+.plot-card-toggle:hover .plot-card-title { color: var(--accent); }
+.plot-card-caret { color: var(--muted); font-size: 0.7rem; }
+.plot-card-period { color: var(--muted); font-size: 0.85rem; }
 .plot-card-depth { color: var(--muted); font-size: 0.8rem; }
 .plot-card-title { font-weight: 700; }
 .plot-card-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0; align-items: baseline; }
@@ -852,7 +864,7 @@ main:has(> .timeline-page) { padding: 0 0 env(safe-area-inset-bottom); }
 }
 .overview-wire { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
 .overview-wire.ready { stroke: var(--accent); stroke-dasharray: none; }
-/* 溜めた変更の保存のバー。変更があるあいだだけ画面の下の真ん中に浮かべる。モーダル(z-index 30)より下。
+/* 溜めた変更の保存のバー。変更があるあいだだけ画面の下の真ん中に浮かべる。モーダル(z-index 33)より下。
    スマホはメニューのボタンが右下にあるので、その上まで上げる */
 .overview-pending {
   position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
@@ -907,9 +919,9 @@ main > .list-split:first-child { display: flex; min-height: 0; padding-left: 0; 
 .list-split-main { flex: 1; min-width: 0; overflow: auto; padding: 10px; }
 .list-split-main > :first-child { padding-left: 90px; min-height: 38px; }
 .list-split > .side-panel { border-top: 0; }
-/* 狭い画面では、札の欄・一覧の上に全面で重ねる */
+/* 狭い画面では、札の欄・一覧の上に全面で重ねる。この枠から開くモーダル・全画面の本文より下にする(上にすると、開いても枠の裏に隠れる) */
 @media (max-width: 900px) {
-  .side-panel { position: fixed; inset: 0; z-index: 50; width: auto; border: 0; }
+  .side-panel { position: fixed; inset: 0; z-index: 32; width: auto; border: 0; }
   .side-panel-stamps { grid-template-columns: 1fr; }
 }
 /* 足すプロットの仮の札。まだ保存していないので破線にする */

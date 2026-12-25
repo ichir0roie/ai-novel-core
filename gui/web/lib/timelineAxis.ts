@@ -31,6 +31,8 @@ export const ITEM_HEIGHT = 28;
 const CARD_HEAD_PX = 160;
 // ドラッグとクリックを分けるしきい値(px)
 export const DRAG_THRESHOLD = 4;
+/** 指で押したときのしきい値。指は押すだけでも数 px ぶれるので、マウスより広く取る */
+export const TOUCH_DRAG_THRESHOLD = 12;
 // 札の無い区間を詰めた帯の幅(px)。これより広く空く区間だけ詰める
 export const GAP_PX = 40;
 const MIN_GAP_PX = 2 * GAP_PX;
