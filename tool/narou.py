@@ -51,7 +51,7 @@ from data_access_logic.logs import configure_logging
 from data_access_logic.query import common_query
 from data_access_logic.story.form import StoryUpdateForm
 from data_access_logic.story.update_story import UpdateStory
-from db.ruby import restored_ruby, shortened_ruby
+from db.ruby import shortened_ruby, without_added_ruby
 from db.schema import Episode, NarouPart, Story, get_env_session
 
 logger = logging.getLogger(__name__)
@@ -166,7 +166,7 @@ def read_post(episode_id: int, force: bool) -> Post:
                              "なろうは最新なので書き換えない(書き換えるなら --force)")
         return Post(episode_id=episode.id, novel_id=novel_id_of(s, episode.story_id),
                     novel_data_id=part.novel_data_id if part else None, subtitle=episode.title,
-                    text=shortened_ruby(episode.main_text, RUBY_LIMIT))
+                    text=shortened_ruby(episode.ruby_text or episode.main_text, RUBY_LIMIT))
 
 
 def novel_id_of(s: Session, story_id: int) -> int:
@@ -283,13 +283,12 @@ def pull_episode(episode_id: int, apply: bool, headed: bool) -> Pulled:
         if part is None:
             raise SystemExit(f"話 {episode_id} はなろうの部分に結ばれていない(link で結ぶ)")
         novel_id = novel_id_of(s, episode.story_id)
-        title, main_text = episode.title, episode.main_text
+        title, main_text, ruby_text = episode.title, episode.main_text, episode.ruby_text
     with open_site(headed) as site:
         site.goto(EDIT_URL.format(novel=novel_id, part=part.novel_data_id))
         pulled = Pulled(episode_id=episode_id, novel_data_id=part.novel_data_id,
                         subtitle=site.page.input_value(SUBTITLE_FIELD),
-                        # 投稿のときに短くしたルビで、話のルビを上書きしない
-                        text=restored_ruby(site.page.input_value(TEXT_FIELD), main_text, RUBY_LIMIT))
+                        text=without_added_ruby(site.page.input_value(TEXT_FIELD), ruby_text or main_text, main_text, RUBY_LIMIT))
     if pulled.subtitle.strip() != (title or "").strip():
         logger.warning("話 %d の題「%s」と、なろうのサブタイトル「%s」が違う", episode_id, title, pulled.subtitle)
     if not pulled.text.strip():

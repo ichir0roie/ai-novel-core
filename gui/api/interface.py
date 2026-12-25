@@ -80,7 +80,7 @@ DB_ENTRANCES = frozenset({
     "episode.read_episode_text_history.ReadEpisodeTextHistory",
     "episode.read_episode_texts.ReadEpisodeTexts",
     "episode.read_episodes.ReadEpisodes",
-    "episode.read_rubied_text.ReadRubiedText",
+    "episode.refresh_ruby_text.RefreshRubyText",
     "episode.revise_episode.ReviseEpisode",
     "episode.unlink_episode_events.UnlinkEpisodeEvents",
     "episode_session.add_ideas.AddIdeas",

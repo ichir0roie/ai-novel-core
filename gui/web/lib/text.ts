@@ -446,17 +446,8 @@ export const T = {
   ruby: {
     read: "Read",
     write: "Write",
-    readHint: "Show the text with its ruby",
+    readHint: "Read the text with its ruby (ruby is added when you save)",
     writeHint: "Back to editing",
-    add: "Ruby",
-    addHint: "Select a word in the text, then press this to give it ruby",
-    addAll: "Ruby from readings",
-    addAllHint: "Give ruby to the first appearance of every name that has a reading. Nothing is saved until you press Save",
-    ask: (word: string) => `Ruby for ${word}`,
-    selectFirst: "Select a word in the text first (one line, without ruby).",
-    added: (words: string[]) => `Added ruby: ${words.join(", ")}. Check it, then save.`,
-    nothing: "No name to give ruby to. Set the reading of the characters, groups, places and ideas in this text first.",
-    conflicts: (words: string[]) => `Skipped, because rows with the same name have different readings: ${words.join(", ")}.`,
   },
 
   overview: {
@@ -750,7 +741,7 @@ export const T = {
           "題・時刻・場所・登場人物は話のプロットのもので、カードに読むだけで出す。直すのと、プロットの文・上位のプロットを読むのは、カードの Open plot で開くプロットの画面。",
           "main_text は本文で、まだ書いていない話(枠だけ)は空。Claude Code の「ep<話id>」などで埋める。",
           "letters は main_text から数えた字数(ルビは数えない)。",
-          "本文のルビは、小説家になろうと同じ ｜影堂《えいどう》 の形で書く。漢字だけの語なら縦棒を省ける。語を選んで Ruby を押すと、読みを尋ねてその形にする。Ruby from readings は、人物・群れ・場所・アイデアの読み(reading)から、本文に最初に出る所へまとめて付ける。Read で、ルビを付けた形で読む。どれも Save を押すまで保存しない。",
+          "本文はルビの無いまま書く。Save を押すと、人物・群れ・場所・アイデアの読み(reading)のある名前に、最初に出る所だけルビを付けた文を別に作る。Read で、ルビ付きで読む(書きかけの文は、保存するまでルビが付かない)。読みをあとから足したときは、Claude に「ルビを付け直して」と頼む。",
           "instruction は、この話の本文を書くときに書き方へ足す指示(プロットなどほかの文には足さない)。",
           "話を消してもプロット(登場人物も)は残る。本文から抜き出した出来事・アイデア・ミームも残る。",
         ],

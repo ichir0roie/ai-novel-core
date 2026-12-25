@@ -1166,25 +1166,19 @@
       "writes": false
     },
     {
-      "id": "episode.read_rubied_text.ReadRubiedText",
+      "id": "episode.refresh_ruby_text.RefreshRubyText",
       "area": "episode",
-      "name": "ReadRubiedText",
-      "doc": "話の本文に出る名前へ、人物・群れ・場所・アイデアの読みからルビを付けた文を返す。db には書かない",
+      "name": "RefreshRubyText",
+      "doc": "話のルビ付きの文(`episode.ruby_text`)を、今の本文と読みから作り直す。本文は変えない。返すのは中身の変わった話だけ。",
       "params": [
         {
-          "name": "episode_id",
+          "name": "episode_ids",
           "required": true,
           "default": null,
-          "annotation": "int"
-        },
-        {
-          "name": "text",
-          "required": false,
-          "default": null,
-          "annotation": "str | None"
+          "annotation": "list[int]"
         }
       ],
-      "writes": false
+      "writes": true
     },
     {
       "id": "episode.revise_episode.ReviseEpisode",

@@ -1,8 +1,6 @@
 // 本文のルビの書き方。`｜親文字《ルビ》`(縦棒は半角でもよく、親文字が漢字だけなら省ける)。`db/ruby.py` と同じ決め方で読む
 const RUBY =
   /[｜|]([^｜|《》\n]+)《([^《》\n]+)》|([々〆ヶ\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]+)《([^《》\n]+)》/g;
-// ルビの印と、一行の区切り。親文字に入れられない
-export const RUBY_MARKS = /[｜|《》\n]/;
 
 export type RubyPart = { text: string; ruby: string | null };
 
@@ -19,7 +17,5 @@ export function rubyParts(text: string): RubyPart[] {
   return parts;
 }
 
-export const rubyMark = (word: string, ruby: string) => `｜${word}《${ruby}》`;
-
-/** ルビを除いた文(字数を数えるのに使う)。 */
+/** ルビを除いた文。 */
 export const withoutRuby = (text: string) => text.replace(RUBY, (_all, base, _ruby, kanji) => base ?? kanji);

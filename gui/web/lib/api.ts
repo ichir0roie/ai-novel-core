@@ -161,16 +161,6 @@ export const runEntrance = (id: string, args: Rec) => trackSaving(readEntrance(i
 export const readEntrance = (id: string, args: Rec) =>
   api<RunResult>(`/api/interface/${id}`, { method: "POST", body: JSON.stringify({ args }) });
 
-export type RubiedText = {
-  text: string;
-  added: { name: string; reading: string }[];
-  conflicts: { name: string; readings: string[] }[];
-};
-
-/** 話の本文(書きかけでもよい)に出る名前へ、db の読みからルビを付けた文を返す。db には書かない。 */
-export const readRubiedText = async (episodeId: number, text: string) =>
-  (await readEntrance("episode.read_rubied_text.ReadRubiedText", { episode_id: episodeId, text })).result as unknown as RubiedText;
-
 /** アイデアを消す(下位のアイデアが残っていると失敗する)。`idea.delete_idea.DeleteIdea` を呼ぶ。 */
 export const deleteIdea = (ideaId: number) => runEntrance("idea.delete_idea.DeleteIdea", { idea_id: ideaId });
 

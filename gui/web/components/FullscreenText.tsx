@@ -20,8 +20,8 @@ type Props = {
   onSave?: () => void;
   /** ↻ で、この欄を db から読み直す(書きかけを捨ててよいかは呼ぶ側が尋ねる)。渡さなければ ↻ を出さない */
   onRefresh?: () => Promise<void>;
-  /** 書き方の印を整えて読む形(本文のルビなど)。渡せば、書く形との切り替えを出す */
-  preview?: (value: string) => ReactNode;
+  /** 読む形(本文のルビ付きの文など)。渡せば、書く形との切り替えを出す */
+  preview?: ReactNode;
 };
 
 /** 本文の欄を画面全体に広げて読み書きする。左上にどの行の文か(label)と欄の名前、右上に読み直し・戻る・保存のアイコン。Escape で戻る。
@@ -113,7 +113,7 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
           {title}
         </h2>
         {preview && (
-          <button type="button" className="ghost" aria-pressed={reading} onClick={() => setReading(!reading)}>
+          <button type="button" className="ghost" aria-pressed={reading} title={reading ? T.ruby.writeHint : T.ruby.readHint} onClick={() => setReading(!reading)}>
             {reading ? T.ruby.write : T.ruby.read}
           </button>
         )}
@@ -145,7 +145,7 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
         </button>
       </div>
       {preview && reading ? (
-        <div className="fullscreen-text-read">{preview(value)}</div>
+        <div className="fullscreen-text-read">{preview}</div>
       ) : (
         <textarea
           ref={ref}

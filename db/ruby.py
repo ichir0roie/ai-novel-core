@@ -34,16 +34,18 @@ def shortened_ruby(text: str, limit: int) -> str:
     return RUBY.sub(lambda match: _shortened(match, limit), text)
 
 
-def restored_ruby(text: str, source: str, limit: int) -> str:
-    """`source` を `shortened_ruby` に通した文(そのあと手で直されていてもよい)の、短くした所を `source` の印に戻す。"""
+def without_added_ruby(text: str, rubied: str, main_text: str, limit: int) -> str:
+    """なろうから読んだ文(`rubied` を `shortened_ruby` に通して投稿したもの。手で直されていてもよい)から、機械的に付けたルビを外す。
+    `main_text` に作者が書いたルビは、短くする前の形に戻す。"""
     at = 0
-    for match in RUBY.finditer(source):
+    for match in RUBY.finditer(rubied):
         shortened = _shortened(match, limit)
         found = text.find(shortened, at)
         if found < 0:
             continue
-        text = text[:found] + match[0] + text[found + len(shortened):]
-        at = found + len(match[0])
+        original = match[0] if match[0] in main_text else match["base"] or match["kanji"]
+        text = text[:found] + original + text[found + len(shortened):]
+        at = found + len(original)
     return text
 
 

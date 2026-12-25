@@ -4,7 +4,7 @@ from data_access_logic.character.read_knowledge import ReadKnowledge
 from data_access_logic.character.update_character import UpdateCharacter
 from data_access_logic.episode.form import EpisodeReviseForm
 from data_access_logic.episode.read_episode_brief import ReadEpisodeBrief
-from data_access_logic.episode.read_rubied_text import ReadRubiedText
+from data_access_logic.episode.refresh_ruby_text import RefreshRubyText
 from data_access_logic.episode.revise_episode import ReviseEpisode
 from data_access_logic.episode_session.read_stage import ReadStage
 from data_access_logic.idea.commit_idea import CommitIdea
@@ -17,6 +17,7 @@ from data_access_logic.location.update_location import UpdateLocation
 from data_access_logic.social_group.commit_social_group import CommitSocialGroup
 from data_access_logic.social_group.commit_social_group_member import CommitSocialGroupMember
 from data_access_logic.social_group.form import SocialGroupCreateForm, SocialGroupMemberCreateForm
+from db.schema import Episode, get_env_session
 from tool.ime_dictionary import collect_terms
 
 
@@ -96,32 +97,46 @@ def test_writer_and_narrator_get_readings(shown, world):
     assert [member["読み"] for member in stage["登場人物"] if member["名前"] == "テスト太郎"] == ["たろう"]
 
 
-def test_rubied_text_is_returned_without_writing(shown, world):
+def _ruby_text(world) -> str:
+    with get_env_session() as s:
+        return s.get_one(Episode, world.episode_id).ruby_text
+
+
+def test_saving_the_body_makes_the_text_with_ruby(shown, world):
     _idea(shown, world, "影堂")
-    shown(ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="影堂が来た。影堂は黙った。")))
+    body = "影堂が来た。影堂は黙った。"
 
-    result = shown(ReadRubiedText(world.episode_id))
-    assert result["text"] == "｜影堂《えいどう》が来た。影堂は黙った。"
-    assert result["added"] == [{"name": "影堂", "reading": "えいどう"}]
+    saved = shown(ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text=body)))
 
-    draft = shown(ReadRubiedText(world.episode_id, text="書きかけの影堂。"))
-    assert draft["text"] == "書きかけの｜影堂《えいどう》。"
-
-    # 書いてはいない。確定すると、字数にルビは入らない
-    assert shown(ReadRubiedText(world.episode_id))["added"] != []
-    saved = shown(ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text=result["text"])))
-    assert saved["main_text"] == result["text"]
-    assert saved["letters"] == len("影堂が来た。影堂は黙った。")
+    assert (saved["main_text"], saved["letters"]) == (body, len(body))
+    assert _ruby_text(world) == "｜影堂《えいどう》が来た。影堂は黙った。"
 
 
-def test_readings_of_another_story_are_not_used(shown, world):
+def test_ruby_is_refreshed_after_a_reading_is_added(shown, world):
+    # ほかのテストが作品に結ばずに足した「影堂」の読みと重ならない名前にする
+    idea = shown(CommitIdea(IdeaCreateForm(name="霧笛会", kind="組織", story_id=world.story_id)))
+    shown(ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="霧笛会が来た。")))
+    assert _ruby_text(world) == "霧笛会が来た。"
+
+    shown(UpdateIdea(IdeaUpdateForm(id=idea["id"], reading="むてきかい")))
+
+    assert [row["id"] for row in shown(RefreshRubyText([world.episode_id]))] == [world.episode_id]
+    assert _ruby_text(world) == "｜霧笛会《むてきかい》が来た。"
+    assert shown(RefreshRubyText([world.episode_id])) == []
+
+
+def test_split_readings_and_other_stories_get_no_ruby(shown, world):
     from data_access_logic.story.commit_story import CommitStory
     from data_access_logic.story.form import StoryCreateForm
 
     other = shown(CommitStory(StoryCreateForm(name="別の作品", text="別の世界")))
     shown(CommitIdea(IdeaCreateForm(name="異界門", reading="いかいもん", kind="施設", story_id=other["id"])))
+    _idea(shown, world, "影堂")
+    _idea(shown, world, "影堂", reading="かげどう")
 
-    assert shown(ReadRubiedText(world.episode_id, text="異界門が開く。"))["added"] == []
+    shown(ReviseEpisode(EpisodeReviseForm(id=world.episode_id, main_text="影堂の異界門が開く。")))
+
+    assert _ruby_text(world) == "影堂の異界門が開く。"
 
 
 def test_ime_dictionary_takes_the_reading(shown, world):
