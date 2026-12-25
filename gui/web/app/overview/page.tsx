@@ -536,9 +536,7 @@ export default function OverviewPage() {
               storyId: plot.story_id,
               storyName: storyNames.get(plot.story_id) ?? T.nameId(null, plot.story_id),
               letters: letters.get(plot.episode_id) ?? 0,
-              posted: plot.episode_posted,
               characterIds: plot.character_ids,
-              mentionedIds: plot.mentioned_character_ids,
             },
           ],
     );
@@ -718,10 +716,17 @@ export default function OverviewPage() {
     return true;
   };
 
-  /** 押したプロット(話の付いたプロットも)を、名前・時刻・場所・人物・本文を直す右の枠に開く。時刻は溜めた変更を当てた値 */
-  const openPlot = (plot: OverviewPlot, e: OpenModifiers) => {
-    if (inNewTab(e)) return openInNewTab(`/tables/plot/${plot.id}`);
-    if (plotEdit?.id === plot.id || !closePlot()) return;
+  /**
+   * 押したプロット(話の付いたプロットも)を、名前・時刻・場所・人物・本文を直す右の枠に開く。時刻は溜めた変更を当てた値。
+   * 返すのは、そのプロットが右の枠に開いているか(新しいタブに開いた・書きかけを捨てなかったなら false)
+   */
+  const openPlot = (plot: OverviewPlot, e: OpenModifiers): boolean => {
+    if (inNewTab(e)) {
+      openInNewTab(`/tables/plot/${plot.id}`);
+      return false;
+    }
+    if (plotEdit?.id === plot.id) return true;
+    if (!closePlot()) return false;
     const shownPlot = plotById.get(plot.id) ?? plot;
     const form: PlotForm = {
       name: plot.name,
@@ -733,15 +738,15 @@ export default function OverviewPage() {
       mentioned_character_ids: plot.mentioned_character_ids,
     };
     setPlotEdit({ id: plot.id, episodeId: plot.episode_id, saved: form, form });
+    return true;
   };
 
   /** 下のグラフで押した話のプロットを右の枠に開き、札の欄をその札が見える所まで送る */
   const openFromChart = (id: number, e: OpenModifiers) => {
     const plot = plotById.get(id);
-    if (!plot) return;
-    openPlot(plot, e);
+    if (!plot || !openPlot(plot, e)) return;
     const card = tree.placed.find((one) => one.item.key === plotKey(id));
-    if (inNewTab(e) || !card) return;
+    if (!card) return;
     scrollRef.current?.scrollTo({
       left: Math.max(0, card.at - box.viewport / 4),
       top: Math.max(0, laneTop(card.lane) - box.height / 3),
@@ -1665,37 +1670,37 @@ export default function OverviewPage() {
         !error && <div className="status info">{T.loading}</div>
       ) : (
         <div className="overview-split">
-          <div className={`timeline overview ${wiring ? "wiring" : ""}`}>
-            <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
-              <div className="timeline-body" style={{ width: scale?.width }}>
-                <TimelineAxis
-                  scale={scale}
-                  ticks={ticks}
-                  calendar={calendar}
-                  gapTitle={T.overview.gap}
-                  showTip={show}
-                  hideTip={hide}
-                />
-                <div className="timeline-field">
-                  <TimelineLines scale={scale} ticks={ticks} />
-                  {renderTree()}
+          <div className="overview-main">
+            <div className={`timeline overview ${wiring ? "wiring" : ""}`}>
+              <div className="timeline-scroll" ref={scrollBoxRef} onScroll={onScroll}>
+                <div className="timeline-body" style={{ width: scale?.width }}>
+                  <TimelineAxis
+                    scale={scale}
+                    ticks={ticks}
+                    calendar={calendar}
+                    gapTitle={T.overview.gap}
+                    showTip={show}
+                    hideTip={hide}
+                  />
+                  <div className="timeline-field">
+                    <TimelineLines scale={scale} ticks={ticks} />
+                    {renderTree()}
+                  </div>
                 </div>
               </div>
             </div>
+            <EpisodeChart
+              episodes={chartEpisodes}
+              characterName={characterName}
+              activePlotId={hoverKey?.startsWith("pl") ? Number(hoverKey.slice(2)) : (plotEdit?.id ?? null)}
+              onHover={(id) => setHoverKey(id === null ? null : plotKey(id))}
+              onOpen={openFromChart}
+              showTip={show}
+              hideTip={hide}
+            />
           </div>
           {plotEdit && renderPlot(plotEdit)}
         </div>
-      )}
-      {data && scope && (
-        <EpisodeChart
-          episodes={chartEpisodes}
-          characterName={characterName}
-          activePlotId={hoverKey?.startsWith("pl") ? Number(hoverKey.slice(2)) : (plotEdit?.id ?? null)}
-          onHover={(id) => setHoverKey(id === null ? null : plotKey(id))}
-          onOpen={openFromChart}
-          showTip={show}
-          hideTip={hide}
-        />
       )}
       {/* 溜めた変更があるあいだだけ、画面の下の真ん中に浮かべる。表の並びを押し下げず、スクロールしても見えたままにする */}
       {pendingCount > 0 && (

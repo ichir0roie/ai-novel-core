@@ -495,27 +495,14 @@ export const T = {
       noText: "(no text)",
     },
     chart: {
-      title: "Length & appearances",
-      average: (letters: number) => `avg ${letters.toLocaleString()}`,
+      title: "Cumulative appearances",
       averageOf: (written: number, letters: number) =>
         `avg ${letters.toLocaleString()} chars over ${written} written episode${written === 1 ? "" : "s"}`,
       letters: (letters: number) => `${letters.toLocaleString()} chars`,
       noText: "no text yet",
-      posted: "posted",
-      written: "written",
-      appears: "appears",
-      mentioned: "name only",
-      character: "Character",
-      count: "eps",
-      countHint: "Number of episodes the character appears in. Click to sort by it.",
-      away: "away",
-      awayHint: "Written episodes since the last appearance. Click to sort by it.",
-      awayCount: (n: number | null) =>
-        n === null
-          ? "not in a written episode yet"
-          : n === 0
-            ? "in the latest written episode"
-            : `away for ${n} written episode${n === 1 ? "" : "s"}`,
+      ranking: "Characters by number of appearances",
+      pick: "Click to keep this character's line highlighted",
+      total: (name: string, n: number) => `${name}: ${n} appearance${n === 1 ? "" : "s"} so far`,
       noCharacters: "No characters are linked to these plots.",
     },
   },
@@ -917,13 +904,13 @@ export const T = {
           ],
         },
         {
-          heading: "話の長さと人物の出番(画面の下)",
+          heading: "人物の累計の登場回数(画面の下)",
           points: [
-            "選んだ章の話を時刻の順に等間隔の列で並べ、上の棒で本文の字数、下の行で人物の出番を見せる。Group で絞っていれば、その群れを結んだプロットの話だけを並べる。",
-            "棒の色は札と同じ(黄は書いただけ、青は投稿済み)。本文の無い話は棒を出さない。破線は、本文のある話の平均の字数。作品が替わる所には縦の線を引く。",
-            "塗った丸は登場人物(characters)、輪は名前だけ出る人物(mentioned)。一度も登場しない人物は出さない。本文の無い話の丸は薄く出す(プロットの予定)。",
-            "eps は登場する話の数、away は最後に登場してから、本文のある話が何話続いたか(予定の話は数えない。登場する話にまだ本文が無ければ –)。見出しを押すと、その数の多い順に並べる。",
-            "列に乗せると、その話の字数と人物を吹き出しで出し、上の札の線も濃くする。押すと、その話のプロットを右の枠に開き、上の欄をその札まで送る。",
+            "選んだ章の話を時刻の順に等間隔の列で並べ、登場人物(characters)として出た話の数を、人物ごとに足し上げた折れ線で見せる。線が平らな間は出ていない。名前だけ出る人物(mentioned)は数えない。Group で絞っていれば、その群れを結んだプロットの話だけを数える。",
+            "左は登場回数の多い順のランキング。上位 8 人に色を付け、残りは灰の線にする。名前に乗せるとその人物の線を目立たせ、押すと目立たせたままにする(もう一度押すと外す)。",
+            "縦の軸は、見えている範囲の最小〜最大。横にスクロールすると合わせ直す。",
+            "地の色が付いた列は、本文の無い話(プロットの予定)。これも登場回数に数える。作品が替わる所には縦の線を引く。",
+            "列に乗せると、その話の字数と、登場人物のそこまでの累計を吹き出しで出す。押すと、その話のプロットを右の枠に開き、上の欄をその札まで送る。",
           ],
         },
       ],

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
+import HoverCard from "@/components/HoverCard";
 
 export type Tip = { x: number; y: number; lines: string[] } | null;
 
@@ -8,7 +9,7 @@ export type Tip = { x: number; y: number; lines: string[] } | null;
 export function useTooltip() {
   const [tip, setTip] = useState<Tip>(null);
   const show = (e: MouseEvent, lines: (string | null | undefined | false)[]) =>
-    setTip({ x: e.clientX + 14, y: e.clientY + 14, lines: lines.filter((l): l is string => Boolean(l)) });
+    setTip({ x: e.clientX, y: e.clientY, lines: lines.filter((l): l is string => Boolean(l)) });
   const hide = () => setTip(null);
   return { tip, show, hide };
 }
@@ -16,8 +17,8 @@ export function useTooltip() {
 export default function Tooltip({ tip }: { tip: Tip }) {
   if (!tip) return null;
   return (
-    <div className="tip" style={{ left: tip.x, top: tip.y }}>
+    <HoverCard x={tip.x} y={tip.y} className="tip">
       {tip.lines.join("\n")}
-    </div>
+    </HoverCard>
   );
 }
