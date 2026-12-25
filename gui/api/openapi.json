@@ -2107,10 +2107,6 @@
             "type": "integer",
             "title": "Plot Id"
           },
-          "letters": {
-            "type": "integer",
-            "title": "Letters"
-          },
           "event_ids": {
             "items": {
               "type": "integer"
@@ -2129,7 +2125,6 @@
           "story_name",
           "in_story",
           "plot_id",
-          "letters",
           "event_ids"
         ],
         "title": "OverviewEpisode"

@@ -144,8 +144,6 @@ class OverviewEpisode(BaseModel):
     in_story: bool
     # 話のプロット。見取り図は話をこのプロットの子に置く
     plot_id: int
-    # 本文の字数。本文の無い話は 0
-    letters: int
     # 話に結んだ出来事(`episode_event`)。期間の外の出来事も入る
     event_ids: list[int]
 
