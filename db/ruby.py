@@ -13,6 +13,13 @@ KANJI = "々〆ヶ\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff"
 RUBY = re.compile(rf"[｜|](?P<base>[^｜|《》\n]+)《(?P<ruby>[^《》\n]+)》|(?P<kanji>[{KANJI}]+)《(?P<kanji_ruby>[^《》\n]+)》")
 
 
+_HAS_KANJI = re.compile(rf"[{KANJI}]")
+
+
+def has_kanji(text: str) -> bool:
+    return _HAS_KANJI.search(text) is not None
+
+
 def ruby_text(base: str, ruby: str) -> str:
     return f"｜{base}《{ruby}》"
 
@@ -20,3 +27,28 @@ def ruby_text(base: str, ruby: str) -> str:
 def without_ruby(text: str) -> str:
     """ルビの印とルビを落とし、親文字だけを残した文。"""
     return RUBY.sub(lambda match: match["base"] or match["kanji"], text)
+
+
+def shortened_ruby(text: str, limit: int) -> str:
+    """ルビを `limit` 字で切った文。親文字が `limit` 字を超える所は、親文字を切れないのでルビを落とす。"""
+    return RUBY.sub(lambda match: _shortened(match, limit), text)
+
+
+def restored_ruby(text: str, source: str, limit: int) -> str:
+    """`source` を `shortened_ruby` に通した文(そのあと手で直されていてもよい)の、短くした所を `source` の印に戻す。"""
+    at = 0
+    for match in RUBY.finditer(source):
+        shortened = _shortened(match, limit)
+        found = text.find(shortened, at)
+        if found < 0:
+            continue
+        text = text[:found] + match[0] + text[found + len(shortened):]
+        at = found + len(match[0])
+    return text
+
+
+def _shortened(match: re.Match[str], limit: int) -> str:
+    base, ruby = match["base"] or match["kanji"], match["ruby"] or match["kanji_ruby"]
+    if len(base) > limit:
+        return base
+    return match[0] if len(ruby) <= limit else ruby_text(base, ruby[:limit])

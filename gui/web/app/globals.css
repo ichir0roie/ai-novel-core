@@ -464,7 +464,11 @@ a.button-link:hover { border-color: var(--accent); }
 .fullscreen-text-read { padding: 1rem; font-size: 1rem; line-height: 2; }
 .ruby-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ruby-text rt { font-size: 0.5em; user-select: none; }
-.episode-text-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin-bottom: 0.4rem; }
+/* 本文の途中で語を選んだまま押せるよう、上に貼り付ける。左上に浮くメニューボタンに隠れないよう右に寄せる */
+.episode-text-tools {
+  position: sticky; top: 0; z-index: 2; background: var(--panel);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem 0.6rem; padding: 0.3rem 0 0.4rem 6rem;
+}
 .episode-text-tools button { padding: 0.15rem 0.6rem; font-size: 0.85rem; }
 .episode-text-read { line-height: 2; cursor: default; }
 /* 狭い画面の入力中は、キーボードに場所を譲るため見出しの一行を隠す */

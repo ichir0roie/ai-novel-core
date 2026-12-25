@@ -8,14 +8,13 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from data_access_logic.query import common_query
-from db.ruby import KANJI, RUBY, ruby_text
+from db.ruby import KANJI, RUBY, has_kanji, ruby_text
 from db.schema import Character, Episode, Idea, Location, SocialGroup
 
 # 名前と読みを持つ表。同じ名前の行が並ぶときは、読みが割れていなければどの行でも同じ
 _NAMED_MODELS = (Character, SocialGroup, Location, Idea)
 # 一字の名前は、ほかの語の一部に当たりすぎる
 _MIN_NAME_LETTERS = 2
-_HAS_KANJI = re.compile(rf"[{KANJI}]")
 
 
 class RubyWord(BaseModel):
@@ -49,7 +48,7 @@ def readings_in_story(s: Session, story_id: int) -> dict[str, list[str]]:
                        or_(model.story_id.is_(None), model.story_id.in_(story_ids))).order_by(model.id)).all():
             assert name is not None and reading is not None
             name, reading = name.strip(), reading.strip()
-            if len(name) < _MIN_NAME_LETTERS or not reading or not _HAS_KANJI.search(name):
+            if len(name) < _MIN_NAME_LETTERS or not reading or not has_kanji(name):
                 continue
             known = readings.setdefault(name, [])
             if reading not in known:

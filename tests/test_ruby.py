@@ -2,7 +2,7 @@
 import pytest
 
 from data_access_logic.episode.ruby import RubyConflict, RubyWord, rubied
-from db.ruby import without_ruby
+from db.ruby import restored_ruby, shortened_ruby, without_ruby
 
 READINGS = {"影堂": ["えいどう"], "影堂の頭": ["えいどうのかしら"], "情報体": ["エーテル"]}
 
@@ -53,3 +53,17 @@ def test_split_readings_are_reported_not_guessed():
 
     assert result.text == "影堂が来た。"
     assert result.conflicts == [RubyConflict(name="影堂", readings=["えいどう", "かげどう"])]
+
+
+LONG = "｜大評議会《おわりなきよるのだいひょうぎかい》が動く。影堂《えいどう》も動く。｜終わりなき夜の大評議会《だいひょうぎかい》も。"
+SHORT = "｜大評議会《おわりなきよるのだい》が動く。影堂《えいどう》も動く。終わりなき夜の大評議会も。"
+
+
+def test_ruby_is_shortened_to_the_limit():
+    assert shortened_ruby(LONG, 10) == SHORT
+
+
+def test_shortened_ruby_is_restored_even_after_edits():
+    assert restored_ruby(SHORT, LONG, 10) == LONG
+    assert restored_ruby("朝、" + SHORT.replace("影堂《えいどう》も動く。", ""), LONG, 10) == (
+        "朝、" + LONG.replace("影堂《えいどう》も動く。", ""))

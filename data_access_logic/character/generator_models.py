@@ -319,6 +319,7 @@ class NameDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(description="名前")
+    reading: str = Field(description="名前の読み。ひらがな")
 
     @field_validator("name")
     @classmethod
@@ -400,7 +401,7 @@ class CharacterCreation(Material):
     """生んだ人物・対象として足す値。"""
 
     name: str
-    # 名の読み。人物以外の対象は、読みを決めないので空
+    # 名の読み。漢字を含む名にだけ付ける
     reading: str | None = None
     kind: str
     writing: CharacterWriting

@@ -16,7 +16,7 @@ from data_access_logic.character.form import (
     CharacterRelationCreateForm, CharacterRelationUpdateForm, CharacterUpdateForm,
 )
 from data_access_logic.character.generate_character import GenerateCharacter
-from data_access_logic.character import steps as character_steps
+from data_access_logic.character import generator, steps as character_steps
 from data_access_logic.character.generate_characters import GenerateCharacters
 from data_access_logic.character.generator_models import CharacterNameMaterialSerialized, PersonNameDraft
 from data_access_logic.character.naming import NameMeanings, PersonNameCandidates, named
@@ -133,6 +133,16 @@ def test_generate_character(shown, world, mock_ai):
     assert (parameter["sex"], parameter["build"], parameter["tone"]) == ("男", "大柄", "荒い")
     assert parameter["sincerity"] == "高"
     assert mock_ai.calls
+
+
+@pytest.mark.parametrize(("name", "reading", "stored"), [("影山", "かげやま", "かげやま"), ("ニーノ", "にーの", None)])
+def test_generated_reading_is_kept_only_for_kanji(shown, world, mock_ai, monkeypatch, name, reading, stored):
+    monkeypatch.setattr(generator, "named", lambda *_: PersonNameDraft(name=name, reading=reading, family_name=""))
+
+    result = shown(GenerateCharacter(
+        character=CharacterForm(kind="人物", location_id=world.location_id), time="1200/04/01", seed=1))
+
+    assert (result["name"], result["reading"]) == (name, stored)
 
 
 def test_generate_characters(shown, world, mock_ai):
