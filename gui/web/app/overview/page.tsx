@@ -607,14 +607,16 @@ export default function OverviewPage() {
     () => (scale ? axisTicksOf(scale, spans, view.squeeze, screen, box.viewport, calendar) : []),
     [scale, spans, view.squeeze, screen, box.viewport, calendar],
   );
-  // 読み込んだら、章の最初の話(無ければ最初のプロット)が画面の左の方に来るようにスクロールする
+  // 開いたら、章の本文のある最新の話の札を札の欄の中央に出す。本文のある話が無ければ最初の話、話も無ければ最初のプロット
   useLayoutEffect(() => {
-    const element = scrollRef.current;
-    const first = data?.episodes.find((episode) => episode.in_story) ?? data?.plots.find((plot) => plot.in_story);
-    if (!element || !scale || !first || storyId === null || scrolledFor.current === storyId) return;
+    if (!scale || storyId === null || scrolledFor.current === storyId) return;
+    const own = plotSteps.filter((plot) => plot.in_story);
+    const target = own.findLast((plot) => plot.episode_written) ?? own.find((plot) => plot.episode_id !== null) ?? own[0];
+    const card = target && scrollRef.current?.querySelector(`.overview-plot[data-id="${target.id}"]`);
+    if (!card) return;
     scrolledFor.current = storyId;
-    element.scrollLeft = Math.max(0, scale.toX(dayOf(first.start, calendar) ?? 0) - box.viewport / 4);
-  }, [data, scale, storyId, box.viewport, calendar, scrollRef]);
+    card.scrollIntoView({ block: "center", inline: "center" });
+  }, [plotSteps, scale, storyId, scrollRef]);
 
   // 画面の幅が変わって縮尺の px が変わったら(右の枠を開いたときなど)、前の縮尺で左端にあった時刻を左端に置き直す
   const scaleRef = useRef(scale);
