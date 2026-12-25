@@ -15,6 +15,8 @@ type Props = {
   onSave?: () => void;
   /** 広げた画面の ↻ で、この欄を db から読み直す */
   onRefresh?: () => Promise<void>;
+  /** 広げた画面で読む形(本文のルビ付きの文など)。渡せば、書く形との切り替えを出す */
+  preview?: ReactNode;
   /** 広い画面でその場に出す欄 */
   children: ReactNode;
 };
@@ -23,7 +25,7 @@ type Props = {
  * 数行の抜粋のボタンにして、押すと画面全体に広げて直す(FullscreenText)。
  * 広い画面でも、欄の右上のボタンから画面全体に広げて文だけに集中できる。
  * どちらを出すかは幅で CSS が決める(JS で幅を読むと、読み違えたときに広い画面の欄のまま出る) */
-export default function OpenableText({ title, label, value, onChange, onSave, onRefresh, children }: Props) {
+export default function OpenableText({ title, label, value, onChange, onSave, onRefresh, preview, children }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -55,6 +57,7 @@ export default function OpenableText({ title, label, value, onChange, onSave, on
           onBack={() => setOpen(false)}
           onRefresh={onRefresh}
           onSave={onSave}
+          preview={preview}
         />
       )}
     </>

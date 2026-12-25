@@ -269,6 +269,7 @@ export default function RecordPage() {
             onSave={() => void save(false)}
             onRefresh={refresh}
             sectionLabel={table === "episode" ? T.nameId(value.title, id) : undefined}
+            rubyText={loaded.related?.ruby_text as string | undefined}
             titleNote={
               <>
                 <Link href={listHref(table, loaded.record)}>{meta.name}</Link> / {T.idMark(id)}

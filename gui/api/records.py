@@ -86,6 +86,8 @@ class EpisodeRelated(Related):
     context: EpisodeContext | None
     # 話の画面が、行を読んでから別に引き直さずに済むよう一緒に返す(Lambda への往復を一回にする)
     neighbors: EpisodeNeighbors
+    # 本文のプレビューに出す、ルビ付きの文。まだ作っていなければ空
+    ruby_text: str
 
 
 class PlotRelated(Related):
@@ -306,7 +308,8 @@ def related_of(s: Session, record: Material) -> Related:
     if isinstance(record, EpisodeRecord):
         return EpisodeRelated(
             context=_episode_context(s, record) if record.start is not None else None,
-            neighbors=neighbor_episodes(s, record.id))
+            neighbors=neighbor_episodes(s, record.id),
+            ruby_text=common_query.get_row(s, Episode, record.id).ruby_text)
     if isinstance(record, PlotRecord):
         return PlotRelated(
             neighbors=neighbor_plots(s, record.id),

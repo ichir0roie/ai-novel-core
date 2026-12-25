@@ -56,7 +56,7 @@ from data_access_logic.character.time_sense import TimeSense
 from data_access_logic.episode.episode_memory import past_episodes_select
 from data_access_logic.history_start import by_start
 from data_access_logic.idea.models import normalized
-from data_access_logic.material import Material, Timestamp
+from data_access_logic.material import Material, Timestamp, reading_for_prompt
 from data_access_logic.query import common_query
 from data_access_logic.query.period import alive_at, dated_alive_at
 from data_access_logic.social_group import membership
@@ -98,6 +98,8 @@ def knows(knowers: Sequence[KnowerMixin], viewer: Viewer) -> bool:
 
 class KnownName(Material):
     name: str
+    # 呼び名がアイデアの本質の名前と同じときだけ、その読み
+    reading: str | None = None
     detail: str | None = None
 
 
@@ -116,6 +118,7 @@ class KnownSkill(Material):
 
 class KnownPlace(Material):
     name: str | None = None
+    reading: str | None = None
     # 知っている来歴の行
     histories: list[KnownHistory]
 
@@ -158,6 +161,8 @@ def _relations_for_prompt(
 
     return [
         {"誰から": relation.character_1.name, "誰へ": aliases.get(relation.character_2.id, relation.character_2.name),
+         **({"誰への読み": relation.character_2.reading}
+            if relation.character_2.reading and relation.character_2.id not in {viewer_id, *aliases} else {}),
          "関係": relation.relation, "説明": relation.text,
          **({"来歴(古い順)": [_history_line(sense, now, history.start, history.description)
                            for history in relation.histories]} if present(relation) else {})}
@@ -227,6 +232,7 @@ def appearance_of(s: Session, character: Character, time: Stamp,
 class KnownSelf(Material):
     id: int
     name: str | None = None
+    reading: str | None = None
     looks: AppearanceSerialized
     text: str | None = None
     meme: str | None = None
@@ -239,6 +245,7 @@ class KnownSelf(Material):
 
 class KnownCharacter(Material):
     name: str | None = None
+    reading: str | None = None
     looks: AppearanceSerialized
     text: str | None = None
     histories: list[KnownHistory]
@@ -265,6 +272,7 @@ class KnownGroup(Material):
     """本人が属する群れ。"""
 
     name: str
+    reading: str | None = None
     kind: str
     text: str
     hierarchy: str | None = None
@@ -288,6 +296,8 @@ class KnownGroupFace(Material):
     """成員でないが知っている群れの、外から見た姿。"""
 
     name: str
+    # 本当の名で知っているときだけ、その読み(通り名の読みは持たない)
+    reading: str | None = None
     public_text: str | None = None
     # 本人から見た間柄と、本人が知っている姿(外からの見方の行)
     relation: str | None = None
@@ -408,7 +418,7 @@ class KnowledgeSerialized(Material):
             **({"材料の読み方": self.notes} if self.notes else {}),
             **({"いま": sense.now_for_prompt(now)} if self.with_now else {}),
             "自分": {
-                "名前": me.name, **me.looks.model_dump(), "名字": parameters.family_name,
+                "名前": me.name, **reading_for_prompt(me.reading), **me.looks.model_dump(), "名字": parameters.family_name,
                 "一人称": parameters.first_person, "二人称": parameters.second_person, "三人称": parameters.third_person,
                 "口調": parameters.tone, "方言": parameters.dialect, "人物像": me.text, "ミーム": me.meme,
                 "行動原理": me.principle, "性格": personality_for_prompt(parameters),
@@ -426,11 +436,13 @@ class KnowledgeSerialized(Material):
             "関係": _relations_for_prompt(self.relations, sense, now, me.id, self.present_ids),
             "属する群れ": [_group_for_prompt(group, sense, now) for group in self.groups],
             "属していない群れのルールで、縛られているもの": [_norm_for_prompt(norm) for norm in self.bound_outside],
-            "知っている群れ(外から)": [{"名前": face.name, "姿": face.public_text, "間柄": face.relation,
+            "知っている群れ(外から)": [{"名前": face.name, **reading_for_prompt(face.reading),
+                                    "姿": face.public_text, "間柄": face.relation,
                                     "知っていること": face.view_text} for face in self.known_groups],
             "知っている人物": [_character_for_prompt(character, sense, now) for character in self.characters],
             "知っているアイデア": [_idea_for_prompt(idea) for idea in self.ideas],
-            "知っている場所": [{"名前": place.name, "来歴(古い順)": _histories_for_prompt(place.histories, sense, now)}
+            "知っている場所": [{"名前": place.name, **reading_for_prompt(place.reading),
+                          "来歴(古い順)": _histories_for_prompt(place.histories, sense, now)}
                          for place in self.places],
         }
 
@@ -442,7 +454,7 @@ def _norm_for_prompt(norm: KnownNorm) -> dict[str, Any]:
 
 
 def _group_for_prompt(group: KnownGroup, sense: TimeSense, now: Stamp) -> dict[str, Any]:
-    return {"名前": group.name, "種別": group.kind, "芯": group.text, "序列の厳しさ": group.hierarchy or "並",
+    return {"名前": group.name, **reading_for_prompt(group.reading), "種別": group.kind, "芯": group.text, "序列の厳しさ": group.hierarchy or "並",
             "よそ者への閉じ方": group.closedness or "並", "自分の役": group.roles, "序列(1 が頭)": group.rank,
             "内輪": group.inner, "自分の立場": group.member_text,
             "縛られているルール": [_norm_for_prompt(norm) for norm in group.norms],
@@ -451,7 +463,7 @@ def _group_for_prompt(group: KnownGroup, sense: TimeSense, now: Stamp) -> dict[s
 
 
 def _character_for_prompt(character: KnownCharacter, sense: TimeSense, now: Stamp) -> dict[str, Any]:
-    return {"名前": character.name, **character.looks.model_dump(), "人物像": character.text, "所属": character.groups,
+    return {"名前": character.name, **reading_for_prompt(character.reading), **character.looks.model_dump(), "人物像": character.text, "所属": character.groups,
             "来歴(古い順)": _histories_for_prompt(character.histories, sense, now),
             "スキル": _skills_for_prompt(character.skills, sense, now)}
 
@@ -471,7 +483,7 @@ class KnownCharactersSerialized(Material):
 
 def _idea_for_prompt(idea: KnownIdea) -> dict[str, Any]:
     return {"種別": idea.kind,
-            "知っている呼び名": [{"呼び名": name.name, "受け止め方": name.detail} for name in idea.names]}
+            "知っている呼び名": [{"呼び名": name.name, **reading_for_prompt(name.reading), "受け止め方": name.detail} for name in idea.names]}
 
 
 class KnownIdeasOfWord(Material):
@@ -536,7 +548,8 @@ def _known_ideas(s: Session, viewer: Viewer) -> list[_Known]:
         if not knows(row.knowers, viewer):
             continue
         entry = known.setdefault(row.idea_id, _Known(KnownIdea(kind=row.idea.kind, names=[]), row.idea.name, []))
-        entry.idea.names.append(KnownName.model_validate(row))
+        entry.idea.names.append(KnownName(name=row.name, detail=row.detail,
+                                          reading=row.idea.reading if row.name == row.idea.name else None))
         entry.called.append(row.name)
     return list(known.values())
 
@@ -553,7 +566,8 @@ def _places(s: Session, viewer: Viewer) -> list[KnownPlace]:
     by_location: dict[int, list[LocationHistory]] = {}
     for row in rows:
         by_location.setdefault(row.location_id, []).append(row)
-    places = [KnownPlace(name=histories[0].location.name, histories=known_histories(histories, viewer))
+    places = [KnownPlace(name=histories[0].location.name, reading=histories[0].location.reading,
+                         histories=known_histories(histories, viewer))
               for histories in by_location.values()]
     return [place for place in places if place.histories]
 
@@ -673,7 +687,7 @@ def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGr
             histories += [KnownHistory(start=history.start, kind=history.kind, description=history.description)
                           for history in member.histories if history.covers(time) and knows(history.knowers, viewer)]
         known.append(KnownGroup(
-            name=group.name, kind=group.kind, text=group.text, hierarchy=group.hierarchy, closedness=group.closedness,
+            name=group.name, reading=group.reading, kind=group.kind, text=group.text, hierarchy=group.hierarchy, closedness=group.closedness,
             roles=list(dict.fromkeys(role.role for role in row.roles)), rank=row.rank, inner=row.inner,
             member_text=member.text if member is not None else None,
             norms=[_norm_line(norms[binding.norm_id], rows[binding.binding_id])
@@ -685,9 +699,11 @@ def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGr
                for binding in bindings if binding.group_id not in member_ids]
     views = {view.social_group_id: view for view in s.scalars(select(SocialGroupView).where(
         SocialGroupView.character_id == character.id, dated_alive_at(SocialGroupView, time))).all()}
+    called = {group_id: (views[group_id].called if group_id in views else None)
+              or groups[group_id].public_name or groups[group_id].name for group_id in face_ids}
     faces = [KnownGroupFace(
-        name=(views[group_id].called if group_id in views and views[group_id].called else None)
-        or groups[group_id].public_name or groups[group_id].name,
+        name=called[group_id],
+        reading=groups[group_id].reading if called[group_id] == groups[group_id].name else None,
         public_text=groups[group_id].public_text, relation=views[group_id].relation if group_id in views else None,
         view_text=views[group_id].text if group_id in views else None) for group_id in face_ids]
     return known, outside, faces
@@ -710,7 +726,7 @@ def knowledge_of(
     owned = skills.skills_by_character(s, [character.id, *other_ids])
     return KnowledgeSerialized(
         time=time,
-        me=KnownSelf(id=character.id, name=character.name, looks=appearance_of(s, character, time, owned[character.id]),
+        me=KnownSelf(id=character.id, name=character.name, reading=character.reading, looks=appearance_of(s, character, time, owned[character.id]),
                      text=character.text, meme=character.meme, principle=character.principle,
                      histories=known_histories(character.histories, viewer),
                      skills=_skills(s, character, viewer, owned[character.id]),
@@ -737,7 +753,8 @@ def _known_characters(s: Session, viewer: Viewer, other_ids: list[int], time: St
         select(Character).where(Character.id.in_(other_ids)).options(selectinload(Character.histories))).all()}
     if owned is None:
         owned = skills.skills_by_character(s, other_ids)
-    return [KnownCharacter(name=other.name, looks=appearance_of(s, other, time, owned[other.id]), text=other.text,
+    return [KnownCharacter(name=other.name, reading=other.reading,
+                           looks=appearance_of(s, other, time, owned[other.id]), text=other.text,
                            histories=known_histories(other.histories, viewer),
                            skills=_skills(s, other, viewer, owned[other.id]),
                            groups=_visible_groups(s, viewer, other.id))

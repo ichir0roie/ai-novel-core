@@ -3,8 +3,8 @@
 
 語句は作品の中身なので、書き出し先はリポジトリの外のディレクトリにする。そこに二つのファイルを置く。
 
-    readings.tsv     単語<TAB>読み<TAB>出どころ。読みの元。カナだけの語は読みを自動で埋め、
-                     漢字などを含む語は読みを空のまま足す(手で埋める)。読みを `-` にした語は辞書に入れない
+    readings.tsv     単語<TAB>読み<TAB>出どころ。db に読みのある名前とカナだけの語は読みを自動で埋め、
+                     ほかの語は読みを空のまま足す(手で埋める。手で埋めた読みを先に使う)。読みを `-` にした語は辞書に入れない
     google_ime.txt   Google 日本語入力の「辞書ツール → 管理 → 新規辞書にインポート」に渡すファイル
 
 回すたびに readings.tsv を今の db の語句で作り直す(埋めた読みは引き継ぎ、db から消えた語は落とす)。
@@ -42,6 +42,8 @@ class Term:
     word: str
     part_of_speech: str
     source: str
+    # db の読み(人物・群れ・場所・アイデアの `reading`)
+    reading: str | None = None
 
 
 def collect_terms() -> list[Term]:
@@ -51,10 +53,10 @@ def collect_terms() -> list[Term]:
         for character in s.scalars(select(Character).order_by(Character.id)):
             if character.name:
                 part = "人名" if character.kind == CHARACTER_KIND_PERSON else "固有名詞"
-                terms.append(Term(character.name, part, f"人物・対象:{character.kind}"))
+                terms.append(Term(character.name, part, f"人物・対象:{character.kind}", character.reading))
         for group in s.scalars(select(SocialGroup).order_by(SocialGroup.id)):
             for name in dict.fromkeys(name for name in (group.name, group.public_name) if name):
-                terms.append(Term(name, "固有名詞", f"群れ:{group.kind}"))
+                terms.append(Term(name, "固有名詞", f"群れ:{group.kind}", group.reading if name == group.name else None))
         for family_name in s.scalars(
                 select(CharacterParameter.family_name).where(CharacterParameter.family_name.is_not(None))
                 .distinct().order_by(CharacterParameter.family_name)):
@@ -62,14 +64,14 @@ def collect_terms() -> list[Term]:
         for idea in s.scalars(select(Idea).order_by(Idea.id)):
             # 「施設」「制度」のような、種別の名前をそのまま付けた行は語句ではない(呼び名も同じ)
             if idea.name and idea.name != idea.kind:
-                terms.append(Term(idea.name, "名詞", f"アイデア:{idea.kind}"))
+                terms.append(Term(idea.name, "名詞", f"アイデア:{idea.kind}", idea.reading))
         for name in s.scalars(
                 select(IdeaHistory.name).join(Idea, IdeaHistory.idea_id == Idea.id).where(IdeaHistory.name != Idea.kind)
                 .distinct().order_by(IdeaHistory.name)):
             terms.append(Term(name, "名詞", "作中の呼び名"))
         for location in s.scalars(select(Location).order_by(Location.id)):
             if location.name:
-                terms.append(Term(location.name, "地名", f"場所:{location.kind}"))
+                terms.append(Term(location.name, "地名", f"場所:{location.kind}", location.reading))
         for story in s.scalars(select(Story).order_by(Story.id)):
             terms.append(Term(story.name, "固有名詞", "作品"))
     unique: dict[str, Term] = {}
@@ -102,7 +104,8 @@ def write_rows(path: Path, rows: list[list[str]]) -> None:
 def build(directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     known = read_readings(directory / READINGS_FILE)
-    readings = [(term, known.get(term.word) or kana_reading(term.word) or "") for term in collect_terms()]
+    readings = [(term, known.get(term.word) or kana_reading(term.reading or "") or kana_reading(term.word) or "")
+                for term in collect_terms()]
     write_rows(directory / READINGS_FILE, [[term.word, reading, term.source] for term, reading in readings])
 
     entries = [(term, reading) for term, reading in readings if reading and reading != EXCLUDED]

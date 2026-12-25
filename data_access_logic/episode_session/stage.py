@@ -30,7 +30,7 @@ from data_access_logic.event.reading import EventRow
 from data_access_logic.history_start import start_for_prompt
 from data_access_logic.location.models import LocationLine, LocationMaterial
 from data_access_logic.location.reading import location_at
-from data_access_logic.material import Material, Timestamp
+from data_access_logic.material import Material, Timestamp, reading_for_prompt
 from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at
 from data_access_logic.social_group import membership
@@ -89,7 +89,8 @@ class StageSerialized(Stage):
             "場所の説明": None if self.location is None else self.location.text,
             "場所の来歴(古い順)": [] if self.location is None else [
                 f"{start_for_prompt(history.start)}: {history.description}" for history in self.location.histories],
-            "登場人物": [{"人物id": member.character.id, "名前": member.character.name, "年齢": member.age,
+            "登場人物": [{"人物id": member.character.id, "名前": member.character.name,
+                      **reading_for_prompt(member.character.reading), "年齢": member.age,
                       "性別": member.parameters.sex, "体格": member.parameters.build,
                       "装い": member.outfit, "外見": member.character.appearance, "所属": member.groups}
                      for member in self.cast],

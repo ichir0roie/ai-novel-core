@@ -40,6 +40,7 @@ from data_access_logic.meme.models import DrawnMeme
 from data_access_logic.query import common_query, dictionary_query, story_creation_query
 from data_access_logic.story.models import StoryPlotMaterial
 from db.child_lists import replaced_histories
+from db.ruby import has_kanji
 from db.schema import (
     CHARACTER_KIND_PERSON, PERSONALITY_LEVELS, Character, CharacterHistory, CharacterLocation, CharacterSkill,
     CharacterSkillHistory, Location, StyleScope,
@@ -308,6 +309,7 @@ def character_creation(
                 + "".join(f"    ミーム: {drawn.position}: {drawn.text}\n" for drawn in material.memes))
     return CharacterCreation(
         name=name,
+        reading=(draft.reading.strip() or None) if draft is not None and has_kanji(name) else None,
         kind=decided.kind,
         writing=writing,
         worn=worn,
@@ -323,6 +325,7 @@ def character_creation(
 def save_character(s: Session, creation: CharacterCreation) -> Character:
     record = Character(
         name=creation.name,
+        reading=creation.reading,
         kind=creation.kind,
         text=creation.writing.text,
         meme=creation.writing.meme,

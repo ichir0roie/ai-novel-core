@@ -1166,6 +1166,21 @@
       "writes": false
     },
     {
+      "id": "episode.refresh_ruby_text.RefreshRubyText",
+      "area": "episode",
+      "name": "RefreshRubyText",
+      "doc": "話のルビ付きの文(`episode.ruby_text`)を、今の本文と読みから作り直す。本文は変えない。返すのは中身の変わった話だけ。",
+      "params": [
+        {
+          "name": "episode_ids",
+          "required": true,
+          "default": null,
+          "annotation": "list[int]"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "episode.revise_episode.ReviseEpisode",
       "area": "episode",
       "name": "ReviseEpisode",

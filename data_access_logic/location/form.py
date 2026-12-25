@@ -9,6 +9,7 @@ from db.polygon import parse_polygon
 
 
 class _LocationColumns(Form):
+    reading: str | None = None
     parent_id: int | None = None
     story_id: Annotated[int | None, References("story")] = None
     custom_stamp_id: Annotated[int | None, References("custom_stamp")] = Field(

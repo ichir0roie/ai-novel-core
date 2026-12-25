@@ -21,6 +21,11 @@ class Named(Material):
     name: str | None = None
 
 
+def reading_for_prompt(reading: str | None) -> dict[str, str]:
+    """材料の「名前」の隣に置く「読み」。決めていない名前には見出しごと出さない(ほとんどの名前は空なので、材料が太る)。"""
+    return {"読み": reading} if reading else {}
+
+
 @dataclass(frozen=True)
 class References:
     """`Annotated` に添えて、欄が指す行のテーブルを表す(`Annotated[int | None, References("location")]`)。"""

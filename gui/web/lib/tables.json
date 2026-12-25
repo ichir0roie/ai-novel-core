@@ -236,7 +236,7 @@
           "references": null,
           "readonly": true,
           "create_only": false,
-          "comment": "字数。本文から数える"
+          "comment": "字数。本文から数える(ルビは数えない)"
         },
         {
           "key": "location_id",
@@ -509,6 +509,20 @@
           "readonly": false,
           "create_only": false,
           "comment": null
+        },
+        {
+          "key": "reading",
+          "type": "string",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "名前(name)の読み。かなで書く。空なら決めていない"
         },
         {
           "key": "kind",
@@ -2057,6 +2071,20 @@
           "comment": null
         },
         {
+          "key": "reading",
+          "type": "string",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "名前(name)の読み。かなで書く。空なら決めていない"
+        },
+        {
           "key": "kind",
           "type": "string",
           "nullable": true,
@@ -2397,6 +2425,20 @@
           "readonly": false,
           "create_only": false,
           "comment": null
+        },
+        {
+          "key": "reading",
+          "type": "string",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "名前(name)の読み。かなで書く。空なら決めていない"
         },
         {
           "key": "kind",
@@ -2981,6 +3023,20 @@
           "readonly": false,
           "create_only": false,
           "comment": "群れの本当の名(成員が使う名)"
+        },
+        {
+          "key": "reading",
+          "type": "string",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "名前(name)の読み。かなで書く。空なら決めていない"
         },
         {
           "key": "kind",

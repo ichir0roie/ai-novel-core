@@ -442,6 +442,14 @@ export const T = {
     saved: (label: string) => `Saved ${label}`,
   },
 
+  // 本文のルビ(components/EpisodeText)
+  ruby: {
+    read: "Read",
+    write: "Write",
+    readHint: "Read the text with its ruby (ruby is added when you save)",
+    writeHint: "Back to editing",
+  },
+
   overview: {
     title: "Overview",
     story: "Chapter",
@@ -741,7 +749,8 @@ export const T = {
           "話一つ。話が画面で持つのは本文・指示だけで、題・時刻・場所・登場人物・プロットの文は話のプロット(plot_id)が持つ。",
           "題・時刻・場所・登場人物は話のプロットのもので、カードに読むだけで出す。直すのと、プロットの文・上位のプロットを読むのは、カードの Open plot で開くプロットの画面。",
           "main_text は本文で、まだ書いていない話(枠だけ)は空。Claude Code の「ep<話id>」などで埋める。",
-          "letters は main_text から数えた字数。",
+          "letters は main_text から数えた字数(ルビは数えない)。",
+          "本文はルビの無いまま書く。Save を押すと、人物・群れ・場所・アイデアの読み(reading)のある名前に、最初に出る所だけルビを付けた文を別に作る。Read で、ルビ付きで読む(書きかけの文は、保存するまでルビが付かない)。読みをあとから足したときは、Claude に「ルビを付け直して」と頼む。",
           "instruction は、この話の本文を書くときに書き方へ足す指示(プロットなどほかの文には足さない)。",
           "話を消してもプロット(登場人物も)は残る。本文から抜き出した出来事・アイデア・ミームも残る。",
         ],

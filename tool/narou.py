@@ -51,6 +51,7 @@ from data_access_logic.logs import configure_logging
 from data_access_logic.query import common_query
 from data_access_logic.story.form import StoryUpdateForm
 from data_access_logic.story.update_story import UpdateStory
+from db.ruby import shortened_ruby, without_added_ruby
 from db.schema import Episode, NarouPart, Story, get_env_session
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,9 @@ POST_BUTTON = ".js-post_button"
 POST_MODAL = ".remodal[data-remodal-id='{name}']"
 # 窓の中身が読み込まれるのを待つ長さ
 MODAL_TIMEOUT_MS = 15 * 1000
+
+# なろうのルビの上限。親文字もルビも 10 字まで(https://syosetu.com/helpcenter/helppage/helppageid/42)
+RUBY_LIMIT = 10
 
 # 手でログインし終えるのを待つ長さ
 LOGIN_TIMEOUT_MS = 10 * 60 * 1000
@@ -161,7 +165,8 @@ def read_post(episode_id: int, force: bool) -> Post:
             raise SystemExit(f"話 {episode_id} は投稿({local_time(part.posted_at)})のあとに直していない。"
                              "なろうは最新なので書き換えない(書き換えるなら --force)")
         return Post(episode_id=episode.id, novel_id=novel_id_of(s, episode.story_id),
-                    novel_data_id=part.novel_data_id if part else None, subtitle=episode.title, text=episode.main_text)
+                    novel_data_id=part.novel_data_id if part else None, subtitle=episode.title,
+                    text=shortened_ruby(episode.ruby_text or episode.main_text, RUBY_LIMIT))
 
 
 def novel_id_of(s: Session, story_id: int) -> int:
@@ -278,11 +283,12 @@ def pull_episode(episode_id: int, apply: bool, headed: bool) -> Pulled:
         if part is None:
             raise SystemExit(f"話 {episode_id} はなろうの部分に結ばれていない(link で結ぶ)")
         novel_id = novel_id_of(s, episode.story_id)
-        title = episode.title
+        title, main_text, ruby_text = episode.title, episode.main_text, episode.ruby_text
     with open_site(headed) as site:
         site.goto(EDIT_URL.format(novel=novel_id, part=part.novel_data_id))
         pulled = Pulled(episode_id=episode_id, novel_data_id=part.novel_data_id,
-                        subtitle=site.page.input_value(SUBTITLE_FIELD), text=site.page.input_value(TEXT_FIELD))
+                        subtitle=site.page.input_value(SUBTITLE_FIELD),
+                        text=without_added_ruby(site.page.input_value(TEXT_FIELD), ruby_text or main_text, main_text, RUBY_LIMIT))
     if pulled.subtitle.strip() != (title or "").strip():
         logger.warning("話 %d の題「%s」と、なろうのサブタイトル「%s」が違う", episode_id, title, pulled.subtitle)
     if not pulled.text.strip():

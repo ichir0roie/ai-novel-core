@@ -1422,9 +1422,9 @@ def test_speech_check_lists_the_lines_missing_from_the_prose(tmp_path):
     [turn] = session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "一手"}]})
     session.answer(turn.id, [{"type": "speech", "value": "よう、 花子"}, {"type": "speech", "value": "元気か"}], None)
     prose = tmp_path / "prose.txt"
-    prose.write_text("太郎は手を挙げた。\n「よう、花子」\n", encoding="utf-8")
+    prose.write_text("太郎は手を挙げた。\n「よう、｜花子《はなこ》」\n", encoding="utf-8")
 
-    # 空白・改行は見ずに、字句のまま載っているかだけを見る
+    # 空白・改行・ルビは見ずに、字句のまま載っているかだけを見る
     assert episode_session.speech_check(session, str(prose)) == {
         "checked": 2, "missing": [{"id": turn.id, "character": "テスト太郎", "speech": "元気か"}]}
 

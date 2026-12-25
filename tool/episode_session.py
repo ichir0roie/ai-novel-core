@@ -30,6 +30,7 @@ from typing import Any
 from ai.instructions.materials import CLOSE_GUIDE
 from data_access_logic.episode_session.store import ROOT, Record, SessionStore
 from data_access_logic.logs import configure_logging
+from db.ruby import without_ruby
 
 
 # 長い Bash の結果は Claude Code が頭だけを見せてファイルに逃がし、人物役は逃がされた先を読み落としたまま演じた
@@ -165,8 +166,8 @@ def close(args: argparse.Namespace) -> Any:
 
 
 def speech_check(store: SessionStore, text_path: str) -> dict[str, Any]:
-    """人物役のセリフのうち、本文に字句のまま無いもの(空白・改行は見ない)。断らずに知らせる。"""
-    body = "".join(Path(text_path).read_text(encoding="utf-8").split())
+    """人物役のセリフのうち、本文に字句のまま無いもの(空白・改行・ルビは見ない)。断らずに知らせる。"""
+    body = "".join(without_ruby(Path(text_path).read_text(encoding="utf-8")).split())
     speeches = store.speeches()
     return {"checked": len(speeches), "missing": [speech for speech in speeches if "".join(speech["speech"].split()) not in body]}
 

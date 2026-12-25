@@ -47,6 +47,7 @@ from sqlalchemy.engine import make_url
 
 from db.polygon import parse_polygon
 from db.postgres.timestamps import install_updated_at
+from db.ruby import without_ruby
 from db import local_env, story_scope
 from db.stamp import Stamp, StampError, active_calendar, misread_western
 
@@ -173,11 +174,17 @@ def _calendar_column(sort_order: int) -> Any:
                          comment="この行と子の行の時刻を数える暦", sort_order=sort_order)
 
 
+def _reading_column(sort_order: int) -> Any:
+    """名前の読み。人物役・語り部・本文の材料に名前と並べて渡し、本文のルビの元にもする(`data_access_logic/episode/ruby.py`)。"""
+    return mapped_column(String, comment="名前(name)の読み。かなで書く。空なら決めていない", sort_order=sort_order)
+
+
 class Location(TextBase):
 
     __tablename__ = "location"
 
     name: Mapped[str | None] = mapped_column(String, sort_order=200)
+    reading: Mapped[str | None] = _reading_column(205)
     kind: Mapped[str | None] = mapped_column(String, sort_order=210)
     parent_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("location.id"),
@@ -548,6 +555,7 @@ class Character(ContentBase):
         String, comment="その人物について進めたい筋書き", sort_order=10030)
 
     name: Mapped[str | None] = mapped_column(String, sort_order=210)
+    reading: Mapped[str | None] = _reading_column(220)
     kind: Mapped[str] = mapped_column(
         String, default=CHARACTER_KIND_PERSON, nullable=False,
         comment="種別。「人物」か、人物以外の対象(国・組織・商会・氏族・集団・物など)", sort_order=230)
@@ -1047,6 +1055,7 @@ class Idea(TextBase):
     __tablename__ = "idea"
 
     name: Mapped[str] = mapped_column(String, sort_order=200)
+    reading: Mapped[str | None] = _reading_column(205)
     kind: Mapped[str] = mapped_column(String, comment="種別(技術・制度・概念など)", sort_order=210)
     story_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("story.id"), index=True,
@@ -1377,6 +1386,11 @@ class Episode(ContentBase):
         String, nullable=False, default="", server_default="",
         comment="本文。まだ書いていない話(枠だけ)は空文字", sort_order=10000)
 
+    # 本文と同じ長さがあり、使うのは画面のプレビューとなろうへの投稿だけなので、触れたときに読む
+    ruby_text: Mapped[str] = mapped_column(
+        String, nullable=False, default="", server_default="", deferred=True,
+        comment="本文に、名前の読みからルビを付けた文。本文を保存するたびに作る。空ならまだ作っていない", sort_order=10010)
+
     # 作品は話のプロットの作品。章の話は章の作品に付け、書くときは親の作品の筋書きまでたどる
     story: Mapped[Story] = relationship(
         secondary="plot", primaryjoin="Episode.plot_id == Plot.id", secondaryjoin="Plot.story_id == Story.id",
@@ -1390,7 +1404,7 @@ class Episode(ContentBase):
     summary: Mapped["EpisodeSummary | None"] = relationship(lazy="noload", viewonly=True)
 
     letters: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False, comment="字数。本文から数える", sort_order=290)
+        Integer, default=0, nullable=False, comment="字数。本文から数える(ルビは数えない)", sort_order=290)
 
     instruction: Mapped[str] = mapped_column(
         String, nullable=False, default="", server_default="",
@@ -1398,7 +1412,7 @@ class Episode(ContentBase):
 
     @validates("main_text")
     def _letters_follow_text(self, _key, value):
-        self.letters = len(value or "")
+        self.letters = len(without_ruby(value or ""))
         return value
 
     def _plot_row(self) -> "Plot":
@@ -1546,6 +1560,7 @@ class SocialGroup(ContentBase):
         Integer, ForeignKey("story.id"), index=True, comment="群れのある作品(一番上の作品)", sort_order=110)
     custom_stamp_id: Mapped[int] = _calendar_column(115)
     name: Mapped[str] = mapped_column(String, nullable=False, comment="群れの本当の名(成員が使う名)", sort_order=120)
+    reading: Mapped[str | None] = _reading_column(125)
     kind: Mapped[str] = mapped_column(
         String, nullable=False,
         comment="種別のタグ(国・都市・町・村・家・親族・冒険者・冒険者チーム・商会・組・教団など)。一覧の絞りと生成の手がかりにだけ使い、"

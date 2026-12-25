@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validat
 
 from data_access_logic import constants
 from data_access_logic.knowers import KnowerMaterial
-from data_access_logic.material import Material, Named
+from data_access_logic.material import Material, Named, reading_for_prompt
 from db.stamp import Stamp, StampError
 
 
@@ -19,6 +19,8 @@ class IdeaPeriodMaterial(Material):
 class IdeaMaterial(Material):
     id: int
     name: str
+    # 本質の名前の読み。作中の呼び名(履歴の行)が本質の名前と違えば当たらない
+    reading: str | None = None
     kind: str
     text: str | None = None
     parent_idea_id: int | None = None
@@ -169,8 +171,10 @@ class WholeIdeaMaterial(RelatedIdeaMaterial):
 def idea_for_prompt(related: RelatedIdeaMaterial, with_text: bool) -> dict[str, Any]:
     """本文(本質)は、語り部と、話を書くセッションの Claude の材料にだけ載せ(`with_text`)、AI の生成には渡さない。"""
     idea, history = related.idea, related.history
+    name = history.name if history else idea.name
     shown: dict[str, Any] = {
-        "名前": history.name if history else idea.name,
+        "名前": name,
+        **reading_for_prompt(idea.reading if name == idea.name else None),
         "種類": idea.kind,
         "作中での受け止め方": history.detail if history else None,
     }

@@ -8,12 +8,13 @@ from data_access_logic.character.record import CharacterHistoryRow, CharacterRel
 from data_access_logic.event.models import EventMaterial, EventSerialized
 from data_access_logic.history_start import start_for_prompt
 from data_access_logic.knowers import KnowerMaterial, secret_for_prompt
-from data_access_logic.material import Material, Timestamp
+from data_access_logic.material import Material, Timestamp, reading_for_prompt
 from db.schema import PersonalityLevel
 
 
 class CharacterBase(Material):
     name: str | None = None
+    reading: str | None = None
     kind: str
     # 人物の芯(経歴・立場・性格の説明)。いつの話・出来事にも渡す
     text: str | None = None
@@ -95,6 +96,7 @@ def personality_for_prompt(parameters: CharacterParameterValues) -> dict[str, Pe
 class RelationParty(Material):
     id: int
     name: str | None = None
+    reading: str | None = None
 
 
 class CharacterRelationLine(Material):
@@ -226,6 +228,7 @@ def _sheet(character: CharacterWholeBase, at: CharacterAt) -> dict[str, Any]:
     parameters = at.parameters
     return {
         "名前": character.name,
+        **reading_for_prompt(character.reading),
         "種別": character.kind,
         "年齢": at.age,
         "名字": parameters.family_name,

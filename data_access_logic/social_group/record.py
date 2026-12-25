@@ -85,6 +85,7 @@ class SocialGroupRecord(Material):
     story_id: int | None = None
     custom_stamp_id: int | None = None
     name: str
+    reading: str | None = None
     kind: str
     public_name: str | None = None
     territory_location_id: int | None = None

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Rec, TableMeta } from "@/lib/api";
 import ChildListEditor, { type ExtraColumn } from "./ChildListEditor";
 import EpisodeCharacters from "./EpisodeCharacters";
+import EpisodeText from "./EpisodeText";
 import FieldInput from "./FieldInput";
 import { Spec } from "./Hint";
 import { childListHint, columnHint } from "@/lib/hint";
@@ -75,6 +76,8 @@ type Props = {
   onRefresh?: (discard: string[]) => Promise<void>;
   /** 本文(section)欄を画面全体に広げたとき、見出しの前に添える、どの行の文か(話のタイトルと番号) */
   sectionLabel?: string;
+  /** 話の本文の、保存してあるルビ付きの文 */
+  rubyText?: string;
 };
 
 /** 見出しとして出す名前の欄。クリックすると入力欄になり、Enter・Esc・フォーカスが外れると見出しに戻る。 */
@@ -131,7 +134,7 @@ function useStoredToggle(key: string): [boolean, () => void] {
  * 文書のページの形にする: 画面の幅いっぱいの列に、パンくずと操作、大きな見出し、「名前 | 値」のプロパティの一覧、子リスト・関連、
  * 本文(section の列)を縦に積み、ページ全体をひとつのスクロールにする。本文は中身の行数ぶん伸びる。
  * 保存のボタンは直した所があるときだけ下端に浮かべる。プロパティは畳める。 */
-export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, tools, header, side, actions, aside, hidden, onSave, onRefresh, sectionLabel }: Props) {
+export default function RecordForm({ meta, value, onChange, mode, titleNote, titleHelp, tools, header, side, actions, aside, hidden, onSave, onRefresh, sectionLabel, rubyText }: Props) {
   const set = (key: string, v: unknown) => onChange({ ...value, [key]: v });
   const columns = meta.columns.filter((column) => (mode === "create" ? column.key !== "id" && !column.readonly : !column.create_only)
     && !hidden?.includes(column.key));
@@ -180,8 +183,14 @@ export default function RecordForm({ meta, value, onChange, mode, titleNote, tit
           <label>
             <Spec hint={columnHint(column)}>{column.key}</Spec>
           </label>
-          <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
-            collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
+          {meta.name === "episode" && column.key === "main_text" ? (
+            <EpisodeText rubyText={rubyText} value={(value[column.key] as string | null) ?? ""} onChange={(v) => set(column.key, v)}
+              title={T.record.sectionTitles[column.key] ?? column.key} label={sectionLabel} onSave={onSave}
+              onRefresh={onRefresh && (() => onRefresh([column.key]))} />
+          ) : (
+            <FieldInput column={column} value={value[column.key]} onChange={(v) => set(column.key, v)}
+              collapsible={collapsible} onSave={onSave} onRefresh={onRefresh} sectionLabel={sectionLabel} />
+          )}
         </div>
       ))}
       {flowLists}
