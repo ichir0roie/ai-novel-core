@@ -229,11 +229,18 @@ a.button-link:hover { border-color: var(--accent); }
 .record.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 /* 記録のフォーム(RecordForm)。文書のページの形: 画面の幅いっぱいに見出し・プロパティ・関連・本文を縦に積み、ページ全体をひとつのスクロールにする。
    横の余白は上と同じくらいの数ピクセルだけにする */
-.record.doc { display: flex; flex-direction: column; overflow: auto; gap: 0; }
+.record.doc { --doc-topbar: 2.6rem; display: flex; flex-direction: column; overflow: auto; gap: 0; scroll-padding-top: var(--doc-topbar); }
 .doc-page { width: 100%; padding: 0.25rem 0.25rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
 .doc-page > *, .doc-split-main > * { flex: none; min-width: 0; }
-.doc-topbar { display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; min-height: 2.2rem; font-size: 0.85rem; color: var(--muted); }
+/* 本文の途中でもどの行か(表と番号)が見えるよう、浮かべたメニューボタンの隣の行を上に貼り付ける。
+   スマホはボタンが右下にあるので、表と番号(.doc-ref)だけをその隣に置く(下の max-width: 640px) */
+.doc-topbar {
+  position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; min-height: var(--doc-topbar); font-size: 0.85rem; color: var(--muted);
+}
 .doc-crumbs { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.doc-ref { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.doc-ref .doc-id { color: var(--ink); font-size: 1rem; font-weight: 600; }
 .doc-crumbs .episode-step { display: inline-flex; gap: 0.3rem; margin-left: 0.4rem; }
 .doc-crumbs .episode-step button { padding: 0.1rem 0.5rem; font-size: 0.8rem; }
 .doc-tools { margin-left: auto; display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
@@ -284,7 +291,7 @@ a.button-link:hover { border-color: var(--accent); }
 .record.doc.doc-split { overflow: hidden; }
 .record.doc.doc-split > .doc-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.5rem; padding-bottom: 0; }
 .doc-split-main, .doc-split-text { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1.25rem; padding-bottom: 2rem; }
-.doc-split-text { border-left: 1px solid var(--line); padding-left: 1.5rem; padding-top: 0.5rem; }
+.doc-split-text { --doc-topbar: 0px; border-left: 1px solid var(--line); padding-left: 1.5rem; padding-top: 0.5rem; }
 .doc-tools .doc-layout-toggle[aria-pressed="true"] { color: var(--accent); }
 /* 保存の帯: 直した所があるときだけ、下端の中央に浮かべる。
    帯の高さぶんを流れに残し、最後までスクロールしたとき末尾の要素が帯の下に隠れないようにする */
@@ -363,8 +370,9 @@ a.button-link:hover { border-color: var(--accent); }
   /* 分割モードは、狭い画面では全幅モードと同じく縦に積む */
   .record.doc.doc-split { overflow: auto; }
   .record.doc.doc-split > .doc-page { display: flex; flex-direction: column; flex: none; padding-bottom: 2rem; }
-  .doc-split-main, .doc-split-text { overflow: visible; padding-bottom: 0; }
-  .doc-split-text { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+  /* 左の枠を外し、上に貼り付けた行が本文までスクロールしても残るようにする */
+  .doc-split-main { display: contents; }
+  .doc-split-text { --doc-topbar: inherit; overflow: visible; padding-bottom: 0; border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 1.25rem; }
   .doc-layout-toggle { display: none; }
 }
 
@@ -467,9 +475,9 @@ a.button-link:hover { border-color: var(--accent); }
 .fullscreen-text textarea, .fullscreen-text-read { padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom)); line-height: 1.8; }
 .ruby-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ruby-text rt { font-size: 0.5em; user-select: none; }
-/* 本文の途中でも切り替えられるよう、上に貼り付ける。左上に浮くメニューボタンに隠れないよう右に寄せる */
+/* 本文の途中でも切り替えられるよう、番号の行(.doc-topbar)の下に貼り付ける */
 .episode-text-tools {
-  position: sticky; top: 0; z-index: 2; background: var(--panel);
+  position: sticky; top: var(--doc-topbar); z-index: 2; background: var(--panel);
   display: flex; justify-content: flex-end; padding: 0.3rem 0 0.4rem;
 }
 .episode-text-tools button { padding: 0.15rem 0.6rem; font-size: 0.85rem; }
@@ -734,7 +742,17 @@ a.button-link:hover { border-color: var(--accent); }
   main { padding-left: 8px; padding-right: 8px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   main > :first-child:not(.page-fill),
   .page-fill > :first-child:not(.panel) { padding-left: 0; min-height: 0; }
-  .page-fill > .panel.fill:first-child .doc-topbar { padding-left: 0; }
+  .record.doc { --doc-topbar: 0px; }
+  .page-fill > .panel.fill:first-child .doc-topbar { position: static; padding-left: 0; border-bottom: 0; }
+  .doc-crumbs .episode-step { margin-left: 0; }
+  /* 右下のメニューボタン・更新ボタンの左の空きに、表と番号を置く */
+  .doc-ref {
+    position: fixed; left: 14px; right: 130px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 20; height: 48px; font-size: 1rem;
+  }
+  /* 長い表の名前は縮め、番号を残す */
+  .doc-ref a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .doc-ref .doc-id { font-size: 1.15rem; }
+  body:has(.doc-ref) .mode-badge { bottom: calc(68px + env(safe-area-inset-bottom)); }
   h1 { font-size: 1.2rem; }
 
   /* メニュー: ボタンは親指の届く右下に置き、メニューはその上に下から開く。群れを縦に積み、群れの中のリンクは横に流す */

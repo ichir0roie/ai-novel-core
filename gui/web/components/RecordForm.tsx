@@ -74,7 +74,7 @@ type Props = {
   onSave?: () => void;
   /** 本文(section)欄を画面全体に広げたときの ↻ で、`discard` の欄の書きかけを捨てて db から読み直す */
   onRefresh?: (discard: string[]) => Promise<void>;
-  /** 本文(section)欄を画面全体に広げたとき、見出しの前に添える、どの行の文か(話のタイトルと番号) */
+  /** 本文(section)欄を画面全体に広げたとき、見出しの前に添える、どの行の文か(話・プロットの名前と番号) */
   sectionLabel?: string;
   /** 話の本文の、保存してあるルビ付きの文 */
   rubyText?: string;

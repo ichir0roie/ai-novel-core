@@ -268,11 +268,13 @@ export default function RecordPage() {
             hidden={[...(hasInstruction ? ["instruction"] : []), ...(table === "episode" ? EPISODE_PLOT_KEYS : [])]}
             onSave={() => void save(false)}
             onRefresh={refresh}
-            sectionLabel={table === "episode" ? T.nameId(value.title, id) : undefined}
+            sectionLabel={table === "episode" ? T.nameId(value.title, id) : table === "plot" ? T.nameId(value.name, id) : undefined}
             rubyText={loaded.related?.ruby_text as string | undefined}
             titleNote={
               <>
-                <Link href={listHref(table, loaded.record)}>{meta.name}</Link> / {T.idMark(id)}
+                <span className="doc-ref">
+                  <Link href={listHref(table, loaded.record)}>{meta.name}</Link> / <span className="doc-id">{T.idMark(id)}</span>
+                </span>
                 {step && (
                   <span className="episode-step">
                     {step.map(({ row, label, none, name }) => (
