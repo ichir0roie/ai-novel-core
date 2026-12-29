@@ -91,3 +91,5 @@ def test_name_learned_later_replaces_the_old_called_name(shown, world):
     result = shown(ReadKnowledge(episode_id=world.episode_id, character_id=taro))
 
     assert [(relation["誰へ"], relation["関係"]) for relation in result["昔の関係"]] == [("テスト花子", "通りの子")]
+    # 今は名前を知っているので、昔の呼び名があっても知っている人物から外さない
+    assert [character["名前"] for character in result["知っている人物"]] == ["テスト花子"]

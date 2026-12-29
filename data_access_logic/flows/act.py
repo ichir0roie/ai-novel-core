@@ -307,7 +307,7 @@ def _ruled(walker: _Walker, index: int, plan: DayPlan) -> _Choice | None:
 
 
 def _recalled(walker: _Walker, scene: HourScene) -> dict | None:
-    """目の前に初めて来た、名前を知っている人物について、本人が知っていること(外見・芯・来歴)。初めの材料には載せず、
+    """目の前に初めて来た、名前を知っている人物について、本人が知っていること(外見・芯・来歴と、もう終わった関係)。初めの材料には載せず、
     来たときにだけ渡す。"""
     new_ids = [person.character_id for person in scene.present
                if person.character_id in walker.brief.known_ids and person.character_id not in walker.recalled_ids]

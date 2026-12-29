@@ -5,7 +5,7 @@ import logging
 import math
 from collections.abc import Iterable, Sequence
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from data_access_logic import constants
@@ -22,7 +22,7 @@ from data_access_logic.event.plan import _current_location_id
 from data_access_logic.event.record import EventRecord
 from data_access_logic.event.summary import events_of
 from data_access_logic.expansion import budget, needs
-from data_access_logic.query.period import dated_alive_at
+from data_access_logic.query.period import dated_alive_at, dated_ended_at
 from data_access_logic.expansion.act_models import (
     ActFailure, ActionsForm, ArcPlot, AuthorPlan, CharacterDayForm, ContinuingEvent, DayBrief, DayBriefForm, DayCharacter, DayForm,
     DayMaterial, DayMaterialForm, DayOutcomeDraft, DayPlace, DayPlan, DaySaved, DaySaveForm, DaySerialized, FixedSlot, KnownPeople,
@@ -350,12 +350,12 @@ def day_brief(s: Session, form: DayBriefForm) -> DayBrief:
         motives=motives_of(s, character, form.time), seeds=form.seeds, nudge=form.nudge,
     ).model_dump()
     return DayBrief(character_id=character.id, name=character.name, prompt=prompt,
-                    known_ids=list(dict.fromkeys([*_related_ids(s, character, form.time),
+                    known_ids=list(dict.fromkeys([*_related_ids(s, character, form.time, with_past=True),
                                                   *_housemate_ids(s, character, form.time)])))
 
 
 def known_people(s: Session, form: KnownPeopleForm) -> KnownPeople:
-    """見る人物が知っている、目の前に初めて来た人物の外見・芯・来歴(見る人物が知る行だけ)。"""
+    """見る人物が知っている、目の前に初めて来た人物の外見・芯・来歴(見る人物が知る行だけ)と、もう終わった関係。"""
     return KnownPeople(prompt=known_characters_of(s, form.viewer_id, form.character_ids, form.time).model_dump())
 
 
@@ -575,13 +575,17 @@ def continuing_events(s: Session, actor_id: int, date: Stamp) -> list[Continuing
 
 
 def _relation_names(s: Session, actor_id: int, other_id: int, time: Stamp) -> list[str]:
-    """動いた人物から見た相手との関係の名前(その時刻に続いていて、動いた人物が知っている行。動いた人物を一人目に持つ行を先に)。"""
-    rows = s.scalars(select(CharacterRelation).where(
-        or_((CharacterRelation.character_1_id == actor_id) & (CharacterRelation.character_2_id == other_id),
-            (CharacterRelation.character_1_id == other_id) & (CharacterRelation.character_2_id == actor_id)),
-        dated_alive_at(CharacterRelation, time), common_query.relation_known_by(actor_id, time))
-        .order_by((CharacterRelation.character_1_id != actor_id), CharacterRelation.id)).all()
-    return list(dict.fromkeys(row.relation for row in rows if row.relation))
+    """動いた人物から見た相手との関係の名前(その時刻に続いていて、動いた人物が知っている行。動いた人物を一人目に持つ行を先に)。
+    続いている関係が無ければ、もう終わった関係の名前に、終わったことを添えて返す。"""
+    def names(period: ColumnElement[bool]) -> list[str]:
+        rows = s.scalars(select(CharacterRelation).where(
+            or_((CharacterRelation.character_1_id == actor_id) & (CharacterRelation.character_2_id == other_id),
+                (CharacterRelation.character_1_id == other_id) & (CharacterRelation.character_2_id == actor_id)),
+            period, common_query.relation_known_by(actor_id, time))
+            .order_by((CharacterRelation.character_1_id != actor_id), CharacterRelation.id)).all()
+        return list(dict.fromkeys(row.relation for row in rows if row.relation))
+    return (names(dated_alive_at(CharacterRelation, time))
+            or [f"{name}(もう終わった関係)" for name in names(dated_ended_at(CharacterRelation, time))])
 
 
 def _add_ideas(s: Session, form: DaySaveForm, participant_ids: set[int]) -> list[int]:

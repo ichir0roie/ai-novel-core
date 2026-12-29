@@ -26,7 +26,7 @@ from data_access_logic.flows import act
 from data_access_logic.query import expansion_query, world_creation_query
 from db.schema import (
     Character, CharacterDay, CharacterHistory, CharacterLocation, CharacterMotivation, CharacterNuance, CharacterParameter,
-    CharacterRoutine, Event, EventAction, EventCharacter, Expansion, IdeaHistory, Location, Plot, PlotCharacter,
+    CharacterRelation, CharacterRoutine, Event, EventAction, EventCharacter, Expansion, IdeaHistory, Location, Plot, PlotCharacter,
     get_env_session,
 )
 from db.stamp import Calendar, Stamp, using_calendar
@@ -982,3 +982,32 @@ def test_known_people_are_recalled_when_they_first_come_in_sight(world):
     assert "言ったセリフ(古い順)" not in first["あなたが知っていること"]["自分"]
     recalled = [prompt for prompt in asks if "目の前の知っている人物について、覚えていること" in prompt]
     assert len(recalled) == 1 and str(second_text) in recalled[0]
+
+
+def test_a_past_partner_is_known_by_name_and_recalled_with_the_past_relation(world):
+    """関係の終わった相手も名前を知っている人物で、目の前に初めて来たときに昔の関係を一度だけ渡す。"""
+    _, market_id = _detail_places(world)
+    first_id, second_id = sorted(world.character_ids)
+    with get_env_session() as s:
+        s.get_one(CharacterRelation, world.relation_id).end = _stamp("1199/01/01")
+        # 同じ家に住んでいると、関係が無くても名前を知っている
+        for row in s.scalars(select(CharacterLocation).where(CharacterLocation.character_id == second_id,
+                                                             CharacterLocation.end.is_(None))).all():
+            row.location_id = market_id
+        s.commit()
+        second_name = s.get_one(Character, second_id).name
+        assert acting._relation_names(s, first_id, second_id, _stamp(_DAY)) == ["幼なじみ(もう終わった関係)"]
+    ai = ScriptedAI(market_id)
+
+    act.simulate_day(world.character_ids, _DAY, seed=1, ai=ai)
+
+    asks = [json.loads(call["prompt"].rsplit("\n", 1)[0]) for call in ai.calls_of(HourDraft)
+            if f"あなた({second_name})" not in call["prompt"]]
+    # 初めの材料では、続いている関係にも昔の関係にも載せない
+    assert asks[0]["あなたが知っていること"]["関係"] == asks[0]["あなたが知っていること"]["昔の関係"] == []
+    recalled = [ask["目の前の知っている人物について、覚えていること"] for ask in asks
+                if "目の前の知っている人物について、覚えていること" in ask]
+    assert [[(relation["関係"], relation["いつ終わった"]) for relation in person["昔の関係"]]
+            for people in recalled for person in people] == [[("幼なじみ", "1年前")]]
+    present = [person["名前"] for ask in asks for person in ask["目の前にいる人物"]]
+    assert present and set(present) == {second_name}

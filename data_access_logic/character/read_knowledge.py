@@ -41,5 +41,4 @@ class ReadKnowledge(SessionEntrypoint):
                 select(PlotCharacter.character_id).where(PlotCharacter.plot_id == episode.plot_id)).all())
         return knowledge_of(s, self.character_id, knowing_time(s, self.episode_id, self.time), plot_text, scene_ids,
                             self.episode_id, with_events=True, with_motivations=True, trim_relations=True,
-                            with_past_relations=True,
                             notes=KNOWLEDGE_NOTES)
