@@ -23,7 +23,8 @@ class ReadKnowledge(SessionEntrypoint):
     知っている人物は、関係のある人物すべて。
     自分が居合わせた出来事は、その時刻までのものが新しいほうから決まった件数だけ入る(新しいものは本文、前のものは要約)。
     自分のモチベーションは、効いている行と終わった行(昔のモチベーション)を合わせて強い順に決まった件数だけ入る。
-    話を渡したときは、その場にいない相手との関係の行は来歴を落とす。頭に材料の読み方が入る。"""
+    話を渡したときは、その場にいない相手との関係の行は来歴を落とす。頭に材料の読み方が入る。
+    もう終わった関係は「昔の関係」に分け、話の登場人物・名前だけ出る人物と、プロットに名前の出る相手の分だけ入る(ほかは `ReadKnownIdeas` で名前から引く)。"""
 
     def __init__(self, character_id: int, episode_id: int | None = None, time: Stamp | str | None = None):
         self.character_id = character_id
@@ -40,4 +41,5 @@ class ReadKnowledge(SessionEntrypoint):
                 select(PlotCharacter.character_id).where(PlotCharacter.plot_id == episode.plot_id)).all())
         return knowledge_of(s, self.character_id, knowing_time(s, self.episode_id, self.time), plot_text, scene_ids,
                             self.episode_id, with_events=True, with_motivations=True, trim_relations=True,
+                            with_past_relations=True,
                             notes=KNOWLEDGE_NOTES)

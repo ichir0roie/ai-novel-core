@@ -244,7 +244,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
 
     knowledge = commands.add_parser("knowledge", help="人物が、話のセッションでいる時刻(--time なら、その時刻)に知ることのできるデータを読む")
-    ideas = commands.add_parser("ideas", help="手番の要求に出た語を、人物が知っているアイデアから引く")
+    ideas = commands.add_parser("ideas", help="手番の要求に出た語を、人物が知っているアイデアと、昔の関係から引く")
     for knowing in (knowledge, ideas):
         knowing.add_argument("--character", type=int, required=True)
         moment = knowing.add_mutually_exclusive_group(required=True)

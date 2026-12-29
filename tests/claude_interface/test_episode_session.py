@@ -454,7 +454,7 @@ def test_read_appearance(shown, world):
 
     # 体格は、その時刻までに始まった一番新しい行の値。装いは、身に着けている物ごとに、物の名前と、その時刻に効いている
     # 来歴の行の文と、いつから身に着けているか
-    assert result == {"種別": "人物", "年齢": 30, "性別": "女", "背丈": 170.5, "体格": "細身",
+    assert result == {"種別": "人物", "性別": "女", "背丈": 170.5, "体格": "細身",
                       "装い": [{"物": "木剣", "姿": "腰に木剣", "いつから": "9年前"},
                                {"物": "外套", "姿": "灰色の外套", "いつから": "8年前"}],
                       "外見": "髪が赤い"}
@@ -483,6 +483,9 @@ def test_read_knowledge_tells_kind_of_histories(shown, world):
     known = _known_person(others, "テスト花子")
     assert "5年前から、隠し事: 袋に短刀" not in known["来歴(古い順)"]
     assert known["装い"] == outfit
+    # 年齢は本人にだけ渡す
+    assert result["自分"]["年齢"] == 30
+    assert "年齢" not in known
 
 
 def test_read_knowledge_skips_unrelated_cast(shown, world):

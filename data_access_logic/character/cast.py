@@ -43,7 +43,8 @@ def relations_at(
     return [
         CharacterRelationLine(
             character_1=row.character_1, character_2=row.character_2, relation=row.relation, called=row.called, text=row.text,
-            histories=sorted((history for history in row.histories if history.covers(time)), key=by_start))
+            histories=sorted((history for history in row.histories if history.covers(time)), key=by_start),
+            end=row.end)
         for row in rows
     ]
 

@@ -32,7 +32,7 @@ from data_access_logic.location.models import LocationLine, LocationMaterial
 from data_access_logic.location.reading import location_at
 from data_access_logic.material import Material, Timestamp, reading_for_prompt
 from data_access_logic.query import common_query
-from data_access_logic.query.period import dated_alive_at
+from data_access_logic.query.period import dated_alive_at, dated_ended_at
 from data_access_logic.social_group import membership
 from db.schema import Episode, Event, EventSummary, Location, SocialGroup
 from data_access_logic.character.time_sense import TimeSense
@@ -65,6 +65,8 @@ class Stage(Material):
     cast: list[StageMember]
     # 両側とも登場人物で、話の時刻に続いている関係。初対面かどうかを語り部が見分ける
     relations: list[CharacterRelationLine]
+    # 同じく、もう終わった関係(同じ向きに続いている関係の無い組だけ)。付き合いが終わっても、互いの顔と名前は知っている
+    past_relations: list[CharacterRelationLine] = []
     # 話の周りの出来事(古い順)。話の時刻より前・話のあいだ(時刻〜終わり、終わりが空ならその日のうち)・それより後
     events_before: list[EventRow] = []
     events_during: list[EventRow] = []
@@ -97,8 +99,9 @@ class StageSerialized(Stage):
             # 人物 id の組は、一手を届ける相手が知り合いかを手番のファイルで確かめるのに写す(`episode_session/store.py`)
             "知り合い": [{"人物id": [relation.character_1.id, relation.character_2.id], "誰から": relation.character_1.name,
                       "誰へ": relation.character_2.name, "関係": relation.relation,
-                      **({"誰からの呼び名": relation.called} if relation.called else {})}
-                     for relation in self.relations],
+                      **({"誰からの呼び名": relation.called} if relation.called else {}),
+                      **({"昔の関係": True} if past else {})}
+                     for past, relations in ((False, self.relations), (True, self.past_relations)) for relation in relations],
             "話の前の出来事(古い順)": _events_for_narrator(self.events_before, self.event_summaries),
             "話のあいだの出来事(古い順)": _events_for_narrator(self.events_during, {}),
             "話の後の出来事(古い順。先回りしない)": _events_for_narrator(self.events_after, self.event_summaries),
@@ -165,6 +168,11 @@ def stage_of(s: Session, episode_id: int) -> StageSerialized:
     cast_ids = {character.id for character in characters}
     before, during, after = _events_around(s, episode)
     summarized = [event.id for event in before[:-constants.STAGE_EVENT_TEXT_COUNT or None]] + [event.id for event in after]
+
+    def among_cast(lines: list[CharacterRelationLine]) -> list[CharacterRelationLine]:
+        return [line for line in lines if line.character_1.id in cast_ids and line.character_2.id in cast_ids]
+    relations = among_cast(relations_at(s, characters, time, dated_alive_at))
+    directions = {(line.character_1.id, line.character_2.id) for line in relations}
     return StageSerialized(
         main_episode=episode,
         locations=common_query.location_path(s, location_id) if location_id is not None else [],
@@ -172,8 +180,9 @@ def stage_of(s: Session, episode_id: int) -> StageSerialized:
         cast=[StageMember(character=character, age=age_at(character, time), parameters=parameters_at(character, time),
                           outfit=outfit_at(s, character, time), groups=_groups_of(s, character.id, time))
               for character in characters],
-        relations=[line for line in relations_at(s, characters, time, dated_alive_at)
-                   if line.character_1.id in cast_ids and line.character_2.id in cast_ids],
+        relations=relations,
+        past_relations=[line for line in among_cast(relations_at(s, characters, time, dated_ended_at))
+                        if (line.character_1.id, line.character_2.id) not in directions],
         events_before=before, events_during=during, events_after=after,
         event_summaries=_summaries(s, summarized) if summarized else {},
         calendar=None if (calendar := active_calendar()) is None else calendar.to_json(),

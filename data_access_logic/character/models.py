@@ -100,7 +100,7 @@ class RelationParty(Material):
 
 
 class CharacterRelationLine(Material):
-    """ある時刻に続いている関係。`character_1` から見た `character_2` との関係。"""
+    """ある時刻に続いている(昔の関係なら、もう終わった)関係。`character_1` から見た `character_2` との関係。"""
 
     character_1: RelationParty
     character_2: RelationParty
@@ -111,6 +111,7 @@ class CharacterRelationLine(Material):
     text: str
     # その時刻までに起きた来歴(古い順。`cast.relations_at`)。先の時刻の行と、時期の決まっていない行は入らない
     histories: list[CharacterRelationHistoryRow]
+    end: Timestamp | None = None
 
 
 class CharacterAt(Material):

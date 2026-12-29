@@ -19,7 +19,7 @@ tools: Bash, Read
 | 起動のとき: 自分が知ることのできるデータと、一手の書き方と、もう動いた自分の手番を読む | `.venv/bin/python -m tool.episode_session knowledge --episode <episode> --character <character> --with-style --with-played` |
 | 日をまたいだとき: 自分が知ることのできるデータを読み直す | `.venv/bin/python -m tool.episode_session knowledge --episode <episode> --character <character>` |
 | 自分がもう動いた手番(見聞きしたこと・要求と自分の一手)を読む | `.venv/bin/python -m tool.episode_session played --episode <episode> --character <character>` |
-| `seen` か要求に出た語を、自分の知っているアイデアから引く | `.venv/bin/python -m tool.episode_session ideas --episode <episode> --character <character> --word '<語>'`(語がいくつもあれば `--word` を重ねる) |
+| `seen` か要求に出た語を、自分の知っているアイデアと、昔の関係から引く | `.venv/bin/python -m tool.episode_session ideas --episode <episode> --character <character> --word '<語>'`(語がいくつもあれば `--word` を重ねる) |
 | 語り部に知らされた番の行(見聞きしたことと要求)を読む | `.venv/bin/python -m tool.episode_session turn --episode <episode> --character <character>` |
 | 番の行に一手を入れる | `.venv/bin/python -m tool.episode_session answer --episode <episode> --record <行の id> --beat thought '<内心>' --beat action '<行動>' --beat speech '<セリフ>' --aim '<狙い>' [--to '<一手を向けた相手>']`(`--beat` は起きた順に重ねる) |
 | 話を締めるとき: 差分の欄と、来歴・関係の書き方を読む | `.venv/bin/python -m tool.episode_session close --episode <episode> --character <character>` |
@@ -42,7 +42,7 @@ tools: Bash, Read
    - `turn` なら、行の `id`・「いま」・`seen`・`request` を読む。「いま」はこの手番の時刻(行に時刻が無ければ入らない。「暦」は添わないので、`knowledge` の「暦」で数える)で、前の自分の番から一時間を超えて経っていれば、その隔たりが「前の番から」に入る。`seen` は、前の自分の番から後に自分が見聞きしたこと(語りと、ほかの人物の「名前: 行動「セリフ」」)を起きた順に並べたもの。`request` は語り部の要求で、見出しの無い本文だけが入っている。自分にだけ見える・聞こえること(あれば)と、この手番で求められること(返す範囲)として受け取る。それまでに見聞きしたことと合わせて、今の状況を自分で持ち続ける
    - `seen` か要求に、自分がもうした・言った・思ったと書かれていることは、自分がもうしたこととして受け入れ、その続きから動く(言い直さない・打ち消さない)。ただし、ほかの人物のセリフが推し量った自分の狙いは別(下の「一手の決め方」)
    - 「いま」「前の番から」で、日をまたぐほど時間が進んだと分かったら(行に「いま」が無ければ、`seen` か要求にそう書かれていたら)、日をまたいだときの `knowledge` で読み直す(いまの手番の時刻で読める)
-   - `seen` か要求に、「知っているアイデア」に無い固有の語(獣・道具・制度・呼び名・店など)が出たら、一手を決める前に `ideas` でその語を引く。返った「知っているアイデア」が空なら、その人物はその語を知らない(`seen` と要求に書かれた、見える・聞こえる範囲だけで動く)。一度引いた語は引き直さない
+   - `seen` か要求に、「知っているアイデア」に無い固有の語(獣・道具・制度・呼び名・店など)や、「知っている人物」「関係」「昔の関係」に無い人の名が出たら、一手を決める前に `ideas` でその語を引く。返った「知っているアイデア」と「昔の関係」がどちらも空なら、その人物はその語を知らない(`seen` と要求に書かれた、見える・聞こえる範囲だけで動く)。一度引いた語は引き直さない
 5. その人物として一手を決め、`answer --episode <episode> --record <id>` で入れる
    - 一手は `--beat <種類> '<文>'` を起きた順に重ねる。種類は `action`(行動)・`speech`(セリフ)・`thought`(内心)。行動かセリフが一つも無いと断られる
    - 一手を特定の相手に向けた(話しかけた・問うた・手を出した)ときは、`--to` にその相手の呼び名(`seen` に出る名前)を書く。その相手に番が渡る。誰にも向かない一手(独り言・場を離れる)は `--to` を省く(番は語り部に戻る)

@@ -23,3 +23,8 @@ def alive_at(model: Period, time: Stamp) -> ColumnElement[bool]:
 def dated_alive_at(model: Period, time: Stamp) -> ColumnElement[bool]:
     """`alive_at` のうち、始まりの決まった行。人物役・語り部が読む行は、いつからか決まっていないものを読ませない。"""
     return and_(model.start.is_not(None), alive_at(model, time))
+
+
+def dated_ended_at(model: Period, time: Stamp) -> ColumnElement[bool]:
+    """`time` までに終わった行。始まりの決まっていない行は、`dated_alive_at` と同じく読ませない。"""
+    return and_(model.start.is_not(None), model.end.is_not(None), model.end <= time)

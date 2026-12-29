@@ -515,7 +515,7 @@
       "id": "character.read_appearance.ReadAppearance",
       "area": "character",
       "name": "ReadAppearance",
-      "doc": "初対面の相手から見て分かること(種別・歳・性別・背丈・体格・装い・外見)を読む。名前は入れない。",
+      "doc": "初対面の相手から見て分かること(種別・性別・背丈・体格・装い・外見)を読む。名前と年齢は入れない。",
       "params": [
         {
           "name": "character_id",

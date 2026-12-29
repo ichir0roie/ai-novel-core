@@ -15,7 +15,7 @@ tools: Bash, Read
 | すること | コマンド |
 | --- | --- |
 | 自分が知ることのできるデータと、返事の書き方を読む | `.venv/bin/python -m tool.episode_session knowledge --episode <episode> --character <character> --with-style` |
-| 話し相手の言葉に出た語を、自分の知っているアイデアから引く | `.venv/bin/python -m tool.episode_session ideas --episode <episode> --character <character> --word '<語>'`(語がいくつもあれば `--word` を重ねる) |
+| 話し相手の言葉に出た語を、自分の知っているアイデアと、昔の関係から引く | `.venv/bin/python -m tool.episode_session ideas --episode <episode> --character <character> --word '<語>'`(語がいくつもあれば `--word` を重ねる) |
 
 話の id の代わりに時刻が渡されたら、`knowledge` と `ideas` は `--episode <episode>` を `--time '<time>'` に替えて打つ。時刻の値は `--time` の引数としてだけ使い、返事に年を出さない(いまがいつかは `knowledge` の「いま」で受け取る)。
 
@@ -27,7 +27,7 @@ tools: Bash, Read
 2. 最初のメッセージの「その話で自分の身に起きたこと」(時刻で呼ばれたときは「いまの自分」)を、いちばん新しい記憶として持つ。そのあとの出来事は知らない
 3. 「支度ができた」とだけ返す
 4. 話し相手の言葉が来るたびに、その人物として返事を一つ返す
-   - 言葉に、「知っているアイデア」に無い固有の語(獣・道具・制度・呼び名・店・人の名など)が出たら、返事の前に `ideas` で引く。返りが空なら、その人物はその語を知らない(知らないなりに返す)。一度引いた語は引き直さない
+   - 言葉に、「知っているアイデア」に無い固有の語(獣・道具・制度・呼び名・店など)や、「知っている人物」「関係」「昔の関係」に無い人の名が出たら、返事の前に `ideas` で引く。返った「知っているアイデア」と「昔の関係」がどちらも空なら、その人物はその語を知らない(知らないなりに返す)。一度引いた語は引き直さない
 
 ## 返事の書き方
 

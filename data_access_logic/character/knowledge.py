@@ -17,6 +17,8 @@
   物ごとに、物の名前(スキルの名前)・今の姿(効いている一番新しい行)・いつから身に着けているか(`skills.worn_since`)を渡す。
 - 関係(`character_relation`)は、本人から見た行(`character_1` が本人)と、知る相手に本人が入っている行だけ。相手から本人への
   行(相手の胸の内)も、知る相手に入っていなければ渡さない。
+- 終わった関係(`end` を過ぎた行)は「昔の関係」に分け、その場にいる相手と、プロットに名前の出る相手の分だけ渡す。すべて渡すと多すぎるので、
+  ほかの相手は、人物役が `known_ideas_by_words` で名前から引く。人物モードには渡さない。
 - 人物の範囲は本人と、その時刻に本人の知っている関係のある人物。本人には外見・芯・ミーム・行動原理・性格を、関係のある人物には
   外見と芯を渡し、plot はだれにも渡さない。話を渡したときは、関係のある人物の外見・芯・来歴をその話の登場人物・名前だけ出る人物の分だけ
   渡す(場にいない人物は関係の行の名前と間柄で足りる)。初対面の相手は、語り部が見た目(`appearance_of`)を差分で伝える。
@@ -41,14 +43,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic import Field, model_serializer
-from sqlalchemy import or_, select
+from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from data_access_logic import constants
 from data_access_logic.character import skills
 from data_access_logic.character.cast import age_at, relations_at
 from data_access_logic.character.models import (
-    CharacterParameterValues, CharacterRelationLine, NuanceLine, personality_for_prompt,
+    CharacterParameterValues, CharacterRelationLine, NuanceLine, RelationParty, personality_for_prompt,
 )
 from data_access_logic.character.nuances import nuances_at
 from data_access_logic.character.parameters import parameters_at
@@ -58,7 +60,7 @@ from data_access_logic.history_start import by_start
 from data_access_logic.idea.models import normalized
 from data_access_logic.material import Material, Timestamp, reading_for_prompt
 from data_access_logic.query import common_query
-from data_access_logic.query.period import alive_at, dated_alive_at
+from data_access_logic.query.period import alive_at, dated_alive_at, dated_ended_at
 from data_access_logic.social_group import membership
 from db.schema import (
     Character, CharacterHistory, CharacterMotivation, CharacterRelation, CharacterSkill, CharacterSkillHistory, Episode,
@@ -156,20 +158,59 @@ def _relations_for_prompt(
     aliases = aliases_of(relations, viewer_id)
 
     def present(relation: CharacterRelationLine) -> bool:
-        partner = relation.character_2 if relation.character_1.id == viewer_id else relation.character_1
-        return present_ids is None or partner.id in present_ids
+        return present_ids is None or _partner(relation, viewer_id).id in present_ids
 
     return [
-        {"誰から": relation.character_1.name, "誰へ": aliases.get(relation.character_2.id, relation.character_2.name),
-         **({"誰への読み": relation.character_2.reading}
-            if relation.character_2.reading and relation.character_2.id not in {viewer_id, *aliases} else {}),
-         "関係": relation.relation, "説明": relation.text,
-         **({"来歴(古い順)": [_history_line(sense, now, history.start, history.description)
-                           for history in relation.histories]} if present(relation) else {})}
+        {**_relation_head(relation, aliases, viewer_id),
+         **(_relation_histories(relation, sense, now) if present(relation) else {})}
         for relation in relations
         # 呼び名でしか知らない相手から見た関係の行は、相手の本当の名前と内側を明かすので渡さない
         if relation.character_1.id not in aliases
     ]
+
+
+def _partner(relation: CharacterRelationLine, viewer_id: int) -> RelationParty:
+    return relation.character_2 if relation.character_1.id == viewer_id else relation.character_1
+
+
+def _relation_head(relation: CharacterRelationLine, aliases: dict[int, str], viewer_id: int) -> dict[str, Any]:
+    return {"誰から": relation.character_1.name, "誰へ": aliases.get(relation.character_2.id, relation.character_2.name),
+            **({"誰への読み": relation.character_2.reading}
+               if relation.character_2.reading and relation.character_2.id not in {viewer_id, *aliases} else {}),
+            "関係": relation.relation, "説明": relation.text}
+
+
+def _relation_histories(relation: CharacterRelationLine, sense: TimeSense, now: Stamp) -> dict[str, Any]:
+    return {"来歴(古い順)": [_history_line(sense, now, history.start, history.description) for history in relation.histories]}
+
+
+@dataclass(frozen=True)
+class _PastRelation:
+    partner_id: int
+    # 相手の本当の名前と、本人が知っている名前(呼び名でしか知らなければ呼び名)
+    name: str | None
+    called: str | None
+    line: dict[str, Any]
+
+
+def _past_relations(s: Session, character: Character, time: Stamp, current: list[CharacterRelationLine]) -> list[_PastRelation]:
+    """`time` までに終わった関係のうち、本人が知っている行。`current` は続いている関係。"""
+    past, sense = relations_at(s, [character], time, dated_ended_at, character.id), TimeSense.current()
+    # 昔は呼び名でしか知らなくても、今の関係で本当の名前を知っていれば、名前で渡す
+    named = {row.character_2.id for row in current if row.character_1.id == character.id and not row.called}
+    aliases = ({id_: name for id_, name in aliases_of(past, character.id).items() if id_ not in named}
+               | aliases_of(current, character.id))
+    found = []
+    for relation in past:
+        partner = _partner(relation, character.id)
+        # 呼び名でしか知らない相手から見た行は渡さない(`_relations_for_prompt`)
+        if relation.character_1.id in aliases or relation.end is None:
+            continue
+        found.append(_PastRelation(
+            partner.id, partner.name, aliases.get(partner.id, partner.name),
+            {**_relation_head(relation, aliases, character.id), "いつ終わった": sense.ago(relation.end, time),
+             **_relation_histories(relation, sense, time)}))
+    return found
 
 
 def aliases_of(relations: Sequence[CharacterRelationLine | CharacterRelation], viewer_id: int) -> dict[int, str]:
@@ -196,10 +237,10 @@ class WornItem(Material):
 
 
 class AppearanceSerialized(Material):
-    """会った相手から見て分かること(名前は入れない)。ai プロンプトが理解しやすい形に整形したレスポンスを行う。"""
+    """会った相手から見て分かること(名前と年齢は入れない。長命の種族では実の歳が見た目と合わず、数を渡すと正体が知れる)。
+    ai プロンプトが理解しやすい形に整形したレスポンスを行う。"""
 
     kind: str
-    age: int | None = None
     parameters: CharacterParameterValues
     # その時刻に身に着けている物(身に着けた順)
     outfit: list[WornItem] = []
@@ -211,7 +252,7 @@ class AppearanceSerialized(Material):
     @model_serializer
     def _for_prompt(self) -> dict[str, Any]:
         parameters, sense = self.parameters, TimeSense(self.calendar)
-        return {"種別": self.kind, "年齢": self.age, "性別": parameters.sex, "背丈": parameters.height,
+        return {"種別": self.kind, "性別": parameters.sex, "背丈": parameters.height,
                 "体格": parameters.build,
                 "装い": [{"物": item.name, "姿": item.description,
                           "いつから": None if item.start is None else sense.ago(item.start, self.time)}
@@ -224,8 +265,7 @@ def appearance_of(s: Session, character: Character, time: Stamp,
     """`owned` は先に読んだその人物のスキル(`skills.skills_by_character`)。"""
     outfit = [WornItem(name=skill.name, description=rows[-1].description, start=skills.worn_since(skill, rows))
               for skill, rows in skills.worn_at(s, character, time, owned)]
-    return AppearanceSerialized(kind=character.kind, age=age_at(character, time),
-                                parameters=parameters_at(character, time), outfit=outfit,
+    return AppearanceSerialized(kind=character.kind, parameters=parameters_at(character, time), outfit=outfit,
                                 appearance=character.appearance, time=time)
 
 
@@ -233,6 +273,7 @@ class KnownSelf(Material):
     id: int
     name: str | None = None
     reading: str | None = None
+    age: int | None = None
     looks: AppearanceSerialized
     text: str | None = None
     meme: str | None = None
@@ -380,6 +421,8 @@ class KnowledgeSerialized(Material):
     # 本人の、その時刻の名字・口調など
     parameters: CharacterParameterValues
     relations: list[CharacterRelationLine]
+    # もう終わった関係のうち、その場にいる相手と、プロットに名前の出る相手の行。人物モードは None にして見出しごと出さない
+    past_relations: list[dict[str, Any]] | None = None
     characters: list[KnownCharacter]
     ideas: list[KnownIdea]
     places: list[KnownPlace]
@@ -418,7 +461,7 @@ class KnowledgeSerialized(Material):
             **({"材料の読み方": self.notes} if self.notes else {}),
             **({"いま": sense.now_for_prompt(now)} if self.with_now else {}),
             "自分": {
-                "名前": me.name, **reading_for_prompt(me.reading), **me.looks.model_dump(), "名字": parameters.family_name,
+                "名前": me.name, **reading_for_prompt(me.reading), "年齢": me.age, **me.looks.model_dump(), "名字": parameters.family_name,
                 "一人称": parameters.first_person, "二人称": parameters.second_person, "三人称": parameters.third_person,
                 "口調": parameters.tone, "方言": parameters.dialect, "人物像": me.text, "ミーム": me.meme,
                 "行動原理": me.principle, "性格": personality_for_prompt(parameters),
@@ -434,6 +477,7 @@ class KnowledgeSerialized(Material):
                 **motivations,
             },
             "関係": _relations_for_prompt(self.relations, sense, now, me.id, self.present_ids),
+            **({} if self.past_relations is None else {"昔の関係": self.past_relations}),
             "属する群れ": [_group_for_prompt(group, sense, now) for group in self.groups],
             "属していない群れのルールで、縛られているもの": [_norm_for_prompt(norm) for norm in self.bound_outside],
             "知っている群れ(外から)": [{"名前": face.name, **reading_for_prompt(face.reading),
@@ -489,6 +533,7 @@ def _idea_for_prompt(idea: KnownIdea) -> dict[str, Any]:
 class KnownIdeasOfWord(Material):
     word: str
     ideas: list[KnownIdea]
+    past_relations: list[dict[str, Any]]
 
 
 class KnownIdeasSerialized(Material):
@@ -498,16 +543,18 @@ class KnownIdeasSerialized(Material):
 
     @model_serializer
     def _for_prompt(self) -> list[dict[str, Any]]:
-        return [{"語": word.word, "知っているアイデア": [_idea_for_prompt(idea) for idea in word.ideas]}
+        return [{"語": word.word, "知っているアイデア": [_idea_for_prompt(idea) for idea in word.ideas],
+                 "昔の関係": word.past_relations}
                 for word in self.words]
 
 
-def _related_ids(s: Session, character: Character, time: Stamp) -> list[int]:
-    """本人が知っている関係の行(`common_query.relation_known_by`)の相手。
+def _related_ids(s: Session, character: Character, time: Stamp, with_past: bool = False) -> list[int]:
+    """本人が知っている関係の行(`common_query.relation_known_by`)の相手。`with_past` なら、もう終わった関係の相手も入れる。
     呼び名(`called`)でしか知らない相手は入れない(外見・芯・来歴を渡さず、関係の行の呼び名と説明だけで知る)。"""
     relations = s.scalars(select(CharacterRelation).where(
         or_(CharacterRelation.character_1_id == character.id, CharacterRelation.character_2_id == character.id),
-        dated_alive_at(CharacterRelation, time), common_query.relation_known_by(character.id, time))
+        or_(dated_alive_at(CharacterRelation, time), dated_ended_at(CharacterRelation, time) if with_past else false()),
+        common_query.relation_known_by(character.id, time))
         .order_by(CharacterRelation.id)).all()
     aliased = aliases_of(relations, character.id)
     ids = [relation.character_2_id if relation.character_1_id == character.id else relation.character_1_id
@@ -712,29 +759,38 @@ def _groups(s: Session, character: Character, time: Stamp) -> tuple[list[KnownGr
 def knowledge_of(
     s: Session, character_id: int, time: Stamp, plot_text: str, scene_ids: set[int] | None,
     acting_episode_id: int | None, with_events: bool = False, with_motivations: bool = False, with_now: bool = True,
-    trim_relations: bool = False, notes: str | None = None,
+    trim_relations: bool = False, with_past_relations: bool = False, notes: str | None = None,
 ) -> KnowledgeSerialized:
     """アイデアは、`plot_text` に名前の出るものだけを入れる。
     知っている人物(外見・芯・来歴)は、関係のある人物のうち `scene_ids`(話の登場人物・名前だけ出る人物)にいる人物だけ。
     ほかの関係のある人物は「関係」の名前と間柄だけで足りる。`scene_ids` が None なら(話を渡さないとき)関係のある人物すべて。
     居合わせた出来事は `with_events`、本人のモチベーションは `with_motivations`、今の時刻は `with_now` のときだけ入れる
-    (人物モードは出来事・モチベーション・今の時刻を別に渡す)。`trim_relations` なら、`scene_ids` にいない相手との関係の行は来歴を落とす。"""
+    (人物モードは出来事・モチベーション・今の時刻を別に渡す)。`trim_relations` なら、`scene_ids` にいない相手との関係の行は来歴を落とす。
+    `with_past_relations` なら、もう終わった関係のうち、相手が `scene_ids` にいる行と、`plot_text` に相手の名前の出る行を入れ、
+    知っている人物にも、`scene_ids` にいる昔の相手を入れる。"""
     character = common_query.get_row(s, Character, character_id)
     viewer = Viewer(character_id=character.id, time=time)
-    other_ids = [id_ for id_ in _related_ids(s, character, time) if scene_ids is None or id_ in scene_ids]
+    # 話を渡さないときは絞る相手がいないので、昔の相手は名前で引かせる
+    related_ids = _related_ids(s, character, time, with_past=with_past_relations and scene_ids is not None)
+    other_ids = [id_ for id_ in related_ids if scene_ids is None or id_ in scene_ids]
+    relations, in_plot = relations_at(s, [character], time, dated_alive_at, character.id), _in_text(plot_text)
     groups, bound_outside, known_groups = _groups(s, character, time)
     owned = skills.skills_by_character(s, [character.id, *other_ids])
     return KnowledgeSerialized(
         time=time,
-        me=KnownSelf(id=character.id, name=character.name, reading=character.reading, looks=appearance_of(s, character, time, owned[character.id]),
+        me=KnownSelf(id=character.id, name=character.name, reading=character.reading, age=age_at(character, time),
+                     looks=appearance_of(s, character, time, owned[character.id]),
                      text=character.text, meme=character.meme, principle=character.principle,
                      histories=known_histories(character.histories, viewer),
                      skills=_skills(s, character, viewer, owned[character.id]),
                      nuances=nuances_at(s, character_id, time)),
         parameters=parameters_at(character, time),
-        relations=relations_at(s, [character], time, dated_alive_at, character.id),
+        relations=relations,
+        past_relations=[past.line for past in _past_relations(s, character, time, relations)
+                        if past.partner_id in (scene_ids or ()) or in_plot([past.name or "", past.called or ""])]
+        if with_past_relations else None,
         characters=_known_characters(s, viewer, other_ids, time, owned),
-        ideas=_ideas(s, viewer, _in_text(plot_text)),
+        ideas=_ideas(s, viewer, in_plot),
         places=_places(s, viewer),
         events=_events(s, character_id, time) if with_events else None,
         episodes=_episodes(s, character_id, time, acting_episode_id) if with_events else None,
@@ -777,12 +833,17 @@ def known_characters_of(s: Session, character_id: int, other_ids: list[int], tim
 def known_ideas_by_words(s: Session, character_id: int, time: Stamp, words: list[str]) -> KnownIdeasSerialized:
     """語ごとに、人物が知っているアイデアのうち、知っている呼び名が語と同じもの。無ければ、呼び名と語の重なるもの(`_of_word`)。
     知らなければ空。本質の名前では当てない(「影堂」で、本質の名前が「影堂の頭」の「波止場裏のおばあさん」が返り、
-    人物の知らない二つが結びつく)。"""
-    viewer = Viewer(character_id=common_query.get_row(s, Character, character_id).id, time=time)
-    known = _known_ideas(s, viewer)
+    人物の知らない二つが結びつく)。もう終わった関係も、相手の知っている名前で同じように引く。"""
+    character = common_query.get_row(s, Character, character_id)
+    known = _known_ideas(s, Viewer(character_id=character.id, time=time))
+    past = _past_relations(s, character, time, relations_at(s, [character], time, dated_alive_at, character.id))
 
-    def of(word: str) -> list[KnownIdea]:
+    def of(word: str) -> KnownIdeasOfWord:
         same, overlaps = _same_word(word), _of_word(word)
-        return ([entry.idea for entry in known if same(entry.called)]
-                or [entry.idea for entry in known if overlaps(entry.called)])
-    return KnownIdeasSerialized(words=[KnownIdeasOfWord(word=word, ideas=of(word)) for word in dict.fromkeys(words)])
+        return KnownIdeasOfWord(
+            word=word,
+            ideas=[entry.idea for entry in known if same(entry.called)]
+            or [entry.idea for entry in known if overlaps(entry.called)],
+            past_relations=[entry.line for entry in past if same([entry.called or ""])]
+            or [entry.line for entry in past if overlaps([entry.called or ""])])
+    return KnownIdeasSerialized(words=[of(word) for word in dict.fromkeys(words)])
