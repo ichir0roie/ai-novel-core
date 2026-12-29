@@ -67,7 +67,7 @@
       "id": "character.append_parameter.AppendCharacterParameter",
       "area": "character",
       "name": "AppendCharacterParameter",
-      "doc": "人物の性別・体格・口調・性格などの期間ごとの行(`character_parameter`)を一つ足す。今ある行には触れない。",
+      "doc": "人物の性別・外見・体格・口調・性格などの期間ごとの行(`character_parameter`)を一つ足す。今ある行には触れない。",
       "params": [
         {
           "name": "character_id",
@@ -354,7 +354,7 @@
       "id": "character.delete_parameter.DeleteCharacterParameter",
       "area": "character",
       "name": "DeleteCharacterParameter",
-      "doc": "人物の性別・体格・口調・性格などの期間ごとの行を一つ、id で指して消す。同じ人物のほかの行には触れない。消した行を返す。",
+      "doc": "人物の性別・外見・体格・口調・性格などの期間ごとの行を一つ、id で指して消す。同じ人物のほかの行には触れない。消した行を返す。",
       "params": [
         {
           "name": "character_parameter_id",
@@ -824,7 +824,7 @@
       "id": "character.update_parameter.UpdateCharacterParameter",
       "area": "character",
       "name": "UpdateCharacterParameter",
-      "doc": "人物の性別・体格・口調・性格などの期間ごとの行を一つ、id で指して直す。渡した欄だけを直し、同じ人物のほかの行には触れない。",
+      "doc": "人物の性別・外見・体格・口調・性格などの期間ごとの行を一つ、id で指して直す。渡した欄だけを直し、同じ人物のほかの行には触れない。",
       "params": [
         {
           "name": "character_parameter_id",

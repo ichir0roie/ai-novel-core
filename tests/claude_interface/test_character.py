@@ -5,11 +5,13 @@ import pytest
 from sqlalchemy import select
 
 from data_access_logic import constants
+from data_access_logic.character.append_parameter import AppendCharacterParameter
 from data_access_logic.character.commit_character import CommitCharacter
 from data_access_logic.character.commit_character_location import CommitCharacterLocation
 from data_access_logic.character.commit_character_relation import CommitCharacterRelation
 from data_access_logic.character.create_random_character import CreateRandomCharacter
 from data_access_logic.character.delete_character_relation import DeleteCharacterRelation
+from data_access_logic.character.delete_parameter import DeleteCharacterParameter
 from data_access_logic.character.find_base_characters import FindBaseCharacters
 from data_access_logic.character.form import (
     BaseCharacterSearchForm, CharacterCreateForm, CharacterForm, CharacterParameterForm, CharacterLocationCreateForm, CharacterLocationUpdateForm,
@@ -30,9 +32,13 @@ from data_access_logic.character.record import (
 from data_access_logic.character.update_character import UpdateCharacter
 from data_access_logic.character.update_character_location import UpdateCharacterLocation
 from data_access_logic.character.update_character_relation import UpdateCharacterRelation
+from data_access_logic.query.world_creation_query import alive_characters_select
 from data_access_logic.story.commit_story import CommitStory
 from data_access_logic.story.form import StoryCreateForm
-from db.schema import CharacterRelation, CharacterRelationHistory, PersonalityLevel, Stamp, get_env_session
+from data_access_logic.world.search_world import SearchWorld
+from db.schema import (
+    Character, CharacterParameter, CharacterRelation, CharacterRelationHistory, PersonalityLevel, Stamp, get_env_session,
+)
 
 _LEVELS = {
     "sincerity": PersonalityLevel.HIGH, "curiosity": PersonalityLevel.LOW, "proactivity": PersonalityLevel.MUST,
@@ -44,9 +50,9 @@ _LEVELS = {
 }
 
 
-def _parameter_row(start: str) -> CharacterParameterRow:
+def _parameter_row() -> CharacterParameterRow:
     return CharacterParameterRow(
-        start=start, family_name="北原", sex="女", height=158.0, build="小柄", first_person="あたし",
+        family_name="北原", sex="女", height=158.0, build="小柄", first_person="あたし",
         second_person="あんた", third_person="あいつ", tone="砕けた", dialect="西の訛り", **_LEVELS)
 
 
@@ -54,7 +60,7 @@ def test_commit_character(shown, world):
     result = shown(CommitCharacter(CharacterCreateForm(
         name="北原ミツ", text="市の香辛料売り", kind="人物", main_character=True,
         location_id=world.location_id, start="1180/05/06", end="1250/01/01",
-        parameters=[_parameter_row("1180/05/06")],
+        parameters=[_parameter_row()],
         histories=[CharacterHistoryRow(start=1195, description="市で店を開く")])))
 
     assert result["name"] == "北原ミツ"
@@ -105,6 +111,48 @@ def test_delete_character_relation(shown, world):
         assert s.get(CharacterRelation, relation["id"]) is None
         assert s.scalars(select(CharacterRelationHistory).where(
             CharacterRelationHistory.character_relation_id == relation["id"])).all() == []
+
+
+def test_later_parameter_rows_change_the_looks_but_not_the_birth(shown, world):
+    character_id = shown(CommitCharacter(CharacterCreateForm(
+        name="姿の変わる人", start="1180/05/06",
+        parameters=[CharacterParameterRow(appearance="髪が黒い", build="小柄")])))["id"]
+    # 書き足した行の時刻が誕生より前でも、誕生は動かない
+    earlier = shown(AppendCharacterParameter(character_id, CharacterParameterRow(start="1170/01/01", tone="早口")))
+    shown(AppendCharacterParameter(character_id, CharacterParameterRow(start="1230/01/01", appearance="髪が白い")))
+
+    def at(time: str | None) -> tuple:
+        sheet = shown(ReadCharacter(character_id=character_id, time=time))
+        return sheet["start"], sheet["appearance"], sheet["build"]
+
+    born = "1180/05/06 00:00:00"
+    assert at("1200/01/01") == (born, "髪が黒い", "小柄")
+    # 決めていない欄は前の行の値のまま
+    assert at("1240/01/01") == (born, "髪が白い", "小柄")
+    # 時刻を渡さなければ、生まれたときの値
+    assert at(None) == (born, "髪が黒い", "小柄")
+    shown(DeleteCharacterParameter(earlier["id"]))
+    assert at("1200/01/01")[0] == born
+    found = shown(SearchWorld(words=["髪が白い"], limit_per_table=10**6))["hits"]
+    assert ("character", character_id) in [(hit["table"], hit["id"]) for hit in found]
+
+
+def test_birth_and_looks_not_yet_moved_are_read_from_the_old_places(shown, world):
+    """誕生と外見を新しい列に写し終わるまでの読み方(前の置き場は、一番早い行の start と `character.appearance`)。"""
+    with get_env_session() as s:
+        character = Character(name="写す前の人", text="", kind="人物", appearance="髪が黒い",
+                              parameters=[CharacterParameter(start="1180/05/06", sex="女"),
+                                          CharacterParameter(start="1230/01/01", build="小柄")])
+        s.add(character)
+        s.commit()
+        character_id = character.id
+        alive = {time: character_id in s.scalars(
+            alive_characters_select(Stamp.parse(time)).with_only_columns(Character.id)).all()
+            for time in ("1170/01/01", "1200/01/01")}
+
+    assert alive == {"1170/01/01": False, "1200/01/01": True}
+    sheet = shown(ReadCharacter(character_id=character_id, time="1200/01/01"))
+    assert (sheet["start"], sheet["appearance"], sheet["build"]) == ("1180/05/06 00:00:00", "髪が黒い", None)
 
 
 def test_create_random_character(shown):
@@ -308,7 +356,7 @@ def test_update_character(shown, world):
     result = shown(UpdateCharacter(CharacterUpdateForm(
         id=world.character_ids[1], name="テスト花代", text="改名した", kind="人物",
         main_character=True, start="1171/02/03", end="1261/04/05",
-        parameters=[_parameter_row("1171/02/03")],
+        parameters=[_parameter_row()],
         locations=[CharacterLocationRow(location_id=world.neighbor_id, start="1171/02/03", end="1261/04/05")],
         histories=[CharacterHistoryRow(start=1200, description="改名して村へ移った")])))
 

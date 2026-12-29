@@ -71,7 +71,7 @@ TABLES: tuple[TableSpec, ...] = (
     TableSpec("episode", Episode, EpisodeRecord, ("title", "plot.text"), sort="start", order="desc"),
     TableSpec("plot", Plot, PlotRecord, ("name", "text"), sort="start", order="asc"),
     TableSpec("character", Character, CharacterRecord,
-              ("name", "reading", "appearance", "text", "meme", "principle", "plot", "histories.description")),
+              ("name", "reading", "parameters.appearance", "text", "meme", "principle", "plot", "histories.description")),
     TableSpec("character_relation", CharacterRelation, CharacterRelationRecord, ("relation", "text", "histories.description")),
     TableSpec("character_skill", CharacterSkill, CharacterSkillRecord, ("name", "text", "histories.description")),
     TableSpec("character_motivation", CharacterMotivation, CharacterMotivationRecord, ("text",), sort="start"),

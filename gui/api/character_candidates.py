@@ -11,8 +11,9 @@ from sqlalchemy import and_, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from data_access_logic.label import label_of
+from data_access_logic.query.period import alive_at
 from data_access_logic.story import scope
-from db.schema import Character, CharacterParameter, Plot, PlotCharacter
+from db.schema import Character, Plot, PlotCharacter
 from db.stamp import Stamp, using_calendar
 from gui.api.models import Option
 
@@ -34,30 +35,25 @@ def character_candidates(s: Session, story_id: int | None, at: Stamp | None, q: 
               .join(Plot, Plot.id == PlotCharacter.plot_id)
               .where(PlotCharacter.mentioned.is_(False))
               .group_by(PlotCharacter.character_id).subquery())
-    # 誕生は人物の性格などの行の一番早い start(`Character.start`)
-    births = (select(CharacterParameter.character_id, func.min(CharacterParameter.start).label("born"))
-              .group_by(CharacterParameter.character_id).subquery())
     chapter = func.coalesce(counts.c.chapter, 0)
-    alive = true() if at is None else and_(or_(births.c.born.is_(None), births.c.born <= at),
-                                            or_(Character.end.is_(None), Character.end > at))
+    alive = true() if at is None else alive_at(Character, at)
     # 検索は名前(と id)だけに当てる。説明文にも当てると、名前を挙げられただけの人物まで並ぶ
     named = or_(Character.name.contains(q, autoescape=True), Character.reading.contains(q, autoescape=True)) if q else None
     matched = (or_(named, Character.id == int(q)) if q.isdigit()
                else named) if q else chapter > 0
-    rows = s.execute(
-        select(Character, births.c.born)
+    rows = s.scalars(
+        select(Character)
         .outerjoin(counts, counts.c.character_id == Character.id)
-        .outerjoin(births, births.c.character_id == Character.id)
         .where(or_(and_(matched, alive), Character.id.in_(ids)))
         .order_by(Character.id.in_(ids).desc(), chapter.desc(), func.coalesce(counts.c.total, 0).desc(),
                   Character.main_character.desc(), Character.id)
         .limit(_LIMIT + len(ids))).all()
-    return [Option(id=row.id, label=label_of(Character, row), born=_born_text(s, row, born)) for row, born in rows]
+    return [Option(id=row.id, label=label_of(Character, row), born=_born_text(s, row)) for row in rows]
 
 
-def _born_text(s: Session, character: Character, born: Stamp | None) -> str | None:
+def _born_text(s: Session, character: Character) -> str | None:
     """誕生は人物の暦で書く(画面は、話の時刻と同じ暦の桁どうしで歳を数える)"""
-    if born is None:
+    if character.start is None:
         return None
     with using_calendar(scope.calendar_of(s, character.custom_stamp_id)):
-        return str(born)
+        return str(character.start)

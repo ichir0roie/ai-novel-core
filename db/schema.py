@@ -538,11 +538,11 @@ class Character(ContentBase):
 
     __tablename__ = "character"
 
-    # 長い文章の列。人物役(`data_access_logic/character/knowledge.py`)には、外見は会った相手に、芯は知る相手に、
+    # 長い文章の列。人物役(`data_access_logic/character/knowledge.py`)には、芯は知る相手に、
     # meme と行動原理は本人だけに渡り、plot はだれにも渡らない
-    # 一覧の頭・呼び名には先頭の空でない列を使うので、芯を先に置く
-    TEXT_COLUMNS = ("text", "appearance", "meme", "principle", "plot")
+    TEXT_COLUMNS = ("text", "meme", "principle", "plot")
 
+    # 前の置き場。外見は `CharacterParameter.appearance` に書き、写し終わるまで `parameters_at` が無い人物の分だけ読む。写したら消す
     appearance: Mapped[str | None] = mapped_column(
         String, comment="外見。見て分かること(顔立ち・体つき・身なり・目に見える持ち物)", sort_order=9990)
     text: Mapped[str | None] = mapped_column(
@@ -569,30 +569,38 @@ class Character(ContentBase):
         comment="メインキャラクターか。"
         "出来事・筋書きのランダム生成は、この列が false(サブキャラクター)の人物・対象だけを対象にする",
         sort_order=240)
+    _start: Mapped[Stamp | None] = mapped_column(
+        "start", StampType, comment="誕生。空なら分からない", sort_order=245)
     end: Mapped[Stamp | None] = mapped_column(
         StampType, comment="没年(この時からはいない)。空なら死んでいない", sort_order=250)
 
-    # 出自・誕生は列を持たず、`locations` の一番古い行・`parameters` の一番早い start で表す
+    # 出自は列を持たず、`locations` の一番古い行で表す
     CHILD_LISTS = ("parameters", "locations", "routines", "histories")
 
-    @property
+    # 列に写し終わるまで、列の空の人物は前の置き場(`parameters` の一番早く始まる行の start)から読む。写したら、ただの列に戻す
+    @hybrid_property
     def start(self) -> Stamp | None:
-        """誕生。`parameters` の一番早く始まる行の start(どの行も空なら不明)。"""
+        if self._start is not None:
+            return self._start
         starts = [row.start for row in self.parameters if row.start is not None]
         return min(starts) if starts else None
 
-    @start.setter
-    def start(self, value) -> None:
-        row = self.parameters[0] if self.parameters else CharacterParameter()
-        if not self.parameters:
-            self.parameters.append(row)
-        row.start = Stamp.parse(value)
+    @start.inplace.setter
+    def _start_setter(self, value: Stamp | str | int | None) -> None:
+        self._start = Stamp.parse(value)
+
+    @start.inplace.expression
+    @classmethod
+    def _start_expression(cls):
+        first = (select(func.min(CharacterParameter.start)).where(CharacterParameter.character_id == cls.id)
+                 .correlate(cls).scalar_subquery())
+        return func.coalesce(cls._start, first)
 
     parameters: Mapped[list[CharacterParameter]] = relationship(
         back_populates="character", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterParameter.id",
-        doc="名字・体格・口調・性格を、変わった時ごとに一行で持つ。行は start から先ずっと効き、後に始まる行が上書きする。"
-        "一番早く始まる行の start が誕生")
+        doc="名字・外見・体格・口調・性格を、変わった時ごとに一行で持つ。行は start から先ずっと効き、後に始まる行が上書きする。"
+        "初めの行は start を空にする")
     locations: Mapped[list[CharacterLocation]] = relationship(
         back_populates="character", lazy="selectin", cascade="all, delete-orphan",
         order_by="CharacterLocation.start.desc().nulls_last()",
@@ -618,11 +626,11 @@ class Character(ContentBase):
 
 
 class CharacterParameter(Base):
-    """人物の名字・体格・口調・性格を、変わった時ごとに一行で持つ。
+    """人物の名字・外見・体格・口調・性格を、変わった時ごとに一行で持つ。
 
     行は `start` から先ずっと効き、終わりを持たない(後に始まる行が上書きする)。空の列は「この行では決めない」。
     ある時刻の値は `data_access_logic/character/parameters.py` の `parameters_at` が、その時刻までに始まった行を
-    始まりの古い順に重ねて決める。名字・体格・口調は人物だけが持ち、人物以外の対象は空のまま。
+    始まりの古い順に重ねて決める。名字・外見・体格・口調は人物だけが持ち、人物以外の対象は空のまま。
     装い・持ち物は値の変わるたびに行が増えるので、ここでは持たず、来歴(CharacterHistory)に種別を付けた行で持つ。
     """
 
@@ -639,6 +647,9 @@ class CharacterParameter(Base):
     sex: Mapped[str | None] = mapped_column(String,  comment="性別", sort_order=320)
     height: Mapped[float | None] = mapped_column(DECIMAL, comment="背丈 cm", sort_order=330)
     build: Mapped[str | None] = mapped_column(String,  comment="体格", sort_order=340)
+    appearance: Mapped[str | None] = mapped_column(
+        String, comment="外見。見て分かること(顔立ち・髪・目・肌)。体つきは build に、身に着けている物は装いのスキルに書く",
+        sort_order=345)
 
     first_person: Mapped[str | None] = mapped_column(String,  comment="一人称", sort_order=350)
     second_person: Mapped[str | None] = mapped_column(String,  comment="二人称", sort_order=360)

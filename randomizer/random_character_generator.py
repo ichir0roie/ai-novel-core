@@ -24,7 +24,7 @@ class ParameterFactory(factory.Factory):
     start = None
 
     # 名字は出自・身分・土地柄で決まるので、サイコロでは引かず名づけのときに決める。
-    # 性別・体格・一人称・二人称・三人称・口調も、少ない候補からサイコロで引くと種類が偏るので、
+    # 性別・外見・体格・一人称・二人称・三人称・口調も、少ない候補からサイコロで引くと種類が偏るので、
     # ここでは None のままにし、下書きを確定する側(readme の「人物を足して」)が人物説明に合わせて決める。
     family_name = None
     sex = None
@@ -54,7 +54,7 @@ class ParameterFactory(factory.Factory):
 
 
 class CharacterFactory(factory.Factory):
-    """誕生は列を持たず、下の `parameters`(始まりの無い一行)の start で表す。没年は `end`。"""
+    """`parameters` は始まりの無い一行。誕生は `start`、没年は `end`。"""
 
     class Meta:
         model = CharacterCreateForm

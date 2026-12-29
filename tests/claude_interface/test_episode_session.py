@@ -122,12 +122,13 @@ def test_delete_character_removes_its_knower_rows(shown, world):
 def test_read_knowledge(shown, world):
     taro, hanako = world.character_ids
     shown(UpdateCharacter(CharacterUpdateForm(
-        id=taro, appearance="背が高い", text="太郎の芯", meme="- 今表: 太郎のミーム", principle="太郎の行動原理",
-        plot="太郎の先の筋書き",
+        id=taro, parameters=[CharacterParameterRow(appearance="背が高い")], text="太郎の芯", meme="- 今表: 太郎のミーム",
+        principle="太郎の行動原理", plot="太郎の先の筋書き",
         histories=[CharacterHistoryRow(start=1190, description="太郎の秘密",
                                        knowers=[KnowerRow(knower_id=taro)])])))
     shown(UpdateCharacter(CharacterUpdateForm(
-        id=hanako, appearance="髪が赤い", text="花子の芯", meme="- 裏: 花子のミーム", plot="花子の先",
+        id=hanako, parameters=[CharacterParameterRow(appearance="髪が赤い")], text="花子の芯", meme="- 裏: 花子のミーム",
+        plot="花子の先",
         histories=[
             CharacterHistoryRow(start=1190, description="都の噂",
                                 knowers=[KnowerRow(knower_id=hanako), KnowerRow(knower_id=taro)]),
@@ -422,10 +423,10 @@ def test_add_ideas_picks_a_kind_of_the_world(shown, world):
         IdeaDraft(keyword="テスト泥鰻", description="水路の獣", kind="モンスター")]))["added"] == ["テスト泥鰻"]
 
 
-# 花子は 1210 年から体格が変わる
+# 花子は 1210 年から体格と外見が変わる
 HANAKO_PARAMETERS = [
-    CharacterParameterRow(start="1170/01/01", sex="女", height=170.5, build="細身"),
-    CharacterParameterRow(start="1210/01/01", build="肩の厚い体")]
+    CharacterParameterRow(sex="女", height=170.5, build="細身", appearance="髪が赤い"),
+    CharacterParameterRow(start="1210/01/01", build="肩の厚い体", appearance="髪が白い")]
 # 花子の装いは 1191 年から 1210 年まで木剣、1192 年から外套(1205 年に裾が焦げる)、1210 年から大剣
 HANAKO_OUTFITS = {
     "木剣": [CharacterSkillHistoryRow(start="1191/01/01", end="1210/01/01", description="腰に木剣")],
@@ -445,14 +446,14 @@ def _dress(shown, character_id: int) -> None:
 
 def test_read_appearance(shown, world):
     shown(UpdateCharacter(CharacterUpdateForm(
-        id=world.character_ids[1], appearance="髪が赤い", parameters=HANAKO_PARAMETERS)))
+        id=world.character_ids[1], parameters=HANAKO_PARAMETERS)))
     _dress(shown, world.character_ids[1])
 
     result = shown(ReadAppearance(character_id=world.character_ids[1], time="1200/01/01"))
     later = shown(ReadAppearance(character_id=world.character_ids[1], time="1220/01/01"))
     before = shown(ReadAppearance(character_id=world.character_ids[1], time="1180/01/01"))
 
-    # 体格は、その時刻までに始まった一番新しい行の値。装いは、身に着けている物ごとに、物の名前と、その時刻に効いている
+    # 体格と外見は、その時刻までに始まった一番新しい行の値。装いは、身に着けている物ごとに、物の名前と、その時刻に効いている
     # 来歴の行の文と、いつから身に着けているか
     assert result == {"種別": "人物", "性別": "女", "背丈": 170.5, "体格": "細身",
                       "装い": [{"物": "木剣", "姿": "腰に木剣", "いつから": "9年前"},
@@ -460,7 +461,7 @@ def test_read_appearance(shown, world):
                       "外見": "髪が赤い"}
     # 終わり(`end`)の時刻からは、その来歴の行は効かない(物を手放した・移り変わった)。姿が移り変わっただけの外套は、
     # 前の行から続いているので、初めに身に着けた時から数える
-    assert later["体格"] == "肩の厚い体"
+    assert (later["体格"], later["外見"]) == ("肩の厚い体", "髪が白い")
     assert later["装い"] == [{"物": "外套", "姿": "裾の焦げた灰色の外套", "いつから": "28年前"},
                             {"物": "大剣", "姿": "背に大剣", "いつから": "10年前"}]
     assert before["装い"] == []
@@ -500,7 +501,7 @@ def _secrets(shown, world) -> None:
     """花子に知る相手の違う来歴を、アイデアに知る相手の違う履歴を足す(話の時刻は 1200 年)。"""
     taro, hanako = world.character_ids
     shown(UpdateCharacter(CharacterUpdateForm(
-        id=hanako, appearance="髪が赤い",
+        id=hanako,
         histories=[
             CharacterHistoryRow(start=1190, description="花子が店を開く"),
             CharacterHistoryRow(start=1195, description="花子の秘密",

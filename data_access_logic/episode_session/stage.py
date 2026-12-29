@@ -94,7 +94,7 @@ class StageSerialized(Stage):
             "登場人物": [{"人物id": member.character.id, "名前": member.character.name,
                       **reading_for_prompt(member.character.reading), "年齢": member.age,
                       "性別": member.parameters.sex, "体格": member.parameters.build,
-                      "装い": member.outfit, "外見": member.character.appearance, "所属": member.groups}
+                      "装い": member.outfit, "外見": member.parameters.appearance, "所属": member.groups}
                      for member in self.cast],
             # 人物 id の組は、一手を届ける相手が知り合いかを手番のファイルで確かめるのに写す(`episode_session/store.py`)
             "知り合い": [{"人物id": [relation.character_1.id, relation.character_2.id], "誰から": relation.character_1.name,

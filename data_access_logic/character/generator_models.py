@@ -89,6 +89,7 @@ def _parameters_for_prompt(parameters: CharacterParameterValues | CharacterParam
         "性別": parameters.sex if parameters else None,
         "背丈": parameters.height if parameters else None,
         "体格": parameters.build if parameters else None,
+        "外見": parameters.appearance if parameters else None,
         "一人称": parameters.first_person if parameters else None,
         "二人称": parameters.second_person if parameters else None,
         "三人称": parameters.third_person if parameters else None,
@@ -425,5 +426,5 @@ class CompletionTarget(Material):
     born_location_id: int | None = None
     age: int | None = None
     parameters: CharacterParameterValues | None = None
-    # 芯のほかに埋まっている列(外見・ミーム・行動原理・筋書き)。核として渡す
+    # 芯のほかに埋まっている列(ミーム・行動原理・筋書き)。核として渡す
     hint_text: str | None = None

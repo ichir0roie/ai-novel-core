@@ -6,7 +6,7 @@ from collections.abc import Collection
 from sqlalchemy import ColumnElement, Select, exists, func, not_, or_, select
 
 from data_access_logic.query.period import alive_at
-from db.schema import Character, CharacterParameter, Event, EventCharacter, Expansion, ExpansionMode, Location, Stamp
+from db.schema import Character, Event, EventCharacter, Expansion, ExpansionMode, Location, Stamp
 
 
 def siblings_area_sum_select(parent_id: int, exclude_id: int | None = None) -> Select:
@@ -49,11 +49,7 @@ def character_active_condition() -> ColumnElement[bool]:
 
 
 def alive_characters_select(time: Stamp) -> Select:
-    """誕生は列を持たず、`character_parameter` の一番早く始まる行の start で表す(`Character.start` と同じ計算)。"""
-    born = (select(func.min(CharacterParameter.start))
-            .where(CharacterParameter.character_id == Character.id)
-            .correlate(Character).scalar_subquery())
-    return select(Character).where(or_(born.is_(None), born <= time), or_(Character.end.is_(None), Character.end > time))
+    return select(Character).where(alive_at(Character, time))
 
 
 def check_within_parent_span(parent: Location, child_start: Stamp | None, child_end: Stamp | None, label: str) -> None:

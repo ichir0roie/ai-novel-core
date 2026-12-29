@@ -4,13 +4,13 @@ from __future__ import annotations
 from sqlalchemy import ColumnElement, and_, or_
 
 from db.schema import (
-    CharacterLocation, CharacterRelation, IdeaHistory, Location, SocialGroup, SocialGroupMember, SocialGroupNorm,
-    SocialGroupNormCharacter, SocialGroupParent, SocialGroupTie, SocialGroupView,
+    Character, CharacterLocation, CharacterRelation, IdeaHistory, Location, SocialGroup, SocialGroupMember,
+    SocialGroupNorm, SocialGroupNormCharacter, SocialGroupParent, SocialGroupTie, SocialGroupView,
 )
 from db.stamp import Stamp
 
-Period = (type[CharacterLocation] | type[CharacterRelation] | type[IdeaHistory] | type[Location] | type[SocialGroup]
-          | type[SocialGroupParent] | type[SocialGroupMember] | type[SocialGroupNorm]
+Period = (type[Character] | type[CharacterLocation] | type[CharacterRelation] | type[IdeaHistory] | type[Location]
+          | type[SocialGroup] | type[SocialGroupParent] | type[SocialGroupMember] | type[SocialGroupNorm]
           | type[SocialGroupNormCharacter] | type[SocialGroupTie] | type[SocialGroupView])
 
 

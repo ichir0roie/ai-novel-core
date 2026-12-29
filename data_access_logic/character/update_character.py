@@ -29,10 +29,6 @@ class UpdateCharacter(CommitEntrypoint):
             record.routines = replaced_rows(record.routines, form.routines, CharacterRoutine)
         if form.histories is not None:
             record.histories = replaced_histories(record.histories, form.histories, CharacterHistory, owner=record)
-        # 誕生は列を持たず parameters の一番早く始まる行の start で表す(db/schema.py の Character.start)。
-        # 空にするときは null を渡すので、値ではなく渡されたかで決める
-        if "start" in form.model_fields_set:
-            record.start = form.start
         form.write_changes_to(record)
         self.finalize(s, record)
         return CharacterRecord.model_validate(record)

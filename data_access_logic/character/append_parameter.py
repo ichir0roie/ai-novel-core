@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""人物の性別・体格・口調・性格などの期間ごとの行(`character_parameter`)を一つ足す。今ある行には触れない。
-行は `start` から先ずっと効き、空の欄はこの行では決めない(前の行の値のまま)。口調が変わった時刻から先だけを変えるのに使う。
+"""人物の性別・外見・体格・口調・性格などの期間ごとの行(`character_parameter`)を一つ足す。今ある行には触れない。
+行は `start` から先ずっと効き、空の欄はこの行では決めない(前の行の値のまま)。外見・口調が変わった時刻から先だけを変えるのに使う。
 
     AppendCharacterParameter(character_id=5, parameter=CharacterParameterRow(start="1200/04/01", tone="語尾を伸ばさなくなる")).show()
 """

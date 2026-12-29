@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""人物の性別・体格・口調・性格などの期間ごとの行を一つ、id で指して直す。渡した欄だけを直し、同じ人物のほかの行には触れない。
-口調・一人称の言い回しを直すのはこれ(`UpdateCharacter` に配列をまるごと渡さない)。行の id は `ReadCharacter` の `parameters` の各行の `id` で読む。
+"""人物の性別・外見・体格・口調・性格などの期間ごとの行を一つ、id で指して直す。渡した欄だけを直し、同じ人物のほかの行には触れない。
+外見・口調・一人称の言い回しを直すのはこれ(`UpdateCharacter` に配列をまるごと渡さない)。行の id は `ReadCharacter` の `parameters` の各行の `id` で読む。
 
     UpdateCharacterParameter(character_parameter_id=12, parameter=CharacterParameterChange(tone="ぶっきらぼうで、語尾を投げる")).show()
 """

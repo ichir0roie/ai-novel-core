@@ -67,7 +67,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | --- | --- | --- | --- | --- |
 | 人物(`character`) | `CommitCharacter`・`GenerateCharacter`※・`GenerateCharacters`※・`CreateRandomCharacter` | `UpdateCharacter` | `DeleteCharacter` | `ReadCharacter`・`ListCharacters`・`FindBaseCharacters`・`ReadAppearance`・`ReadSurroundings` |
 | 人物の来歴 | `AppendCharacterHistory` | `UpdateCharacterHistory` | `DeleteCharacterHistory` | `ReadCharacter` |
-| 人物の性別・体格・口調・性格(`character_parameter`。期間ごとの行) | `AppendCharacterParameter` | `UpdateCharacterParameter` | `DeleteCharacterParameter` | `ReadCharacter` |
+| 人物の性別・外見・体格・口調・性格(`character_parameter`。期間ごとの行) | `AppendCharacterParameter` | `UpdateCharacterParameter` | `DeleteCharacterParameter` | `ReadCharacter` |
 | 人物の決まった居場所(`character_routine`) | `AppendCharacterRoutine` | `UpdateCharacterRoutine` | `DeleteCharacterRoutine` | `ReadCharacter` |
 | 来歴・呼び名を知る相手 | `AddKnower`・`ResolveKnowledge`(AI。アイデアの呼び名と場所の来歴) | `UpdateKnowledge` | `UpdateKnowledge`(`known: false`) | `ReadKnowledge`・`ReadKnowableRows`・`ReadKnownRows`・`ReadKnownIdeas` |
 | 関係(`character_relation`) | `CommitCharacterRelation` | `UpdateCharacterRelation` | `DeleteCharacterRelation` | `ListCharacterRelations` |
@@ -128,7 +128,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この候補をあのアイデアにまとめて」 | `idea.merge_idea.MergeIdea(source_id, target_id)`。結んだ本文と source の履歴(呼び名)を付け替えてから source を消す |
 | 「判断待ちの一覧」                   | `review.list_pending_reviews.ListPendingReviews()`。本文に残った TODO |
 | 「場所を足して」                     | `location.create_random_location.CreateRandomLocation()` で下書き → 内容を決めて `location.commit_location.CommitLocation(location)` |
-| 「人物を足して」                     | `character.create_random_character.CreateRandomCharacter()` → `character.commit_character.CommitCharacter(character)`。外見は `appearance`、説明(人物の芯)は `text` に書く。持たせるミームは `meme.draw_memes.DrawMemes(person=True)` で引き、`meme` と `principle`(行動原理)の列に書く(下の「人物が持つミーム」)。来歴の節目は、起きた時刻から始まる `histories` の行に一件ずつ書く(下の「人物の来歴」。サブキャラクターは世界の書き進めた所より後を書かない) |
+| 「人物を足して」                     | `character.create_random_character.CreateRandomCharacter()` → `character.commit_character.CommitCharacter(character)`。誕生は `start`、外見は `parameters` の初めの行(`start` は空)の `appearance`、説明(人物の芯)は `text` に書く。持たせるミームは `meme.draw_memes.DrawMemes(person=True)` で引き、`meme` と `principle`(行動原理)の列に書く(下の「人物が持つミーム」)。来歴の節目は、起きた時刻から始まる `histories` の行に一件ずつ書く(下の「人物の来歴」。サブキャラクターは世界の書き進めた所より後を書かない) |
 | 「この場所にランダムな人物を何人か作って」「全国家に人物を生成」 | `character.generate_characters.GenerateCharacters(location_ids, time, count=(2, 4), person=True, seed=None)`。場所ごとに `count` の範囲の人数を、時の流れの中で生む人物と同じ自動生成(`data_access_logic/flows/character.py`。性格・ミーム・来歴・名づけまで AI が決める)で作り、`time` の時点で生まれた歳にする。一人ごとに commit する。場所の種別ごとの人数の上限(下の「世界の広がりと制約」)に達した場所には、上限までしか足さない。作品の無い場所が混ざっていれば作る前に止まる。`person=False` で人物以外の対象を作る |
 | 「出来事を足して」                   | `event.create_random_event.CreateRandomEvent()` → `event.commit_event.CommitEvent(event)` |
 | 「この下書きから人物を AI に作らせて」 | `character.generate_character.GenerateCharacter(character=CharacterForm(...), time=None, seed=None, plot_text=None)`。欄の値(全部空でもよい)を核に、時の流れの中で生む人物と同じ自動生成(`generate_character`)で全欄を組み立て直して足す。名前・説明は核として渡し、性別・体格・口調・性格・種別・生年・没年・`main_character` は決まった値にする。`time`(現在の時刻)を省けば世界の最新の出来事の時刻。`plot_text` に登場させる話のプロットを渡せば、生年が決まっていなければ、その時刻・場所でその話の役どころ(下書きの説明)を果たせる年齢(0〜90歳。渡さなければ 0〜40歳)にする。説明・来歴には現在の時刻より後のこと(後年の姿・死)を書かず、没年は `main_character` を立てて渡したときだけ持たせる。`character` の `text` と `histories` の各行の説明は、人物像・役どころの下書きとして核にする。`character` に `id` を渡せば(GUI の詳細画面)、その人物の芯(`text`)が空のときに限り、決まっている名前・属性・出自を核に芯と来歴だけを書いて埋める(来歴の節目は今の行に足す。他の欄は変えない) |
@@ -146,7 +146,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この場所の来歴を足して」「〇年にこの町で起きたことを記録して」 | `location.update_location.UpdateLocation(LocationUpdateForm(id=…, histories=[...]))`。出来事ごとの行の配列をまるごと渡す(今の行は表の API の `location` の行の `histories`)。一行だけ足す・直すのは `AppendLocationHistory` / `UpdateLocationHistory`。下の「場所の芯と来歴」 |
 | 「この人物の〇歳からの名字・背丈・口調・性格を決めて」「結婚して名字が変わる」「口調を直して」 | 変わった時の行を一つ足すのは `character.append_parameter.AppendCharacterParameter(character_id, parameter)`、今ある行の口調などを直すのは `character.update_parameter.UpdateCharacterParameter(character_parameter_id, parameter)`(渡した欄だけ直す)、消すのは `character.delete_parameter.DeleteCharacterParameter(character_parameter_id)`。行の id は `ReadCharacter` の `parameters` の各行の `id`。下の「変わった時ごとのパラメータ」 |
 | 「この人物の来歴を足して」「この人物の説明の移り変わりを足して」「〇年からの立場を記録して」「時期の決まっていない構想を足して」 | `character.update_character.UpdateCharacter(CharacterUpdateForm(id=…, histories=[...]))`。出来事ごとの行の配列をまるごと渡す(今の配列は `ReadCharacter` の `histories` で読む。時刻を渡すとその時刻までの行だけになるので、書き足すときは時刻を渡さずに読む)。時期の決まっていない構想は `start` を空にした行に書く。一行だけ足す・直すのは `AppendCharacterHistory` / `UpdateCharacterHistory`。下の「人物の芯と来歴」 |
-| 「人物を直して」                     | `character.update_character.UpdateCharacter(character)`。名字・体格・口調・性格は `parameters` に、外見は `appearance`、芯は `text`、ミームは `meme`、行動原理は `principle`、筋書きは `plot` に、来歴(持ち物・記憶・隠し事は種別 `kind` を付けた行)は `histories` に、人物モードで動かしていないときの決まった居場所(詳細の場所・毎日の時間 `hour_from`〜`hour_to`・していること・期間)は `routines` に入れる(装いは種別「装い」のスキル)(渡さなければ触らない)。出自・居場所は `character.update_character_location.UpdateCharacterLocation(location)`、相関は `character.update_character_relation.UpdateCharacterRelation(relation)` |
+| 「人物を直して」                     | `character.update_character.UpdateCharacter(character)`。名字・外見・体格・口調・性格は `parameters` に、誕生・没年は `start`・`end`、芯は `text`、ミームは `meme`、行動原理は `principle`、筋書きは `plot` に、来歴(持ち物・記憶・隠し事は種別 `kind` を付けた行)は `histories` に、人物モードで動かしていないときの決まった居場所(詳細の場所・毎日の時間 `hour_from`〜`hour_to`・していること・期間)は `routines` に入れる(装いは種別「装い」のスキル)(渡さなければ触らない)。出自・居場所は `character.update_character_location.UpdateCharacterLocation(location)`、相関は `character.update_character_relation.UpdateCharacterRelation(relation)` |
 | 「場所を消して」                     | `location.delete_location.DeleteLocation(location_id)`                              |
 | 「出来事を直して」                   | `event.update_event.UpdateEvent(event)`。`id` 必須、渡した欄だけ直す。`character_ids` を渡すと当事者をその並びに置き換える(残る人物の行はそのまま)。一人ずつ足す・外すのは `LinkEventCharacters` / `UnlinkEventCharacters`(AI を回さない)。出来事は作品(章)に結ばない(見取り図は、章の話の期間に重なる出来事をすべて出す)。直したあと要約(`event_summary`)を作り直す |
 | 「出来事を消して」「出来事を作り直して」 | `event.delete_event.DeleteEvent(event_id, with_children=False)`。子の出来事が残っていれば止まる。`with_children=True` なら子孫の出来事もいっしょに消す。当事者・アイデアとの中間テーブルの行と要約も消す。出来事で人物の `histories` に積み足した行と、足したアイデアの候補は残るので、要らなければ `UpdateCharacter` / `DeleteIdea` で別に戻す |
@@ -175,7 +175,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この語を、この人物は知っている?」 | `character.read_known_ideas.ReadKnownIdeas(character_id, words, episode_id=None, time=None)`。人物役が手番の要求に出た語を引く。語ごとに、`ReadKnowledge` と同じ時刻・同じ範囲で知っているアイデアのうち、知っている呼び名が語と同じもの、無ければ語と重なる(語が呼び名の一部か、二字以上の呼び名が語の一部)ものの呼び名と受け止め方を返す。語がもう関係の終わった相手の名前(呼び名でしか知らない相手なら呼び名)に当たれば、その「昔の関係」も返す。本質の名前では当てない(人物の知らない名前で、知っている二つのアイデアが結びつく)。知らなければ空 |
 | 「初対面の相手の見た目を読ませて」 | `character.read_appearance.ReadAppearance(character_id, time)`。会った相手から見て分かること(種別・性別・背丈・体格・装い(その時刻に身に着けている物ごとに、物の名前・今の姿・いつから。下の「人物のスキルと来歴」)・外見)。名前と年齢は出さない(人物役・人物モードの「知っている人物」「目の前にいる人物」にも、本人以外の年齢は渡さない。見た目の歳は体格・外見に書く)。語り部が初対面の人物の状況の差分を書くときに使う |
 | 「話のセッションに手番を足して」「人物役の一手を待って」 | スキル `episode` の「手番を回す(セミオート)」と、スキル `interactive-episode`。手番の行は db に置かず、語り部と人物役が同じ機械で読み書きする手元のファイル(`episode_session/store.py` の `SessionStore`。`.cache/episode_session/e<話id>/`)に持ち、`tool.episode_session` のコマンド(`add`・`turn`・`answer`・`played`・`read`・`clear`、本文を書いたあとの `speech-check`、話を締める `close`・`apply`)で扱う。要求は `sense`(その人物にだけ見える・聞こえること)・`want`(プロットから来た行動・言う中身)・`range`(返す範囲)に分けて持ち、人物役には見出しを付けずに一続きの文で渡す。一手は `beats`(起きた順の行動・セリフ・内心)と狙いで持つ。セッションが終われば残さない。一手の入っていない一番古い人物の行が、いま動く番(その行が同時に動く組なら、組のまだ動いていない人物みな)。語りの行は手番に数えず、語りと手番の一手は見聞きする人物の次の番に届く。人物役が読む番の行(`turn`・`played`)には、年を抜いた今の時刻(「いま」。月日・時間帯・時で、「暦」は添えない)と、前の自分の番から一時間を超えて経っていれば、その隔たり(「前の番から」。「15時間」)が入る。一手は、見聞きする人物から見た名前(知り合い(`stage` が写す `ReadStage` の「知り合い」)なら名前か呼び名、知り合いでなければ手番の `seen_as` の見た目の呼び名。無ければ断る)で届く。db の入口は `read_knower_gaps.ReadKnowerGaps(episode_id)`(手番を回す前の確かめ。登場人物の来歴のうち、話の時刻までに起きた行で、ほかの登場人物の名前が出るのに、その人物が話の時刻に知る相手に入っていない行と、知らない人物)・`read_stage.ReadStage(episode_id)`(語り部が読む材料。プロット・時刻(と、人物役が「いま」で受け取るのと同じ時間帯。一日の長さが違う暦では時の数と昼夜がずれるので、時の数から昼夜を決めない)・場所・登場人物の表層(名前・年齢・性別・外見)・登場人物のだれとだれが知り合いか(関係の名前と人物 id の組だけ。もう終わった関係の組は「昔の関係」を付ける)・話の周りの出来事(人物・場所を問わず、話のあいだと話の前の新しい `constants.STAGE_EVENT_TEXT_COUNT` 件は本文で、それより前と話の後は要約(無ければ本文)で。同じ作品(章・外伝を含む)の前の話の時刻から次の話の時刻の手前までを、話の前・話のあいだ(時刻〜終わり、終わりが空ならその日のうち)・話の後に分け、それぞれ `constants.STAGE_EVENT_LIMIT` 件まで話に近いほうから)。人物の芯・来歴、関係の説明・来歴、設定、前の話・本文は入らない)・`add_ideas.AddIdeas(episode_id, ideas)`(語り部・話を書く Claude が、場面に出した新しい語(`IdeaDraft`)を話の場所・時刻でアイデアと照らし、当たらなければ候補として足す。種別は話の場所の世界にある分類から選ばせ、無ければ一覧を添えて断る。足した語 `added` と足さなかった語 `kept` の名前だけを返し、アイデアの本文は返さない)。場面ごとに本文を書き足すとき(スキル `interactive-episode`): `append_text.AppendText(episode_id, text)`(語り部が人物役の一手を起こした文を本文の終わりに書き足す)・`replace_text.ReplaceText(episode_id, old, new)`(語り部が本文のうち `old` の箇所を `new` に置き換える。プロットのように書かれた所を本文の文に起こし直す。`old` が本文にちょうど一度出なければ断る) |
-| 「この人物を本文用にそろえて」       | `character.read_character.ReadCharacter(character_id, time=None)`。体格・口調・性格は `time` の時点の値を上の段に出す(`time` を省くと生まれたときの値)。変わった時ごとの行は `parameters`。芯は `text`。来歴(`histories`)は `time` までに起きた行だけを古い順に出す(`time` を省くと、時期の決まっていない行も最後に含めてすべて) |
+| 「この人物を本文用にそろえて」       | `character.read_character.ReadCharacter(character_id, time=None)`。外見・体格・口調・性格は `time` の時点の値を上の段に出す(`time` を省くと生まれたときの値)。変わった時ごとの行は `parameters`。芯は `text`。来歴(`histories`)は `time` までに起きた行だけを古い順に出す(`time` を省くと、時期の決まっていない行も最後に含めてすべて) |
 | 「作品を作る」「筋書きを足して」     | `story.commit_story.CommitStory(story)`。筋書きは作品の `text` に書く        |
 | 「この作品の子に章・外伝を作って」   | `story.commit_story.CommitStory(StoryCreateForm(name=…, parent_story_id=<親の作品id>, …))`。付け替えは `UpdateStory(StoryUpdateForm(id=…, parent_story_id=…))`(自分か子孫の子にはできない。`None` を渡せば親から外す)。子の作品の話を書くときは、親をたどった作品の筋書き(`親の作品`)を渡す。前の話の範囲は下の「出来事の生成・話の材料」の「前の話は」の段落 |
 | 「作品を直して」「筋書きを直して」   | `story.update_story.UpdateStory(story)`                                      |
@@ -219,41 +219,38 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 筋書きのテーブルは無い。場所に掛かる筋書きは作品(`story`)の
 `text` に、人物に掛かる筋書きはその人物の `plot` に書く。
 
-**変わった時ごとのパラメータ**: 人物の名字(`family_name`)・体格(`sex` `height` `build`)・口調(`first_person` `second_person` `third_person` `tone` `dialect`)・
+**変わった時ごとのパラメータ**: 人物の名字(`family_name`)・外見(`appearance`)・体格(`sex` `height` `build`)・口調(`first_person` `second_person` `third_person` `tone` `dialect`)・
 性格(15 軸。無/低/並/高/必)は、`character_parameter` テーブルに、値の変わった時ごとの行で持つ。入口では人物の
 `parameters` に配列で並ぶ(id と character_id は出さない。行は配列の並びで決まり、並びを変えなければ id も変わらない)。
 
 ```json
 "parameters": [
-  {"start": "1585", "height": 140.0, "tone": "負けず嫌いで声が大きい", "sincerity": "並", ...},
-  {"start": "1600", "height": 175.0, "tone": null, ...}
+  {"start": null, "height": 140.0, "appearance": "黒い癖毛に、煤けた頬。", "tone": "負けず嫌いで声が大きい", "sincerity": "並", ...},
+  {"start": "1600", "height": 175.0, "appearance": null, "tone": null, ...}
 ]
 ```
 
-- 行は終わり(`end`)を持たず、`start` から先ずっと効く。`start` が空なら初めから効く
+- 行は終わり(`end`)を持たず、`start` から先ずっと効く。初めの行の `start` は空(初めから)にし、後の行の `start` は変わった時にする
 - 空の欄は「この行では決めない」。ある時刻の値は、その時刻までに始まった行を、始まりの古い順に重ねて決める
   (後に始まる行、同じなら後の行が勝つ)。どの行も決めていない性格の軸は「並」。値を変えたいときは、変わった時を `start` にした行を足す
-- 時刻を渡さずに引くと、始まりの無い行と一番早く始まる行(生まれたときの値)だけを重ねる
-- 人物の誕生(`start`)は専用の列を持たず、この `parameters` の一番早く始まる行の `start` で表す。死亡(没年)は人物の `end` 列に持つ。
-  `CommitCharacter` / `UpdateCharacter` へは人物の欄としてトップレベルの `start` / `end` を渡せばよく、`start` は入口が該当する行へ書き込む。
-  読み出し(`ReadCharacter` など)も人物の `start` / `end` としてそのまま出る。死んでいない人物・対象では `end` を空にする
+- 時刻を渡さずに引くと、生まれたときの値(始まりの無い行と、誕生までに始まった行)になる
+- 誕生と没年は人物の `start` / `end` 列に持ち、行の `start` では表さない(年齢・生存はこの二つの列で見る)。死んでいない人物・対象では `end` を空にする
 - 出来事の生成(`GenerateEvent`)は、出来事の時刻の値を使う。人物の自動生成・`CreateRandomCharacter` は一行だけを作る
 - `CommitCharacter` / `UpdateCharacter` は `parameters` を受け取る。`UpdateCharacter` に渡すと配列をまるごと置き換える(画面が表ごと送る形)。行を一つ足す・直す・消すのは `AppendCharacterParameter` / `UpdateCharacterParameter` / `DeleteCharacterParameter`
-- 体格(`build`)は体つきだけを書く。身なり・持ち物・武器・傷・印はパラメータに持たず(変わるたびに行が増える)、来歴に種別を付けた行で書く(下の「人物の本文と来歴」)
-- 体格は、見た人にそのまま知れる今の見た目として渡る(初対面の相手の `ReadAppearance`、関係のある人物の知ることのできるデータ、語り部の材料 `stage`)
+- 体格(`build`)は体つきだけを、外見(`appearance`)は顔立ち・髪・目・肌を書く。身なり・持ち物・武器・傷・印はパラメータに持たず(変わるたびに行が増える)、種別「装い」のスキルで持つ(下の「人物のスキルと来歴」)
+- 体格と外見は、見た人にそのまま知れる今の見た目として渡る(初対面の相手の `ReadAppearance`、関係のある人物の知ることのできるデータ、語り部の材料 `stage`)
 - `name` は名字を含めない名だけを持つ。名字は `family_name` に分け、結婚・養子・家の取り立てなどで変わるなら、
   変わった時点からの行を足す。名字を持たない身分なら空。`CreateRandomCharacter` の下書きでは空なので、
   出自・身分・土地柄から決めて入れる(時の流れの中で生む人物は、名づけのときに AI が決める)
 
-**人物の本文と来歴(appearance・text・meme・principle・plot / character_history)**: 人物の本文は列に分けて持つ。
-外見(`appearance`。見て分かること)、芯(`text`。経歴・立場・性格の説明)、ミーム(`meme`)、行動原理(`principle`)、
+**人物の本文と来歴(text・meme・principle・plot / character_history)**: 人物の本文は列に分けて持つ。
+芯(`text`。経歴・立場・性格の説明)、ミーム(`meme`)、行動原理(`principle`)、
 筋書き(`plot`。その人物について進めたい先の筋)。どれも時期を限らない説明で、話・出来事・人物の生成の材料にはいつも渡る。時が進むにつれて起きたこと・変わった立場・境遇などの来歴は、
 `character_history` テーブルに起きた出来事ごとの行(`start` / `description`)で積む。入口では人物の
 `histories` に配列で並ぶ(行の id は出し、character_id は出さない)。渡した行は、id があればその id の今ある行に、無ければ並びではなく始まり(`start`)で今ある行と対応させる。始まりの同じ行(時期未定の行どうしなど)は並びの順に対応させる(`db/child_lists.py` の `replaced_histories`)。スキルの来歴も同じ。
 アイデアの履歴(`idea_history`)と同じく子の配列 `histories` で持ち、GUI の見た目も揃えている。
 
 ```json
-"appearance": "煤けた腕の太い男。…",
 "text": "村の鍛冶屋。…",
 "meme": "- 古表: …",
 "principle": "…",
@@ -276,7 +273,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 - 行は出来事ごとに分ける。時期の違う出来事を一つの行にまとめない(同じ年でも、後の出来事が前の時刻の話に漏れ、知る相手も分けられなくなる)
 - `description` は必須。来歴の節目は起きた時刻を `start` にした行に書き、芯は `text` に書く(来歴の行に芯を書かない)
 - 口調・話し方は芯にも来歴にも書かず、パラメータの `tone`(訛りは `dialect`)に、変わった時ごとの行で書く。`tone` は話し方の表面(語尾・言葉づかいの硬さ・相手を限らない人の呼び方・言い回しの癖)だけにし、何を言うか・場面でどう振る舞うかは癖・思い込み(`character_nuance`)に書く。例は語尾・言い回しの断片だけにし、中身を持つ一文(「気にしなくていいんだよ？」)を書かない(人物役がその中身どおりに振る舞ってしまう)
-- 話・出来事・人物の生成に渡す材料は、本文の列(外見・人物像・ミーム・行動原理・筋書き)と、その時刻までに起きて終わっていない行(`start` <= 時刻 < `end`)だけを古い順に並べた来歴
+- 話・出来事・人物の生成に渡す材料は、本文の列(人物像・ミーム・行動原理・筋書き)と、その時刻までに起きて終わっていない行(`start` <= 時刻 < `end`)だけを古い順に並べた来歴
   (`data_access_logic/character/histories.py` の `histories_at`)。先の時刻から始まる行や時期の決まっていない行を書き足しても、それより前の話・出来事には効かない
 - 来歴を書き足すときは、既にある行を書き換えず、起きた時刻を `start` にした行を足す(持ち物などの行が終わったときに `end` を入れるのは除く)
   (一行だけ足すのは `AppendCharacterHistory`、一行だけ直すのは `UpdateCharacterHistory`。`UpdateCharacter` は配列をまるごと置き換えるので、使うなら時刻を渡さない `ReadCharacter` で今の行をすべて読み、足した配列を渡す)

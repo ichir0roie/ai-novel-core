@@ -39,9 +39,8 @@ def _ref(row: Base, via: str) -> LinkedRow:
 
 def _texts(table: SearchedTable, row: Base) -> list[str]:
     texts = [getattr(row, column) or "" for column in table.columns]
-    if table.histories is not None:
-        name, columns = table.histories
-        texts += [getattr(history, column) or "" for history in getattr(row, name) for column in columns]
+    for name, columns in table.children:
+        texts += [getattr(child, column) or "" for child in getattr(row, name) for column in columns]
     return texts
 
 

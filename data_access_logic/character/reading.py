@@ -25,11 +25,10 @@ class LocationAt(Material):
 
 
 class CharacterSheet(Material):
-    """人物の列に、ある時刻の名字・体格・口調・性格(`parameters_at`)を同じ段に並べて出す。"""
+    """人物の列に、ある時刻の名字・外見・体格・口調・性格(`parameters_at`)を同じ段に並べて出す。"""
 
     character: CharacterHead
     parameters_at: CharacterParameterValues
-    appearance: str | None = None
     # 人物の芯(経歴・立場・性格の説明)
     text: str | None = None
     meme: str | None = None
@@ -66,11 +65,13 @@ def character_sheet(s: Session, character_id: int, until: Stamp | str | None = N
     if character is None:
         raise UnknownRecordError(f"id={character_id} の character が見つからない")
     time = common_query.span(until)[1] if until is not None else None
+    parameters = parameters_at(character, time)
+    if not text:
+        parameters.appearance = None
 
     return CharacterSheet(
         character=CharacterHead.model_validate(character),
-        parameters_at=parameters_at(character, time),
-        appearance=character.appearance if text else None,
+        parameters_at=parameters,
         text=character.text if text else None,
         meme=character.meme if text else None,
         principle=character.principle if text else None,

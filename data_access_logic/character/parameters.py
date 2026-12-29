@@ -1,4 +1,4 @@
-"""人物の名字・体格・口調・性格は、変わった時ごとの行(`character_parameter`)を重ねて決める。"""
+"""人物の名字・外見・体格・口調・性格は、変わった時ごとの行(`character_parameter`)を重ねて決める。"""
 
 from pydantic import BaseModel
 
@@ -22,15 +22,18 @@ def overlay(values: CharacterParameterValues, row: BaseModel) -> None:
 
 def parameters_at(character: Character, time: Stamp | None) -> CharacterParameterValues:
     """時刻までに始まった行を、始まりの古い順に重ねる。どの行も決めていない性格の軸は「並」。
-    時刻が空なら、始まりの無い行と一番早く始まる行(誕生の行)だけ、つまり生まれたときの値。"""
-    if time is None:
-        born = character.start
-        selected = [row for row in character.parameters if row.start is None or row.start == born]
-    else:
-        selected = [row for row in character.parameters if row.covers(time)]
+    時刻が空なら生まれたときの値(生まれの分からない人物と、生まれより後の行しか無い人物は、一番早い行の値)。"""
+    rows = sorted(character.parameters, key=_order)
+    at = time if time is not None else character.start
+    selected = [row for row in rows if row.start is None or at is not None and row.covers(at)]
+    if time is None and not selected:
+        selected = rows[:1]
     values = CharacterParameterValues()
-    for row in sorted(selected, key=_order):
+    for row in selected:
         overlay(values, CharacterParameterRow.model_validate(row))
+    if values.appearance is None:
+        # 行に写し終わるまでは、前の置き場(人物の列)から読む
+        values.appearance = character.appearance
     return values
 
 

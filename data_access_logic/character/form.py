@@ -13,12 +13,13 @@ from db.schema import CHARACTER_KIND_PERSON, NuanceKind, PersonalityLevel
 
 
 class CharacterParameterForm(Draft):
-    """決まっている性別・体格・口調・性格など。空の欄は、人物の生成で AI がミームと人物像から決める。"""
+    """決まっている性別・外見・体格・口調・性格など。空の欄は、人物の生成で AI がミームと人物像から決める。"""
 
     family_name: str | None = None
     sex: str | None = None
     height: float | None = None
     build: str | None = None
+    appearance: str | None = None
     first_person: str | None = None
     second_person: str | None = None
     third_person: str | None = None
@@ -72,7 +73,6 @@ class CharacterCreateForm(Form):
     name: str | None = None
     reading: str | None = None
     text: str | None = None
-    appearance: str | None = None
     meme: str | None = None
     principle: str | None = None
     plot: str | None = None
@@ -95,7 +95,6 @@ class CharacterUpdateForm(Form):
     name: str | None = None
     reading: str | None = None
     text: str | None = None
-    appearance: str | None = None
     meme: str | None = None
     principle: str | None = None
     plot: str | None = None
@@ -275,7 +274,7 @@ class CharacterSkillHistoryChange(Form):
 
 
 class CharacterParameterChange(CharacterParameterFields):
-    """性別・体格・口調・性格などの期間ごとの行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
+    """性別・外見・体格・口調・性格などの期間ごとの行一つの直し。渡した欄だけを直す(空にする欄は null を渡す)。"""
 
 
 class CharacterRoutineChange(Form):

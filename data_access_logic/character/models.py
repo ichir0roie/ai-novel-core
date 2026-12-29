@@ -23,7 +23,6 @@ class CharacterBase(Material):
 class CharacterWholeBase(CharacterBase):
     """知る相手に関わらず渡す、本文のすべての列。"""
 
-    appearance: str | None = None
     meme: str | None = None
     principle: str | None = None
     plot: str | None = None
@@ -40,6 +39,7 @@ class CharacterParameterValues(Material):
     sex: str | None = None
     height: float | None = None
     build: str | None = None
+    appearance: str | None = None
     first_person: str | None = None
     second_person: str | None = None
     third_person: str | None = None
@@ -240,7 +240,7 @@ def _sheet(character: CharacterWholeBase, at: CharacterAt) -> dict[str, Any]:
         "口調": parameters.tone,
         "方言": parameters.dialect,
         "体格": parameters.build,
-        "外見": character.appearance,
+        "外見": parameters.appearance,
         "人物像": character.text,
         "ミーム": character.meme,
         "行動原理": character.principle,

@@ -50,7 +50,7 @@ def long_day() -> Iterator[LongDay]:
         s.flush()
         character = Character(
             name="テスト長日の娘", kind="人物", story_id=story.id, custom_stamp_id=record["id"],
-            parameters=[CharacterParameter(start="1570/02/31", sex="女")],
+            start="1570/02/31", parameters=[CharacterParameter(sex="女")],
             locations=[CharacterLocation(location_id=town.id, start="1570/02/31")])
         s.add(character)
         s.flush()

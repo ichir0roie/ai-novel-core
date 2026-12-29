@@ -23,6 +23,7 @@ class CharacterParameterFields(Form):
     sex: str | None = None
     height: float | None = None
     build: str | None = None
+    appearance: str | None = None
     first_person: str | None = None
     second_person: str | None = None
     third_person: str | None = None
@@ -113,7 +114,7 @@ class CharacterHead(Material):
     story_id: int | None = None
     # この行と子の行の時刻を数える暦
     custom_stamp_id: int | None = None
-    # 誕生は列を持たず、parameters の一番早く始まる行の start(`Character.start`)
+    # 誕生
     start: Timestamp | None = None
     # 没年
     end: Timestamp | None = None
@@ -123,7 +124,6 @@ class CharacterHead(Material):
 
 class CharacterRecord(CharacterHead):
     routines: list[CharacterRoutineRow] = []
-    appearance: str | None = None
     # 人物の芯(経歴・立場・性格の説明)
     text: str | None = None
     meme: str | None = None

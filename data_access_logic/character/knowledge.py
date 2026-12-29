@@ -253,7 +253,6 @@ class AppearanceSerialized(Material):
     parameters: CharacterParameterValues
     # その時刻に身に着けている物(身に着けた順)
     outfit: list[WornItem] = []
-    appearance: str | None = None
     # 見た時刻と、隔たりを数える暦(組み立てたときの文脈の暦。dump するときの文脈に左右されない)
     time: Stamp
     calendar: Calendar | None = Field(default_factory=active_calendar)
@@ -266,7 +265,7 @@ class AppearanceSerialized(Material):
                 "装い": [{"物": item.name, "姿": item.description,
                           "いつから": None if item.start is None else sense.ago(item.start, self.time)}
                          for item in self.outfit],
-                "外見": self.appearance}
+                "外見": parameters.appearance}
 
 
 def appearance_of(s: Session, character: Character, time: Stamp,
@@ -275,7 +274,7 @@ def appearance_of(s: Session, character: Character, time: Stamp,
     outfit = [WornItem(name=skill.name, description=rows[-1].description, start=skills.worn_since(skill, rows))
               for skill, rows in skills.worn_at(s, character, time, owned)]
     return AppearanceSerialized(kind=character.kind, parameters=parameters_at(character, time), outfit=outfit,
-                                appearance=character.appearance, time=time)
+                                time=time)
 
 
 class KnownSelf(Material):

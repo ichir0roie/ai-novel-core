@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field
 
 from factory.random import reseed_random
 
-from db.schema import CHARACTER_KIND_PERSON, engine
+from db.schema import CHARACTER_KIND_PERSON, CharacterParameter, engine
 from db.stamp import Stamp
 from randomizer import mock_factories
 
@@ -153,7 +153,8 @@ def build_day_world(spec: WorldSpec) -> DayWorld:
             character = mock_factories.CharacterFactory(
                 name=person.name, kind=CHARACTER_KIND_PERSON, main_character=False, text=person.text,
                 start=_born(date, person.age), end=None)
-            row = character.parameters[0]
+            row = CharacterParameter()
+            character.parameters.append(row)
             for key in ("sex", "first_person", "tone", "proactivity", "appetite", "sleep_drive", "libido"):
                 setattr(row, key, getattr(person, key))
             row.second_person, row.third_person, row.dialect = "あんた", "あの人", "標準語"

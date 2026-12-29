@@ -332,8 +332,9 @@ def save_character(s: Session, creation: CharacterCreation) -> Character:
         principle=creation.writing.principle,
         main_character=creation.main_character,
         end=creation.end,
-        # 生まれた時点で決める値なので、誕生から効く一行だけを持つ
-        parameters=[parameter_row(creation.parameters, creation.birth)],
+        start=creation.birth,
+        # 生まれた時点で決める値なので、初めから効く一行だけを持つ
+        parameters=[parameter_row(creation.parameters, None)],
     )
     record.histories = replaced_histories([], creation.writing.histories, CharacterHistory, owner=record)
     s.add(record)
@@ -358,7 +359,7 @@ def completion_target(s: Session, character_id: int) -> CompletionTarget:
     person = record.kind == CHARACTER_KIND_PERSON
     # 芯のほかに埋まっている列は、核として渡す(ミーム・行動原理は引き直さずにそのまま残す)
     written = [f"{label}: {value.strip()}" for label, value in (
-        ("外見", record.appearance), ("ミーム", record.meme), ("行動原理", record.principle), ("筋書き", record.plot))
+        ("ミーム", record.meme), ("行動原理", record.principle), ("筋書き", record.plot))
         if value and value.strip()]
     return CompletionTarget(
         name=record.name, kind=record.kind, time=time, person=person,
@@ -373,7 +374,7 @@ def completion_target(s: Session, character_id: int) -> CompletionTarget:
 def completion_content(
     ai: AIClient, rng: random.Random, target: CompletionTarget, sources: BirthSources,
 ) -> tuple[CharacterBirthMaterialSerialized, PersonContentDraft | NonPersonContentDraft]:
-    """決まっている名前・属性・出自と、埋まっている外見・ミーム・行動原理・筋書きを核に、説明と来歴だけを AI に書かせる。"""
+    """決まっている名前・属性(外見も)・出自と、埋まっているミーム・行動原理・筋書きを核に、説明と来歴だけを AI に書かせる。"""
     material = _birth_material(
         ai, rng, sources, target.time, target.person,
         None if target.parameters is None else CharacterParameterForm.model_validate(target.parameters, from_attributes=True),

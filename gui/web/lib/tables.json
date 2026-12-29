@@ -581,6 +581,20 @@
           "comment": "メインキャラクターか。出来事・筋書きのランダム生成は、この列が false(サブキャラクター)の人物・対象だけを対象にする"
         },
         {
+          "key": "start",
+          "type": "stamp",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "誕生。空なら分からない"
+        },
+        {
           "key": "end",
           "type": "stamp",
           "nullable": true,
@@ -607,20 +621,6 @@
           "readonly": false,
           "create_only": true,
           "comment": "足すときの出自。CharacterLocation の一番古い行になる"
-        },
-        {
-          "key": "appearance",
-          "type": "string",
-          "nullable": true,
-          "required": false,
-          "section": true,
-          "markdown": true,
-          "choices": null,
-          "default": null,
-          "references": null,
-          "readonly": false,
-          "create_only": false,
-          "comment": "外見。見て分かること(顔立ち・体つき・身なり・目に見える持ち物)"
         },
         {
           "key": "text",
@@ -753,6 +753,20 @@
               "readonly": false,
               "create_only": false,
               "comment": "体格"
+            },
+            {
+              "key": "appearance",
+              "type": "string",
+              "nullable": true,
+              "required": false,
+              "section": false,
+              "markdown": true,
+              "choices": null,
+              "default": null,
+              "references": null,
+              "readonly": false,
+              "create_only": false,
+              "comment": "外見。見て分かること(顔立ち・髪・目・肌)。体つきは build に、身に着けている物は装いのスキルに書く"
             },
             {
               "key": "first_person",
@@ -1205,7 +1219,7 @@
               "comment": "性欲。人物モードで、人と触れ合いたい欲の増え方"
             }
           ],
-          "comment": "名字・体格・口調・性格を、変わった時ごとに一行で持つ。行は start から先ずっと効き、後に始まる行が上書きする。一番早く始まる行の start が誕生",
+          "comment": "名字・外見・体格・口調・性格を、変わった時ごとに一行で持つ。行は start から先ずっと効き、後に始まる行が上書きする。初めの行は start を空にする",
           "display": "periodic",
           "knowers": false
         },
