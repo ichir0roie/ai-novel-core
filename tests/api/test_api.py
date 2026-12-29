@@ -269,6 +269,11 @@ def test_chapter_groups(client):
                    # 章の前に切れた線は使わない
                    SocialGroupTie(social_group_1_id=lonely.id, social_group_2_id=org.id, relation="昔の取引",
                                   end="1199/01/01")])
+        # 章にじかに置いた群れは、章の人物も線も無くても出す。章の前になくなった群れは出さない
+        own, gone = (SocialGroup(name=name, kind="組", story_id=chapter.id, text="", end=end)
+                     for name, end in (("章だけの組", None), ("昔の組", "1199/01/01")))
+        s.add_all([own, gone])
+        s.flush()
         # 章の人物がじかにいなくても、上の群れは木の頭として出す
         org.parents = [SocialGroupParent(parent_social_group_id=league.id)]
 
@@ -292,7 +297,7 @@ def test_chapter_groups(client):
         ids = {"chapter": chapter.id, "other": other.id, "org": org.id, "head": head.id, "arm": arm.id,
                "rookie": rookie.id, "outsider": outsider.id, "absent": absent.id,
                "branch": branch.id, "league": league.id, "elder": elder.id, "rival": rival.id, "watch": watch.id,
-               "patron": patron.id, "lonely": lonely.id}
+               "patron": patron.id, "lonely": lonely.id, "own": own.id}
 
     response = client.get("/api/chapter_groups", params={"story_id": ids["chapter"]})
 
@@ -307,7 +312,7 @@ def test_chapter_groups(client):
         ids["org"]: {ids["head"]: "頭", ids["rookie"]: "下っ端", ids["absent"]: "帳の頭"},
         ids["branch"]: {ids["arm"]: "頭"},
         ids["league"]: {ids["elder"]: "長"},
-        ids["rival"]: {}, ids["watch"]: {}, ids["patron"]: {}}
+        ids["rival"]: {}, ids["watch"]: {}, ids["patron"]: {}, ids["own"]: {}}
     related = {group["group_id"]: group["related"] for group in body["groups"]}
     assert {group_id for group_id, flag in related.items() if flag} == {ids["rival"], ids["watch"], ids["patron"]}
     ties = {group["group_id"]: [{key: value for key, value in tie.items() if key != "tie_id"} for tie in group["ties"]]
