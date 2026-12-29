@@ -69,7 +69,7 @@ description: 話のプロット(`plot_text`)から、作品に話(episode)の本
 - `ReadEpisodeBrief`: `書き方`・`作品`・`この話`・`この場所の直近の出来事(古い順)`・`この話に結んだ出来事`(`出来事id`・`使い方`・`名前`・`時刻`・`終わり`・`場所`・`本文`)
   - `この話` の中は `話id`・`プロットid`・`題`・`時刻`・`終わり`・`場所(広い順)`・`登場人物`・`名前だけ出る人物`・`設定`・`上位のプロット(早い順)`(話のプロットの先祖。`プロットid`・`名前`・`時刻`・`終わり`・`筋`)・`プロット`・`今の本文`
 - `ReadEpisodeTexts`: 列名の英語(`id`・`plot_id`・`title`・`main_text` など)の配列
-- `tool.episode_session read` の行: `id`・`kind`(`人物`・`語り`)・`character`(人物の名前。人物の行だけ)・`time`・`witnesses`(見聞きする人物の id)・`text`(語りの行の語り)・`request`(人物役に渡した要求の文)・`simultaneous`・`answer`(一手。`beats`(起きた順の `{type: action・speech・thought, value}`)・`aim`・`verdicts`(`want` ごとの答え))。空の欄は出ない(一手の無い人物の行は、まだ埋まっていない手番)
+- `tool.episode_session read` の行: `id`・`kind`(`人物`・`語り`)・`character`(人物の名前。人物の行だけ)・`time`・`witnesses`(見聞きする人物の id)・`text`(語りの行の語り)・`request`(人物役に渡した要求の文)・`simultaneous`・`answer`(一手。`beats`(起きた順の `{type: action・speech・thought, value}`)・`aim`・`verdicts`(`want` ごとの答え))。空の欄は出ない(一手の無い人物の行は、まだ埋まっていない手番)。長い結果は行の配列でなく `{"file": …}` だけが返るので、`jq`・python にはそのファイルを渡す
 
 ## 流れ
 

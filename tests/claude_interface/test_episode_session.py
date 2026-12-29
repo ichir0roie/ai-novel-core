@@ -1327,11 +1327,6 @@ def test_a_move_aimed_at_someone_passes_the_turn_to_them():
     [stranger_turn] = session.add({"witness_ids": [TARO, HANAKO], "turns": [
         {"character_id": STRANGER, "range": "見ている", "seen_as": "背の高い女"}]})
     session.answer(taro_turn.id, [{"type": "action", "value": "会釈する"}], None)
-    # 名指した相手が、その場で見聞きしている相手の呼び名に無ければ断り、一手は入らない
-    with pytest.raises(ValueError, match="使える名前: 若い男・語り部"):
-        session.answer(stranger_turn.id, [{"type": "speech", "value": "どうも"}], None, to="花子")
-    assert session.load().records[-1].answer is None
-
     # 一手を向けた相手の番の行が足され、見聞きする人物は一手を入れた人物とその場の人物になる
     _, reply = session.answer(stranger_turn.id, [{"type": "speech", "value": "どうも"}], None, to="若い男")
     taro_next = session.load().records[-1]
@@ -1344,6 +1339,29 @@ def test_a_move_aimed_at_someone_passes_the_turn_to_them():
     _, reply = session.answer(taro_next.id, [{"type": "action", "value": "うなずく"}], None, to="語り部")
     assert reply == f"終わった {taro_next.id}: うなずく → 語り部"
     assert session.load().records[-1].id == taro_next.id
+
+
+def test_a_move_aimed_at_an_unknown_name_returns_to_the_narrator():
+    session = _staged()
+    # 語りにだけ出た初対面の相手は、まだ呼び名が決まっていない
+    [_, turn] = session.add({"narration": "背の高い女が立っている", "witness_ids": [STRANGER], "turns": [
+        {"character_id": TARO, "range": "声をかける", "seen_as": "若い男"}]})
+
+    record, reply = session.answer(turn.id, [{"type": "speech", "value": "おい"}], None, to="背の高い女")
+
+    assert record.answer is not None
+    assert reply == f"終わった {turn.id}: 「おい」 → 語り部"
+    assert session.load().records[-1].id == turn.id
+
+
+def test_narration_reaches_an_actor_who_is_alone():
+    session = _staged()
+    with pytest.raises(ValueError, match="witness_ids"):
+        session.add({"narration": "鐘が鳴った", "witness_ids": [], "time": "1200/04/01 12:30", "turns": []})
+
+    session.add({"narration": "鐘が鳴った", "witness_ids": [], "turns": [{"character_id": TARO, "range": "一手"}]})
+
+    assert session.turn(TARO)["record"]["seen"] == ["鐘が鳴った"]
 
 
 def test_a_simultaneous_move_returns_to_the_narrator_even_when_answered_last():

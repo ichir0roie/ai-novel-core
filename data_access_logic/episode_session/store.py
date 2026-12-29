@@ -224,7 +224,8 @@ class SessionStore:
             raise ValueError("narration が空")
         if not turns and narration is None and not value.get("introduce"):
             raise ValueError("turns か narration のどちらかが要る")
-        if narration is not None and not witness_ids:
+        # 語りは手番の人物にも届くので、一人きりの場面は手番に [] を添えればよい
+        if narration is not None and not witness_ids and (witness_ids is None or not turns):
             raise ValueError("narration には、見聞きする人物(witness_ids)が要る")
         if narration is not None and not turns and time is None:
             raise ValueError("手番を足さずに語りだけを足すときは、語りの時刻(time)が要る")
@@ -298,7 +299,7 @@ class SessionStore:
         """人物役が、自分の番の要求の行に一手を入れる。入れた一手と、語り部に返す一行(`終わった <id>: …`)を返す。
 
         `to` は一手を向けた相手の、人物役から見た呼び名(`seen` に出る名前)。その場にいる相手なら、その相手の番の行を足し、
-        返す一行に `→ 番: <名前>(行 <id>)` を添える。省くか `語り部` なら `→ 語り部` を添え、次は語り部が組む。"""
+        返す一行に `→ 番: <名前>(行 <id>)` を添える。省くか `語り部`、または引けない呼び名なら `→ 語り部` を添え、次は語り部が組む。"""
         session = self.load()
         record = next((record for record in session.records if record.id == record_id), None)
         if record is None:
@@ -505,8 +506,9 @@ def _reply(record: Record, passed: str | None = None) -> str:
     return f"終わった {record.id}: {record.answer.shown()} → {'番: ' + passed if passed else NARRATOR}"
 
 
-def _addressee(session: SessionState, record: Record, to: str) -> int:
-    """人物役が名指した相手の人物 id。その場で見聞きしている相手の、人物役から見た呼び名で引く。"""
+def _addressee(session: SessionState, record: Record, to: str) -> int | None:
+    """人物役が名指した相手の人物 id。その場で見聞きしている相手の、人物役から見た呼び名で引く。
+    語りにだけ出た初対面の相手などは引けないので、断らずに None を返す(番は語り部に戻る)。"""
     me = record.character_id
     assert me is not None
     known = {}
@@ -514,10 +516,7 @@ def _addressee(session: SessionState, record: Record, to: str) -> int:
         for name in (session.names.get(_key(me, other)), _last_shown_as(session, other, me)):
             if name:
                 known[name] = other
-    if to not in known:
-        names = "・".join([*known, NARRATOR])
-        raise ValueError(f"--to の「{to}」は、この場で見聞きしている相手の呼び名に無い。使える名前: {names}")
-    return known[to]
+    return known.get(to)
 
 
 def _last_shown_as(session: SessionState, actor_id: int, witness_id: int) -> str | None:
