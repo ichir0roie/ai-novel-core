@@ -8,6 +8,7 @@ from typing import Any
 import hashlib
 import os
 from datetime import datetime
+from time import monotonic, sleep
 from urllib.parse import quote
 
 from sqlalchemy import (
@@ -2078,6 +2079,8 @@ DATABASE_IAM_AUTH = os.environ.get("DEM_DATABASE_IAM_AUTH") == "1"
 # 手元の転送(127.0.0.1)越しに IAM 認証で繋ぐとき、トークンは RDS の本来のエンドポイントに宛てて作る。その在りかの SSM パラメータ
 _RDS_ENDPOINT_PARAMETERS = ("/novel/db/endpoint", "/novel/db/port")
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+# 手元の転送は 1 時間ごとに切れ、張り直すあいだの数秒は接続を断る。繋ぐのをこの秒数まで待つ
+_TUNNEL_WAIT_SECONDS = 15
 
 
 # `seed_master_rows` が行を入れる表。作ったばかりの db でも行があるので、db が空かを見るときは数えない
@@ -2141,6 +2144,21 @@ def _use_iam_auth_token(engine) -> None:
         request = AWSRequest(method="GET", url=f"https://{host}:{port}/?Action=connect&DBUser={quote(cparams['user'])}")
         SigV4QueryAuth(aws.get_credentials().get_frozen_credentials(), "rds-db", region, expires=900).add_auth(request)
         cparams["password"] = str(request.url).removeprefix("https://")
+        if cparams["host"] in _LOOPBACK_HOSTS:
+            return _connect_through_tunnel(lambda: dialect.connect(*cargs, **cparams), dialect.loaded_dbapi.OperationalError)
+        return None
+
+
+def _connect_through_tunnel(connect, refused: type[Exception], wait_seconds: float = _TUNNEL_WAIT_SECONDS):
+    deadline = monotonic() + wait_seconds
+    while True:
+        try:
+            return connect()
+        except refused as error:
+            # パスワード違いなど、待っても直らない失敗はすぐ返す
+            if "refused" not in str(error).lower() or monotonic() >= deadline:
+                raise
+        sleep(0.5)
 
 
 def _no_database(*args, **kwargs):

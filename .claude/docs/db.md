@@ -1,7 +1,7 @@
 # 手元からの db(`CLAUDE_CODE_REMOTE` が `true` でない)
 
 - db は AWS の RDS(PostgreSQL + PostGIS)ただ一つ。ここは手元で db に直に繋ぐときの決まり
-- ローカル版(`.env` に `NOVEL_MODE=local`)は、下の「手元からの道」「マイグレーションの確認」の代わりに `.docs/local.md` を読む
+- ローカル版(見分け方は `CLAUDE.md` の「作業する場所」)は、下の「手元からの道」「マイグレーションの確認」の代わりに `.docs/local.md` を読む
 - web のセッションは db に繋がない。代わりに `.claude/docs/web-db.md` を読む
 - テスト・デバッグ・動作確認ではこの道を使わない(`CLAUDE.md` の「デバッグ・テストの db」)
 - ユーザは `gui/` の GUI(FastAPI + Next.js。起動は `gui/readme.md`、ページは `/tables/<table>/<id>`)で見て直す
@@ -18,7 +18,7 @@ SessionStart フックが踏み台越しの転送(`tool.aws.rds --serve`、127.0
 
 - `novel_app` は行の読み書き(DML)だけができる。表を作る・変える(DDL)ことはできない
 - `connection refused` は、転送がまだ張れていない(踏み台が止まっていれば起こすのに 1 分ほどかかる)か、落ちている。`.cache/rds-tunnel.log` を見て、無ければ `.venv/bin/python -m tool.aws.rds --serve` を `run_in_background` で起こす
-- 転送は EC2 Instance Connect Endpoint の都合で 1 時間ごとに切れ、`--serve` が張り直す。その間に落ちた処理はやり直す
+- 転送は EC2 Instance Connect Endpoint の都合で 1 時間ごとに切れ、`--serve` が数秒で張り直す。その間に新しく繋ぐ処理は待たされるだけで済むが、切れたときに流れていた処理は落ちるのでやり直す
 - ユーザに頼まれたときだけ `pkill -f '[t]ool.aws.rds --serve'` で止める(自分で起こした踏み台も止まる)
 
 ## 読み書きの決まり
@@ -48,6 +48,16 @@ print(json.dumps(interface.call(interface.entrance_class('<入口の id>'), {<�
 - 本文・プロットのような長い文字列は、Write でスクラッチパッドのファイルに置き、引数の中で `Path('<scratchpad>/<名>.txt').read_text(encoding='utf-8')` と読む
 
 ## 行を引く
+
+- 素の SQL を書く前に、使う表の列を次で確かめる(親の列の名は `parent_story_id`・`parent_idea_id`・`parent_id` のように表ごとに違い、推測で書くと `UndefinedColumn` で落ちる)。db には繋がない:
+
+```
+.venv/bin/python -c "
+from db.schema import Base
+for name, table in Base.metadata.tables.items():
+    print(name, *table.columns.keys())
+" | grep -E '^(story|plot|plot_link|episode) '
+```
 
 - id を名前から引く: `select id, name from <表> where name like '%<名>%'`(`<表>` は `story` / `character` / `location`)
 - 作品の話の並び: `select e.id, p.name as title, p.start, e.letters from episode e join plot p on p.id = e.plot_id where p.story_id = <作品id> order by p.start`(話の題・時刻・作品・暦は話のプロットの `name`・`start`・`end`・`story_id`・`custom_stamp_id` に持つ)

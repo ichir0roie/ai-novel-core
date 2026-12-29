@@ -34,7 +34,7 @@
 
 ## schema
 
-- 列の定義は `db/schema.py` が唯一の正。列名・型は db に問い合わせず推測もせず、`db/schema.py` を Read して確かめる(`episode` の題は `title`。推測で書くと `UndefinedColumn` で落ちる)
+- 列の定義は `db/schema.py` が唯一の正。列名は推測せず、`.claude/docs/db.md` の「行を引く」のコマンドで確かめる
 - NULL を持てる列で並べるときは NULL の向きを明示する(降順は `.nulls_last()`)。`DISTINCT` の結果を順番どおりに使うなら `order_by` を付ける
 - PostGIS の列は `db/postgres/postgis.py`(`.docs/postgres.md`)
 - ベクトルの列(pgvector)は `db/schema.py` の `VectorType`(`.docs/postgres.md` の「pgvector」)

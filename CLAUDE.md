@@ -59,7 +59,11 @@ Claude が自分で書いて db に入れる文は、どのスキルでも、ス
 | 手元(CLI・VS Code)                       | `true` でない        | `.venv` を用意し、RDS への転送を起こして `DEM_DATABASE_URL` を渡す    | 入口越しに直に読み書きする(`.claude/docs/db.md`)           |
 | web のセッション(Claude Code on the web) | `true`               | `.venv` を裏で用意する(python のコマンドだけ用意が済むまで待たされる) | 繋がない。API 越しに読み書きする(`.claude/docs/web-db.md`) |
 
-手元で、リポジトリのルートの `.env` に `NOVEL_MODE=local` があれば、AWS を使わないローカル版。`.docs/local.md` の「Claude Code への読み替え」を先に読む。
+手元で次が `local` を返したら、AWS を使わないローカル版。`.docs/local.md` の「Claude Code への読み替え」を先に読む。AWS 版に `.env` は無いので、ほかの形で `.env` を読まない(無いファイルの警告とエラーになる)。
+
+```
+grep -qs '^NOVEL_MODE=local' .env && echo local || echo aws
+```
 
 # ツールの使い分け
 
@@ -121,11 +125,11 @@ core は公開リポジトリなので、だれの db に当てても同じ意�
 | 作業                                                                                                                     | 読むファイル                     |
 | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
 | `.venv`・python・pytest・alembic を動かす、環境変数・文字コードを扱う、コマンドがエラーになった                          | `.claude/docs/setup.md`          |
-| ローカル版(`.env` に `NOVEL_MODE=local`)の用意・更新・バックアップをする | `.docs/local.md` |
+| ローカル版の用意・更新・バックアップをする | `.docs/local.md` |
 | 手元で db を読み書きする・入口を呼ぶ                                                                                     | `.claude/docs/db.md`             |
 | web のセッションで db を読み書きする・入口を呼ぶ                                                                         | `.claude/docs/web-db.md`         |
 | テスト・デバッグ・動作確認をする(GUI を起こすときも)                                                                     | `.claude/docs/testing.md`        |
-| db・AI とやり取りするコード、`db/schema.py`・マイグレーション、AI へ渡す文面・世界ごとの好みを書く・直す、列名を確かめる | `.claude/docs/data-access.md`    |
+| db・AI とやり取りするコード、`db/schema.py`・マイグレーション、AI へ渡す文面・世界ごとの好みを書く・直す | `.claude/docs/data-access.md`    |
 | AWS の資源に触れる、API(Lambda)の段・流れ(`data_access_logic/flows/`)・web の口(`web_session/`)のコードを書く            | `.claude/docs/aws.md`            |
 | PostgreSQL の構成・AWS へのデプロイ・GitHub Actions を調べる・直す                                                       | `.docs/README.md` から当たる文書 |
 | `gui/web` の Next.js のコードを書く・直す | `gui/web/node_modules/next/dist/docs/` の、`llms.txt`(目次)から当たるページ(入っているバージョンの説明。無ければ `gui/web` で `npm ci`) |
