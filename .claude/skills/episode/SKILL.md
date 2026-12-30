@@ -44,7 +44,7 @@ description: 話のプロット(`plot_text`)から、作品に話(episode)の本
 | 本文の材料を読む(登場人物・場所を結んだあと) | `episode.read_episode_brief.ReadEpisodeBrief` | `{'episode_id': …}` |
 | 手番を回していない話を世界に反映する | `episode.reflect_episode.ReflectEpisode` | `{'episode_id': …}`(`reflect.md`) |
 | 話に出た新しい語を足す | `episode_session.add_ideas.AddIdeas` | `{'episode_id': …, 'ideas': [{'keyword': …, 'description': …, 'kind': …}]}`(`turns.md` の「新しい語を足す」) |
-| 設定を引く | `idea.resolve_ideas.ResolveIdeas` | `{'ideas': [{'keyword': …, 'description': …, 'kind': …}], 'location_id': …, 'time': '<話の時刻>'}`。返る `near`(足した候補と意味の近い既存のアイデア)は報告に書く |
+| 設定を引く | `idea.resolve_ideas.ResolveIdeas` | `{'ideas': [{'keyword': …, 'description': …, 'kind': …}], 'location_id': …, 'time': '<話の時刻>'}`。引くだけで、足さない |
 | 人物を足す | `character.commit_character.CommitCharacter` | `{'character': {'name': …, 'text': <説明>, 'start': <誕生>, 'location_id': …, 'parameters': [{'appearance': <見た目>}], 'histories': [{'start': '<年/月/日>', 'description': <来歴の節目>}]}}` |
 | 人物を AI に組ませて足す | `character.generate_character.GenerateCharacter` | `{'character': {'name': …, 'text': <人物像と役どころ>, 'location_id': …}, 'time': '<話の時刻>', 'plot_text': <話のプロット>}` |
 | 人物の来歴を読む | `character.read_character.ReadCharacter` | `{'character_id': …}`(時刻を渡さず、すべての行を読む) |
@@ -100,7 +100,7 @@ description: 話のプロット(`plot_text`)から、作品に話(episode)の本
    - 書き方(db の全体の行・作品の指示・本文の行・推敲の行・話の指示)・材料の読み方・作品
    - 登場人物の話し方: 話の時刻の口調・一人称・二人称などがそのまま入る。前の話の本文は文体の見本として渡さない(セリフの言い回しは口調の行と「書き方」の作品の指示で決める)
    - この話・結んだ登場人物(直近の出来事つき。筋書きは入らない)・名前だけ出る人物・設定・場所の直近の出来事・この話に結んだ出来事(使い方と本文)
-   - 設定: プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文から AI が挙げた語でアイデアを引き、名前・呼び名に当たったものとその上位。当たらなかった造語は候補のアイデアとして足されて入る
+   - 設定: プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文から AI が挙げた語でアイデアを引き、名前・呼び名に当たったものとその上位
    - 人物の来歴は、出来事の行の直近の 5 行と、話の時刻に効いている種別付きの行(持ち物など)だけが入る。「装い」は、話の時刻に身に着けている物ごとの今の姿。それより前のことは、手順 2 で読んだ関わった話から読む
    - 人物の来歴の行には「秘密」(誰だけが知るか)が付く。「秘密」の付いた行は、今のところそこに挙がった人物だけが知る。スキルの「本質」は人物には渡さない
    - 登場人物どうしの関係は材料に入らない。要るときは手順 4 で読んだ関係から読む

@@ -95,7 +95,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 出来事(`event`) | `CommitEvent`※・`GenerateEvent`※・`CreateRandomEvent` | `UpdateEvent`※ | `DeleteEvent` | `ListEvents`・`ReadEvents` |
 | 出来事の当事者(`event_character`) | `LinkEventCharacters`(足す分だけ渡す) | `UpdateEvent`※(`character_ids` を渡すと、その並びに置き換える) | `UnlinkEventCharacters`(外す分だけ渡す) | `ListEvents`・`ReadEvents` |
 | 出来事の種(`event_seed`) | `ExtractEventSeeds`※ | `UpdateEventSeed` | | |
-| アイデア(`idea`) | `CommitIdea`・`ResolveIdeas`(当たらない語は候補で足す) | `UpdateIdea`・`MergeIdea` | `DeleteIdea` | `SearchIdeas`・`ResolveIdeas` |
+| アイデア(`idea`) | `CommitIdea`・`AddIdeas`(話に出た語) | `UpdateIdea`・`MergeIdea` | `DeleteIdea` | `SearchIdeas`・`ResolveIdeas` |
 | アイデアの履歴(呼び名) | `AppendIdeaHistory` | `UpdateIdeaHistory` | `DeleteIdeaHistory` | |
 | 埋め込み(`embedding`。意味の近さで探すベクトル) | `RefreshEmbeddings`※(古い・無い分を全部作り直す) | | (出どころの行を消せば消える) | |
 | 場所(`location`) | `CommitLocation`・`CreateRandomLocation` | `UpdateLocation` | `DeleteLocation` | `ListLocations`・`ListNeighbors` |
@@ -123,9 +123,9 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「誠実で行動力の高い素体を並べて」「こういう性格の実在の人物は?」 | `character.find_base_characters.FindBaseCharacters(BaseCharacterSearchForm(story_id=…, traits={"誠実性": "高", "行動力": "必"}, words=[], sex=None, limit=20))`。作品に置いた人物(実在の人物などの素体)を、望む段階に近い順に返す(軸ごとの段階の隔たりの和 `distance` の小さい順、同じなら一致した軸 `matched` の多い順)。軸は性格の 15 軸と影響力・食欲・睡眠欲・性欲で、列名か日本語の名で渡す。決めていない性格の軸は「並」として数える。`words` はどれも名前・芯・ミーム・行動原理に含む人物に絞る。返す芯・ミーム・行動原理と全部の軸の段階 `levels` を、新しい人物を作る材料にする |
 | 「人物同士の関係は?」               | `character.list_character_relations.ListCharacterRelations(character_id=None)`   |
 | 「出来事の一覧」                     | `event.list_events.ListEvents()`(全件)。絞るなら `event.read_events.ReadEvents(time=…)` か、`ReadEvents(location_id=…)` / `ReadEvents(character_id=…)` / `ReadEvents(event_id=…)`(どの表の id かを名前で渡す) |
-| 「このアイデアは何?」「アイデアを調べて」 | `idea.search_ideas.SearchIdeas(keywords, location_id=None, limit=None, time=None)`。語ごとに、一段目に名前・呼び名(基本の名前と作中の呼び名の両方)が語と同じアイデアを引き、あればそれだけを返す。語が人物・場所・群れの名前と同じなら、アイデアは引かない。どちらでもない語だけ、名前・呼び名の部分一致と、意味の近さ(埋め込み。下の「アイデアの埋め込み」)を合わせて探す。`keywords` は `IdeaDraft(keyword=…, description=…)` のリスト。言い換えは渡さなくてよい(意味の近さで拾う)。`description` を添えると、意味の近さが語の指す事柄に寄る(語の指す事柄だけを書く。組織名などほかの名を入れると、その名のアイデアに寄る)。意味の近さは、語ごとに近い順の上から `constants.IDEA_VECTOR_TOP` 件のうち `constants.IDEA_VECTOR_FLOOR` 以上のものを使う。一字の語は名前・呼び名の完全一致だけで引く。点(当たった語のうち一番いい語の点)の高い順に返し、`similarity` に意味の近さ(0〜1)を付ける。中間段が足した候補のアイデアも返す。`location_id` は現在地から最上位までの場所に、`time` はその時刻に効く(履歴の行の `start` <= time < `end`。`start` の空いた行は数えない)アイデアに絞る。どちらも省ける。`time` は作品の暦で読み、作品が引数から決まらなければアイデアの暦ごとに読む。作品が決まれば、その作品の木(一番上の作品と章・外伝)のアイデアに絞る。`called` はその場所・時刻での作中の呼び名 |
-| 「この下書きに関わる設定は?」(中間段を自分で回す) | `idea.resolve_ideas.ResolveIdeas(ideas, location_id=None, time=None)`。下書きから洗い出した語(`IdeaDraft`。`keyword` / `description` / `kind` / `start` / `end`)をアイデアと照らし、当たったものと上位(下位は付けない)を返す。既にあるアイデアに結べなかった語は候補として足す(下の「中間段」)。結ぶのは、語が名前・呼び名に入っているときだけで、足した語と意味の近いアイデアは `near` に語ごとの近さで返す(畳むかは作者が `MergeIdea` で決める)。候補の効く期間は、履歴の行に入れる語の `start` / `end`。`start` は `time` と下書きの中身からある程度はっきり言えるときだけ付け(言えなければ省く。省けば `time` から効く)、`end` は分かるときだけ付ける。`time` は出来事の時刻。`time` を渡すと、`start` の決まった履歴の行がその時刻に掛からないアイデア(時期が未定のものを含む)は `ideas` に入れない。呼び名に当たったら本質のアイデアにそろえ、作中の呼び名を `called` に付ける |
-| 「この候補をあのアイデアにまとめて」 | `idea.merge_idea.MergeIdea(source_id, target_id)`。結んだ本文と source の履歴(呼び名)を付け替えてから source を消す |
+| 「このアイデアは何?」「アイデアを調べて」 | `idea.search_ideas.SearchIdeas(keywords, location_id=None, limit=None, time=None)`。語ごとに、一段目に名前・呼び名(基本の名前と作中の呼び名の両方)が語と同じアイデアを引き、あればそれだけを返す。語が人物・場所・群れの名前と同じなら、アイデアは引かない。どちらでもない語だけ、名前・呼び名の部分一致と、意味の近さ(埋め込み。下の「アイデアの埋め込み」)を合わせて探す。`keywords` は `IdeaDraft(keyword=…, description=…)` のリスト。言い換えは渡さなくてよい(意味の近さで拾う)。`description` を添えると、意味の近さが語の指す事柄に寄る(語の指す事柄だけを書く。組織名などほかの名を入れると、その名のアイデアに寄る)。意味の近さは、語ごとに近い順の上から `constants.IDEA_VECTOR_TOP` 件のうち `constants.IDEA_VECTOR_FLOOR` 以上のものを使う。一字の語は名前・呼び名の完全一致だけで引く。点(当たった語のうち一番いい語の点)の高い順に返し、`similarity` に意味の近さ(0〜1)を付ける。`location_id` は現在地から最上位までの場所に、`time` はその時刻に効く(履歴の行の `start` <= time < `end`。`start` の空いた行は数えない)アイデアに絞る。どちらも省ける。`time` は作品の暦で読み、作品が引数から決まらなければアイデアの暦ごとに読む。作品が決まれば、その作品の木(一番上の作品と章・外伝)のアイデアに絞る。`called` はその場所・時刻での作中の呼び名 |
+| 「この下書きに関わる設定は?」(中間段を自分で回す) | `idea.resolve_ideas.ResolveIdeas(ideas, location_id=None, time=None)`。下書きから洗い出した語(`IdeaDraft`。`keyword` / `description` / `kind`)をアイデアと照らし、当たったものと上位(下位は付けない)を返す。引くだけで、当たらない語は足さない(足すなら `AddIdeas` か `CommitIdea`)。`time` は出来事の時刻。`time` を渡すと、`start` の決まった履歴の行がその時刻に掛からないアイデア(時期が未定のものを含む)は `ideas` に入れない。呼び名に当たったら本質のアイデアにそろえ、作中の呼び名を `called` に付ける |
+| 「このアイデアをあのアイデアにまとめて」 | `idea.merge_idea.MergeIdea(source_id, target_id)`。結んだ本文と source の履歴(呼び名)を付け替えてから source を消す |
 | 「判断待ちの一覧」                   | `review.list_pending_reviews.ListPendingReviews()`。本文に残った TODO |
 | 「場所を足して」                     | `location.create_random_location.CreateRandomLocation()` で下書き → 内容を決めて `location.commit_location.CommitLocation(location)` |
 | 「人物を足して」                     | `character.create_random_character.CreateRandomCharacter()` → `character.commit_character.CommitCharacter(character)`。誕生は `start`、外見は `parameters` の初めの行(`start` は空)の `appearance`、説明(人物の芯)は `text` に書く。持たせるミームは `meme.draw_memes.DrawMemes(person=True)` で引き、`meme` と `principle`(行動原理)の列に書く(下の「人物が持つミーム」)。来歴の節目は、起きた時刻から始まる `histories` の行に一件ずつ書く(下の「人物の来歴」。サブキャラクターは世界の書き進めた所より後を書かない) |
@@ -149,7 +149,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「人物を直して」                     | `character.update_character.UpdateCharacter(character)`。名字・外見・体格・口調・性格は `parameters` に、誕生・没年は `start`・`end`、芯は `text`、ミームは `meme`、行動原理は `principle`、筋書きは `plot` に、来歴(持ち物・記憶・隠し事は種別 `kind` を付けた行)は `histories` に、人物モードで動かしていないときの決まった居場所(詳細の場所・毎日の時間 `hour_from`〜`hour_to`・していること・期間)は `routines` に入れる(装いは種別「装い」のスキル)(渡さなければ触らない)。出自・居場所は `character.update_character_location.UpdateCharacterLocation(location)`、相関は `character.update_character_relation.UpdateCharacterRelation(relation)` |
 | 「場所を消して」                     | `location.delete_location.DeleteLocation(location_id)`                              |
 | 「出来事を直して」                   | `event.update_event.UpdateEvent(event)`。`id` 必須、渡した欄だけ直す。`character_ids` を渡すと当事者をその並びに置き換える(残る人物の行はそのまま)。一人ずつ足す・外すのは `LinkEventCharacters` / `UnlinkEventCharacters`(AI を回さない)。出来事は作品(章)に結ばない(見取り図は、章の話の期間に重なる出来事をすべて出す)。直したあと要約(`event_summary`)を作り直す |
-| 「出来事を消して」「出来事を作り直して」 | `event.delete_event.DeleteEvent(event_id, with_children=False)`。子の出来事が残っていれば止まる。`with_children=True` なら子孫の出来事もいっしょに消す。当事者・アイデアとの中間テーブルの行と要約も消す。出来事で人物の `histories` に積み足した行と、足したアイデアの候補は残るので、要らなければ `UpdateCharacter` / `DeleteIdea` で別に戻す |
+| 「出来事を消して」「出来事を作り直して」 | `event.delete_event.DeleteEvent(event_id, with_children=False)`。子の出来事が残っていれば止まる。`with_children=True` なら子孫の出来事もいっしょに消す。当事者・アイデアとの中間テーブルの行と要約も消す。出来事で人物の `histories` に積み足した行と、足したアイデアは残るので、要らなければ `UpdateCharacter` / `DeleteIdea` で別に戻す |
 | 「まとめて直して」「この行たちを一度に書いて」 | `batch.run_batch.RunBatch(requests=[BatchRequest(entrance=<入口の id>, args=<その入口を一件だけ呼ぶときの引数>), …])`。行を一つずつ足す・直す・消す入口へのリクエストを並べ、一つのトランザクションで順に書く(一つでも通らなければ何も書かない)。親の行をまたいで混ぜてよい。呼べる入口は `BATCH_ENTRANCES`(来歴・呼び名の行の `Append*` / `Update*History` / `Delete*History`・`AddKnower`・`CommitEpisode`・`CommitPlot`・`UpdateEvent`・`UpdateStory`)。どれも db の書き込み(`execute`)だけを回し、確定のあとの AI(要約・ミーム)は回さない。書いたあとの確かめ(作品・出来事の親の循環など)は全部書いてからする。止まったら、どのリクエストかを `requests[<番号>]` で頭に付ける。結果はリクエストの順に、各入口の返すもの。GUI のタイムライン・出来事のタイムライン・作品ツリーの変更モードが使う |
 | 「アイデアを直して」                 | `idea.update_idea.UpdateIdea(idea)`。`id` 必須、渡した欄だけ直す。`histories` を渡すと配列をまるごと置き換える(下の「アイデアの履歴(呼び名)」) |
 | 「アイデアを消して」                 | `idea.delete_idea.DeleteIdea(idea_id)`。下位のアイデアが残っていれば止まる。結んだ本文との中間テーブルの行、履歴(呼び名)の行も消す |
@@ -201,9 +201,9 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この話にルビを振って」「ルビを付け直して」 | `episode.refresh_ruby_text.RefreshRubyText(episode_ids)`。本文(`main_text`)はルビの無いまま、ルビ付きの文を `episode.ruby_text` に作り直す。人物・群れ・場所・アイデアの名前のうち読み(`reading`)のあるものへ、最初に出る所に一度だけ `｜影堂《えいどう》` の形で付ける(同じ名前で読みの割れた行には付けない)。本文を保存すれば一緒に作るので、使うのは読みを足した・直したあとと、まだルビ付きの文の無い話だけ。画面のプレビューとなろうへの投稿は `ruby_text` を使う |
 | 「話を別の作品(章)へ移して」       | 話の作品は話のプロットの作品なので、話のプロットを `CommitPlot`(`{'plot': {'id': <話の plot_id>, 'story_id': …}}`)で移す。いくつもなら `RunBatch` に並べる。本文・要約はそのまま |
 | 「話の時刻・作品をまとめて直して」   | `RunBatch` に、話のプロットごとの `plot.commit_plot.CommitPlot` のリクエスト(`{'plot': {'id': <話の plot_id>, 'start': …, 'end': …, 'story_id': …}}`)を並べて渡す(上の「まとめて直して」) |
-| 「話を消して」                       | `episode.delete_episode.DeleteEpisode(episode_id)`。登場人物・踏まえたアイデアとの中間テーブルの行も消す。本文から足した出来事・アイデアの候補・差分(来歴・関係・装い)は残るので、要らなければ別に消す |
+| 「話を消して」                       | `episode.delete_episode.DeleteEpisode(episode_id)`。登場人物・踏まえたアイデアとの中間テーブルの行も消す。本文から足した出来事・アイデア・差分(来歴・関係・装い)は残るので、要らなければ別に消す |
 | 「この場所・この時の出来事を起こして」「ヴァレンツァで1579/03/02に〇〇な場面」 | `event.generate_event.GenerateEvent(event=EventForm(location_id=…, time=…, name="〇〇な場面"))`。当事者はその時刻にそこにいて手の空いたサブキャラクターから選ぶ(下の「出来事の生成」)。当事者を決めるなら `character_ids` |
-| 「このプロットで話を書いて」「〇〇と△△が出る話を 1579/03/02 で」「この枠に本文を書いて」 | スキル `episode`。このセッションの Claude が `ReadEpisodeCasting` でプロットから登場人物・場所を推測して話のプロットに `CommitPlot` で結び、プロットの語を `ResolveIdeas` でアイデアと照らし(当たらない語は候補として足す)、そのあと材料を `ReadEpisodeBrief` で読んで自分で本文を書き、`CommitEpisode` で確定して、差分を入れる(新しい話は先に `CommitPlot` でプロットを足し、`CommitEpisode` の `plot_id` で枠を作る) |
+| 「このプロットで話を書いて」「〇〇と△△が出る話を 1579/03/02 で」「この枠に本文を書いて」 | スキル `episode`。このセッションの Claude が `ReadEpisodeCasting` でプロットから登場人物・場所を推測して話のプロットに `CommitPlot` で結び、プロットの語を `ResolveIdeas` でアイデアと照らし、そのあと材料を `ReadEpisodeBrief` で読んで自分で本文を書き、`CommitEpisode` で確定して、差分を入れる(新しい話は先に `CommitPlot` でプロットを足し、`CommitEpisode` の `plot_id` で枠を作る) |
 | 「この話の登場人物・場所を決める材料を読ませて」 | `episode.read_episode_casting.ReadEpisodeCasting(episode_id)`。この話(題・時刻・場所・プロット)・今の登場人物・名前だけ出る人物(筋書き・来歴は付けない)・登場人物の候補(登場人物と関係のある人物・話の場所にいる人物。名前と人物像だけ。プロット・本文に名前が出る人物は「名前だけ出る人物」に出る)・話の場所の中の既知の場所を、日本語の見出しと id 付きで返す。db だけで読み、AI は呼ばない。時刻が空なら止まる |
 | 「登場人物が関わった直近の話を読ませて」 | `episode.read_cast_episodes.ReadCastEpisodes(episode_id, character_ids=None)`。人物たち(省けば話の登場人物と名前だけ出る人物)がこの話より前に関わった話(作品を問わない)のうち、人物ごとに直近の `constants.EPISODE_RECENT_APPEARANCE_COUNT` 話を、話ごとにまとめて古い順に返す。本文は、どれかの人物の一番新しい話にだけ付く(ほかは題・時刻・出た人物だけ。プロットは返さない)。語り部が登場人物のこれまでを掴むのに使う |
 | 「人物を消して」 | `character.delete_character.DeleteCharacter(character_id)`。期間ごとの値・説明の変化・出自と居場所・相関・話に名前だけ出る行と、人物モードの行動(`event_action`)・一日の記録(`character_day`)も消す。人物モードで動いた展開は残し、主役(`actor_id`)だけ空にする。出来事の当事者か、話の登場人物になっている人物は止まる |
@@ -214,7 +214,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 「この話の登場人物・場所を結んで」 | 話のプロットに `plot.commit_plot.CommitPlot(plot=PlotForm(id=<話の plot_id>, character_ids=…, mentioned_character_ids=…, location_id=…))`。登場人物・名前だけ出る人物は渡したときだけ、その並びに置き換える(残る人物の行はそのまま)。今の結びを渡さずに一人ずつ足す・外すのは `plot.link_plot.LinkPlot(plot_id, character_ids=…, mentioned_character_ids=…)` / `plot.unlink_plot.UnlinkPlot(...)`(群れ `social_group_ids`・親 `parent_plot_ids` も同じ) |
 | 「プロット・来歴・アイデアを書く前に書き方を読ませて」 | `style_preference.read_writing_style.ReadWritingStyle(WritingStyleForm(scope=…))`。書く文に合う範囲(`scope`。プロット・人物・来歴・出来事・アイデア・関係など。省けば全体)を渡し、全体の行 → その範囲の行をこの順に足した書き方を `text` で返す。人物役・語り部・出来事の範囲は、`story_id` か `episode_id` を渡すと、そのあいだに作品の指示が入る。db だけで読む |
 | 「この話に出来事を結んで」「ep61 は ev12 と ev15 から」 | `episode.link_episode_events.LinkEpisodeEvents(episode_id, links=[{'event_id': …, 'use': '前提' / '取り込み' / '食い違い'}])`。結んである出来事は使い方だけを直す。外すのは `episode.unlink_episode_events.UnlinkEpisodeEvents(episode_id, event_ids)`(出来事は消さない)。読むのは `episode.read_episode_events.ReadEpisodeEvents(episode_id=…)`(話に結んだ出来事)か `(event_id=…)`(出来事を結んだ話)。どれも話と出来事の頭(題・名前・時刻)を添えて、出来事の時刻の順に返す |
-| 「この話を書く材料を読ませて」 | `episode.read_episode_brief.ReadEpisodeBrief(episode_id)`。書き方(文体の決まりと `style_preference` の行)・作品・この話(題・時刻・場所・登場人物・名前だけ出る人物・関係(登場人物どうしのものだけ)・設定・プロット・今の本文)・場所の直近の出来事を、日本語の見出しと id 付きで返す。登場人物の直近の出来事・関係と場所の出来事は話のプロットに結んだ登場人物・場所から引くので、先に `CommitPlot` で結んでから読む。設定は話に結ばず、プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文から AI が元ごとに挙げた語(`keywords_of`)をアイデアと照らし(`resolve_ideas`)、当たったものとその上位(下位は付けない)と、足した候補を渡す(呼び名はアイデアの履歴 `idea_history` のうち話の時刻・場所に効くもの)。時刻が空なら止まる。前の話の本文は文体の見本として渡さない。出来事の要約は作り直さず、そのまま読む(本文は書かない) |
+| 「この話を書く材料を読ませて」 | `episode.read_episode_brief.ReadEpisodeBrief(episode_id)`。書き方(文体の決まりと `style_preference` の行)・作品・この話(題・時刻・場所・登場人物・名前だけ出る人物・関係(登場人物どうしのものだけ)・設定・プロット・今の本文)・場所の直近の出来事を、日本語の見出しと id 付きで返す。登場人物の直近の出来事・関係と場所の出来事は話のプロットに結んだ登場人物・場所から引くので、先に `CommitPlot` で結んでから読む。設定は話に結ばず、プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文から AI が元ごとに挙げた語(`keywords_of`)をアイデアと照らし(`resolve_ideas`)、当たったものとその上位(下位は付けない)を渡す(呼び名はアイデアの履歴 `idea_history` のうち話の時刻・場所に効くもの)。時刻が空なら止まる。前の話の本文は文体の見本として渡さない。出来事の要約は作り直さず、そのまま読む(本文は書かない) |
 
 筋書きのテーブルは無い。場所に掛かる筋書きは作品(`story`)の
 `text` に、人物に掛かる筋書きはその人物の `plot` に書く。
@@ -414,7 +414,7 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 
 **アイデアの分類(親の自動探索)**: `parent_idea_id`(上位のアイデア)は、`kind` ごとに一つ、その kind を
 まとめる「分類」のアイデア(`name` が `kind` と同じ。例: `name="組織" kind="組織"`)を親にしてぶら下げる。
-`CommitIdea` に `parent_idea_id` を渡さなければ(中間段(下の「中間段」)が候補を足すときも同様)、
+`CommitIdea` に `parent_idea_id` を渡さなければ(`AddIdeas`・人物モードが語を足すときも同様)、
 `data_access_logic/idea/classification.py` の `find_or_create_classification` が、場所のある最初の履歴の行の `location_id` の場所チェーンを
 根まで遡り、その場所に履歴の行を持つ、同じ種別のアイデア(たいていは「星」のアイデア)が見つかった一番深いところを探して、その子から
 `kind` の分類を探す。あれば再利用し、無ければ名前が `kind` に含まれる分類(「組織の種類」なら「組織」)のうち一番長い名前のものを使い、それも無ければ `name=kind` の分類を、その場所の(知る相手の無い)行を付けて新しく作って親にする。
@@ -531,7 +531,6 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 (`data_access_logic/idea/context.py`)。
 
 1. 下書きから、設定資料と照らす語とその言い換えを AI に挙げさせる(`data_access_logic/idea/search.py` の `keywords_of`)。
-   出来事の時刻と下書きの中身から、語ごとの `start` / `end` も決めさせる。ある程度はっきりした `start` が言えない語は null、`end` は分かる語だけ
 2. 語と言い換えで、アイデアの名前・本文(場所・時代ごとの作中の呼び名 `idea_history` の `name` / `detail` も含む)を
    部分一致で引く(`data_access_logic/idea/search.py` の `search`)。その場所・時刻で効くアイデアだけ。
    アイデアの履歴の行のうち、`location_id` が現在地から最上位までの場所のどれか(空ならどこでも)に当たり、
@@ -539,12 +538,15 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
    `start` の空いた行しか無いアイデアと行の無いアイデアは時期が未定で、その時刻にもうあるかが分からないので、語が当たっても清書に渡さない。
    上位のアイデアにも同じく掛ける。
    当たったアイデアに上位のアイデアを足して(下位は付けない)、清書に「関係する設定」として渡す
-3. どのアイデアにも当たらなかった語は、AI が決めた種別(`kind`)で足す(同じ名前のアイデアが場所・時刻の外にあれば、足さずにそれを結ぶ)。
-   意味の近いアイデア(同じ呼び出しで先に足した候補も)があっても足し、`near` に並べる。
-   人物・場所・群れの名前と同じ語は足さない。足した・足さなかった語と近いアイデアは、ログ(`logger.info`)に出る。
-   場所と期間は、知る相手の無い履歴の行で持つ。場所は世界線、`start` / `end` は 1. で決めたもの(`start` が null なら出来事の時刻。
-   空けると時期が未定になり、次から引けない)。親(`parent_idea_id`)は
-   上の「アイデアの分類(親の自動探索)」の通り自動で決める。足した候補は、次からの検索・断面・清書に他のアイデアと同じく出る
+   どのアイデアにも当たらなかった語は足さない。AI が下書きから推した説明を足すと、次の清書に設定として渡り、言い方の違う同じ事柄も溜まる
+
+アイデアを足すのは、語を選んだ側が呼んだときだけ(`AddIdeas`・`CommitIdea`。人物モードは、その日に人物が知った事柄を足す)。`AddIdeas` と人物モードは
+`idea/context.py` の `add_ideas` で足す。
+
+- 同じ名前のアイデアが場所・時刻の外にあれば、足さずにそれを結ぶ。人物・場所・群れの名前と同じ語は足さない
+- 意味の近いアイデア(同じ呼び出しで先に足したものも)があっても足し、`near` に並べる。畳むかは作者が `MergeIdea` で決める
+- 場所と期間は、知る相手の無い履歴の行で持つ。場所は世界線、期間は語の `start` / `end`(`start` を言えなければ出来事の時刻。空けると時期が未定になり、次から引けない)
+- 親(`parent_idea_id`)は、上の「アイデアの分類(親の自動探索)」の通り自動で決める
 
 | 生成 | 下書き | 清書 |
 | ---- | ------ | ---- |
@@ -552,10 +554,10 @@ GUI の API は JSON の dict を受け取り、入口の引数の型注釈に�
 | 本文の材料(`data_access_logic/episode/brief.py`) | プロット・話のセッションの行(差分を入れ終える前だけ)・今の本文(元ごとに語を挙げる) | このセッションの Claude が書く本文 |
 
 claude が対話で書くときは、自分で語と言い換えを挙げて `ResolveIdeas` を呼び、返った `ideas` を踏まえて書く。
-話の本文(スキル `episode` / `revise-episode`)は、`ReadEpisodeBrief` がプロット・話のセッションの行(差分を入れ終える前だけ)・今の本文を下書きとして 1〜3 を回し、
+話の本文(スキル `episode` / `revise-episode`)は、`ReadEpisodeBrief` がプロット・話のセッションの行(差分を入れ終える前だけ)・今の本文を下書きとして 1〜2 を回し、
 その「設定」を読んで本文を書く。語り部の材料(`ReadStage`)には設定を渡さず、
 人物役(`ReadKnowledge`)は、効く場所・期間に住むか知る相手に当たる履歴の行だけを、プロットに名前の出るアイデアについて読み、
-手番の要求に出た語は `ReadKnownIdeas` で引く。語り部は場面に出した新しい語を `AddIdeas` で候補として足す。
+手番の要求に出た語は `ReadKnownIdeas` で引く。語り部は場面に出した新しい語を `AddIdeas` で足す。
 
 `meme` テーブル自体は oracle・出来事・話の本文から抜き出して貯めるだけで、
 人物との FK は持たない(ミームは人物の間を移り変わり・伝染していくため)。
@@ -755,11 +757,10 @@ Entrypoint(entrypoint.py)
 ├─ SessionEntrypoint            db セッションを開いて execute(s) へ渡す
 │   ├─ CommitEntrypoint         「確定する」系。execute(s) を s.begin() に包む。GUI の API も execute(s) を呼ぶ
 │   │   ├─ commit_*.py / update_*.py / delete_*.py / merge_idea.py / append_*.py / add_knower.py / expansion の書く入口
-│   │   ├─ idea.resolve_ideas.ResolveIdeas(候補を足すので確定側)
 │   │   └─ CommitEvent / UpdateEvent / CommitStory / CommitOracle  execute(s) は段を呼んで確定だけ、
 │   │                           result() は確定のあとの AI(要約・事実確認)まで流れ(flows/commit.py)で回す
 │   ├─ ListEntrypoint           select() の行を row() でモデルにして並べる → list_locations / list_characters / list_character_relations / list_events
-│   └─ read_*.py / list_*.py / start_story.py / search_ideas.py / list_pending_reviews.py / draw_memes.py
+│   └─ read_*.py / list_*.py / start_story.py / search_ideas.py / resolve_ideas.py / list_pending_reviews.py / draw_memes.py
 ├─ AI を回す入口(generate_*.py / read_episode_brief.py / reflect_episode.py /
 │   refresh_generated_content.py / check_facts.py / simulate_day.py)  result() で流れ(flows/)を呼ぶだけ
 └─ RandomDraft                  db に触れない下書き作成 → create_random_*.py

@@ -43,13 +43,13 @@ def generate(
     ai: AIClient, rng: random.Random, born_location_id: int | None, time: Stamp, person: bool,
     form: CharacterForm | None = None, plot_text: str | None = None, elements: list[str] | None = None,
 ) -> CharacterRecord | None:
-    """一件生んで足す。中身が得られなければ足さずに None。AI が洗い出した語から足した候補のアイデアは、照らす段で確定する。
+    """一件生んで足す。中身が得られなければ足さずに None。
     `plot_text` / `elements` は `generator.character_content` に渡す。"""
     decided = generator.character_content(
         ai, rng, _sources(born_location_id, time, person), time, person, form, plot_text, elements)
     if decided is None:
         return None
-    keywords = keywords_of(decided.content.text, ai, time)
+    keywords = keywords_of(decided.content.text, ai)
     ideas = call(idea_steps.resolve_ideas, idea_steps.ResolveForm(
         keywords=keywords, location_id=born_location_id, time=time, query_vectors=query_vectors(keywords)))
     return call(character_steps.save_character, generator.character_creation(ai, rng, decided, ideas, born_location_id, form))
@@ -59,7 +59,7 @@ def _complete_text(ai: AIClient, rng: random.Random, character_id: int) -> Chara
     target = call(character_steps.completion_target, RowId(id=character_id))
     material, content = generator.completion_content(
         ai, rng, target, _sources(target.born_location_id, target.time, target.person))
-    keywords = keywords_of(content.text, ai, target.time)
+    keywords = keywords_of(content.text, ai)
     ideas = call(idea_steps.resolve_ideas, idea_steps.ResolveForm(
         keywords=keywords, location_id=target.born_location_id, time=target.time, query_vectors=query_vectors(keywords)))
     return call(character_steps.save_completed_text, character_steps.CompletedTextForm(

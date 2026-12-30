@@ -22,5 +22,4 @@ class ResolveForm(BaseModel):
 
 @db_step
 def resolve_ideas(s: Session, form: ResolveForm) -> IdeaContextMaterial:
-    """当たらなかった造語は候補として足す(この段の終わりに確定する)。"""
     return resolve(s, form.keywords, form.location_id, form.time, query_vectors=form.query_vectors)

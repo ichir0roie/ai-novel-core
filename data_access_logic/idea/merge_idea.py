@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""アイデア `source_id`(主に候補)を `target_id` へまとめる、claude が呼ぶ入口。
+"""アイデア `source_id` を `target_id` へまとめる、claude が呼ぶ入口。
 
 `source_id` の履歴(`idea_history`。作中での呼び名)は `target_id` へ付け替え、`source_id` は消す。
 """
