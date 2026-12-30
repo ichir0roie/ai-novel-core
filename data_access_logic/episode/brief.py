@@ -20,7 +20,7 @@ from data_access_logic.episode.models import (
 )
 from data_access_logic.episode.material import known_locations, load_episode, location_events
 from data_access_logic.episode.event_links import links_select
-from data_access_logic.episode.past import cast_appearances
+from data_access_logic.episode.past import cast_appearances, first_appearing_ids
 from data_access_logic.idea.context import resolve_ideas
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.idea.whole import whole_ideas
@@ -99,6 +99,7 @@ def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> Epi
         upper_plots=[UpperPlot.model_validate(plot) for plot in upper_plots],
         locations=location_path_at(s, location_id, time) if location_id is not None else [],
         cast=cast_of(s, characters, time),
+        first_appearing_ids=first_appearing_ids(s, episode, [character.id for character in characters]),
         mentioned=mentioned_of(mentioned, time),
         secrets={character.id: secrets_at(s, character, time) for character in [*characters, *mentioned]},
         ideas=whole_ideas(s, idea_ids, location_id, time),
