@@ -29,26 +29,20 @@ _SYSTEM = """\
 渡す文から、世界の設定資料(用語集)と照らし合わせるべき語を抜き出す。
 - 抜き出すのは、その世界に固有の、または世界の設定に関わる語(技術・道具・現象・病や体質・制度・身分・種族・組織の種類・信仰・歴史上の出来事・作中の呼び名など)。
 - 人名と固有の場所の名前、設定上の意味を帯びていない日常の語は抜き出さない。
-- 文が語として出さずに描いている設定上の事柄(症状の描写なら、その原因の体質や病)も、その事柄を指す語を keyword にしてよい。
-- start は、文の時刻に初めて現れた事柄ならその時刻、「十年前から」ならそこから数えた年。"""
+- 文が語として出さずに描いている設定上の事柄(症状の描写なら、その原因の体質や病)も、その事柄を指す語を keyword にしてよい。"""
 
 
-def keywords_of(text: str, ai: AIClient, time: Stamp | None = None) -> list[IdeaDraft]:
-    """`text` から、アイデアと照らす語を AI に挙げさせる。答えなければ空。
-
-    `time`(文の時刻)を渡すと、それと文の中身から語ごとの `start` / `end` を決めさせる。
-    """
+def keywords_of(text: str, ai: AIClient) -> list[IdeaDraft]:
+    """`text` から、アイデアと照らす語を AI に挙げさせる。答えなければ空。"""
     if not (text or "").strip():
         return []
-    when = f"この文の時刻: {time}\n\n" if time is not None else ""
     decided = ai.generate(
-        f"{when}{text}\n\nこの文から、設定資料と照らし合わせる語を挙げる。",
+        f"{text}\n\nこの文から、設定資料と照らし合わせる語を挙げる。",
         IdeaDraftsByAI, system=_SYSTEM, style_scope=None)
     if decided is None:
         return []
-    keywords = unique_ideas(list(decided.ideas))
-    logger.info("語を挙げた: " + "、".join(f"{draft.keyword}({draft.kind}{'・固有' if draft.coined else ''})"
-                                         for draft in keywords))
+    keywords = unique_ideas([IdeaDraft.model_validate(idea) for idea in decided.ideas])
+    logger.info("語を挙げた: " + "、".join(f"{draft.keyword}({draft.kind})" for draft in keywords))
     return keywords
 
 

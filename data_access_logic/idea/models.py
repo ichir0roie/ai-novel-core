@@ -1,7 +1,7 @@
 import unicodedata
-from typing import Annotated, Any
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator, model_serializer, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 from data_access_logic import constants
 from data_access_logic.knowers import KnowerMaterial
@@ -46,19 +46,17 @@ def normalized(text: str | None) -> str:
     return unicodedata.normalize("NFKC", text or "").strip()
 
 
-# kind を付けずに渡された語を、自動で足すときの種別
+# kind を付けずに渡された語の種別
 DEFAULT_KIND = "概念"
 
 
 class IdeaDraft(Material):
-    """下書きから挙げたアイデア。claude が渡すものも、AI が挙げたもの(`IdeaDraftByAI`)も、この形で扱う。
-    既存のアイデアに当たらなければ、この中身で候補のアイデアとして足す。"""
+    """下書きから挙げたアイデア。claude が渡すものも、AI が挙げたもの(`IdeaDraftByAI`)も、この形にして扱う。
+    足すとき(`context.add_ideas`)は、この中身で新しいアイデアにする。"""
 
     # 言い換え(前の `variants`)は持たない。言い換え・表記揺れは意味の近さ(埋め込み)で拾う
     keyword: str
     description: str = ""
-    # 無ければ true(claude が自分で選んで渡した語は、固有の語として扱う)
-    coined: bool = True
     kind: str = DEFAULT_KIND
     start: Stamp | None = None
     end: Stamp | None = None
@@ -75,11 +73,6 @@ class IdeaDraft(Material):
     @classmethod
     def _description(cls, value: Any) -> str:
         return value.strip() if isinstance(value, str) else ""
-
-    @field_validator("coined", mode="before")
-    @classmethod
-    def _coined(cls, value: Any) -> bool:
-        return value is not False
 
     @field_validator("kind", mode="before")
     @classmethod
@@ -108,22 +101,13 @@ def unique_ideas(ideas: list[IdeaDraft]) -> list[IdeaDraft]:
     return list(found.values())
 
 
-# AI には時期を文字列で書かせ、`IdeaDraft` のバリデータで `Stamp` に読む
-_StampText = Annotated[Stamp | None, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]})]
-
-
-class IdeaDraftByAI(IdeaDraft):
-    # AI にはすべての欄を書かせる。整え方は `IdeaDraft` のバリデータのまま
+class IdeaDraftByAI(Material):
+    # アイデアを引くための欄だけを書かせる。整え方は、引く側が `IdeaDraft` に写すときのバリデータ
     model_config = ConfigDict(extra="forbid")
 
     keyword: str = Field(description="語")
     description: str = Field(description="この文の中でその語が何を指しているかの一文")
-    coined: bool = Field(description="その語がこの世界・作品に固有の語(作中の呼び名・造語・固有の技術や制度の名)なら true、一般の語なら false")
     kind: str = Field(description="その語の種別。「技術」「制度」「概念」「呼称」「現象」「施設」「時代」などの短い語で一つ")
-    start: _StampText = Field(description=(
-        "その事柄がこの世界に現れた(作られた・始まった・そう呼ばれ始めた)時期。"
-        "文の時刻と文の中身から、ある程度はっきり言えるときだけ「年」か「年/月/日」で書く。はっきり言えなければ null"))
-    end: _StampText = Field(description="その事柄が終わった・廃れた・そう呼ばれなくなった時期。文から分かるときだけ start と同じ形で書き、分からなければ null")
 
 
 class IdeaDraftsByAI(BaseModel):
@@ -207,7 +191,7 @@ class QueryVectors(BaseModel):
 
 
 class NearIdea(BaseModel):
-    """既にあるアイデアに名前で結べなかった語と、意味の近いアイデア(同じ呼び出しで先に足した候補も)。
+    """既にあるアイデアに名前で結べなかった語と、意味の近いアイデア(同じ呼び出しで先に足したアイデアも)。
     作者が `MergeIdea` で畳むかを決める。`similarity` はその語自身の近さ。"""
 
     keyword: str
@@ -219,13 +203,15 @@ class NearIdea(BaseModel):
 class IdeaContextMaterial(Material):
     # 下書きの語が当たったアイデア
     hits: list[IdeaMaterial]
-    # どのアイデアにも当たらなかった造語から足したアイデア
-    candidates: list[IdeaMaterial]
     # 清書に渡す。hits(時期の決まったもの)とその上位
     related: list[RelatedIdeaMaterial]
-    # 語が名前で当たったアイデア(知る相手を足してよい当たり)
-    bound: list[IdeaMaterial] = []
-    near: list[NearIdea] = []
+
+
+class AddedIdeas(Material):
+    added: list[IdeaMaterial]
+    # 語が名前で当たった、既にあるアイデア(知る相手を足してよい当たり)
+    bound: list[IdeaMaterial]
+    near: list[NearIdea]
 
 
 class IdeaContextSerialized(IdeaContextMaterial):

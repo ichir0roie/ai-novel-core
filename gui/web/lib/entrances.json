@@ -1220,7 +1220,7 @@
       "id": "episode_session.add_ideas.AddIdeas",
       "area": "episode_session",
       "name": "AddIdeas",
-      "doc": "話に出た新しい語を、話の場所・時刻でアイデアと照らし、当たらなかった語を候補のアイデアとして足す。",
+      "doc": "話に出た新しい語を、話の場所・時刻でアイデアと照らし、当たらなかった語を新しいアイデアとして足す。",
       "params": [
         {
           "name": "episode_id",
@@ -1575,7 +1575,7 @@
       "id": "idea.merge_idea.MergeIdea",
       "area": "idea",
       "name": "MergeIdea",
-      "doc": "アイデア `source_id`(主に候補)を `target_id` へまとめる、claude が呼ぶ入口。",
+      "doc": "アイデア `source_id` を `target_id` へまとめる、claude が呼ぶ入口。",
       "params": [
         {
           "name": "source_id",
@@ -1596,7 +1596,7 @@
       "id": "idea.resolve_ideas.ResolveIdeas",
       "area": "idea",
       "name": "ResolveIdeas",
-      "doc": "洗い出した語をアイデアと照らす、claude が呼ぶ入口(中間段を claude が自分で回すとき)。",
+      "doc": "洗い出した語をアイデアと照らす、claude が呼ぶ入口(中間段を claude が自分で回すとき)。引くだけで、足さない。",
       "params": [
         {
           "name": "ideas",
@@ -1623,7 +1623,7 @@
           "annotation": "QueryVectors | None"
         }
       ],
-      "writes": true
+      "writes": false
     },
     {
       "id": "idea.search_ideas.SearchIdeas",

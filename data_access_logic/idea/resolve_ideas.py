@@ -1,27 +1,24 @@
 #!/usr/bin/env python3
-"""洗い出した語をアイデアと照らす、claude が呼ぶ入口(中間段を claude が自分で回すとき)。
+"""洗い出した語をアイデアと照らす、claude が呼ぶ入口(中間段を claude が自分で回すとき)。引くだけで、足さない。
 
     interface.call(interface.entrance_class("idea.resolve_ideas.ResolveIdeas"),
-                   {"ideas": [{"keyword": "虫憑き", "description": "…", "kind": "呼称", "start": "1190"}],
+                   {"ideas": [{"keyword": "虫憑き", "description": "…", "kind": "呼称"}],
                     "location_id": 61, "time": "1200/04/01"})
 
 `time` は出来事の時刻。その時刻に効くアイデアだけを引く。
 当たったアイデアとその上位(下位は付けない)を `ideas` に返す。作中の呼び名(`idea_history`)に当たっても本質の
-アイデアにそろえ、その場所・時刻での呼び名を `called` に付ける。どれにも当たらなかった語は、`kind` の種別で
-新しいアイデアとして足し、`candidates` に返す。足した語と意味の近いアイデアは `near` に返す(作者が `MergeIdea` で畳むかを決める)。
-問いのベクトル(`query_vectors`)は、手元・web のセッションでは呼ぶ口が埋め込みで作って足し(`embedding/fill.py`)、画面は SSR が足す。足した候補は、履歴の行で語の `start` から `end` まで効く。
-`start` は `time` と下書きの中身からある程度はっきり言えるときだけ付け、言えなければ省く(省けば `time` から効く)。`end` は分かるときだけ付ける。
-`hits` は語が直接当たったアイデア(`ideas` と同じく、`time` を渡せば、始まりの決まった履歴の行がその時刻に掛かるものだけ)。
-話の本文なら、プロットの語で呼んで造語を候補として足しておくと、本文の材料の設定に載る(スキル `episode`)。
+アイデアにそろえ、その場所・時刻での呼び名を `called` に付ける。`hits` は語が直接当たったアイデア。
+当たらない語を設定として足すなら、話に出た語は `episode_session.add_ideas.AddIdeas`、ほかは `idea.commit_idea.CommitIdea`。
+問いのベクトル(`query_vectors`)は、手元・web のセッションでは呼ぶ口が埋め込みで作って足し(`embedding/fill.py`)、画面は SSR が足す。
 """
 from __future__ import annotations
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from data_access_logic.entrypoint import CommitEntrypoint
+from data_access_logic.entrypoint import SessionEntrypoint
 from data_access_logic.idea.context import resolve_ideas
-from data_access_logic.idea.models import IdeaMaterial, IdeaHistoryMaterial, IdeaDraft, NearIdea, QueryVectors
+from data_access_logic.idea.models import IdeaMaterial, IdeaHistoryMaterial, IdeaDraft, QueryVectors
 from db.stamp import Stamp
 
 
@@ -37,8 +34,6 @@ class ResolvedIdea(BaseModel):
 class ResolvedIdeas(BaseModel):
     ideas: list[ResolvedIdea]
     hits: list[int]
-    candidates: list[ResolvedIdea]
-    near: list[NearIdea] = []
 
 
 def _resolved(idea: IdeaMaterial, history: IdeaHistoryMaterial | None = None) -> ResolvedIdea:
@@ -47,7 +42,7 @@ def _resolved(idea: IdeaMaterial, history: IdeaHistoryMaterial | None = None) ->
                         called=history.name if history else idea.name, text=idea.text)
 
 
-class ResolveIdeas(CommitEntrypoint):
+class ResolveIdeas(SessionEntrypoint):
     # 問いのベクトルを作る元の語の引数(`embedding/fill.py`)
     QUERY_DRAFTS = "ideas"
 
@@ -61,5 +56,4 @@ class ResolveIdeas(CommitEntrypoint):
     def execute(self, s: Session) -> ResolvedIdeas:
         context = resolve_ideas(s, self.ideas, self.location_id, self.time, query_vectors=self.query_vectors)
         return ResolvedIdeas(ideas=[_resolved(related.idea, related.history) for related in context.related],
-                             hits=[idea.id for idea in context.hits],
-                             candidates=[_resolved(idea) for idea in context.candidates], near=context.near)
+                             hits=[idea.id for idea in context.hits])

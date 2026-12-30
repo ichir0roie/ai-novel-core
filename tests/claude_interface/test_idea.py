@@ -2,21 +2,24 @@
 import uuid
 
 import pytest
+from sqlalchemy import select
 
 from ai.claude_code import ai_client, fact_checker
 from data_access_logic.fact_check.check_facts import CheckFacts
 from data_access_logic.idea.commit_idea import CommitIdea
+from data_access_logic.idea.context import add_ideas
 from data_access_logic.idea.delete_idea import DeleteIdea
 from data_access_logic.idea.form import IdeaCreateForm, IdeaUpdateForm
 from data_access_logic.idea.merge_idea import MergeIdea
 from data_access_logic.idea.models import (
-    IdeaContextSerialized, IdeaDraft, IdeaMaterial, RelatedIdeaMaterial, idea_for_prompt,
+    AddedIdeas, IdeaContextSerialized, IdeaDraft, IdeaMaterial, RelatedIdeaMaterial, idea_for_prompt,
 )
 from data_access_logic.idea.record import IdeaHistoryRow
 from data_access_logic.idea.resolve_ideas import ResolveIdeas
 from data_access_logic.idea.search_ideas import SearchIdeas
 from data_access_logic.idea.update_idea import UpdateIdea
 from db.schema import Idea, IdeaHistory, Oracle, SocialGroup, get_env_session
+from db.stamp import Stamp
 
 
 def test_check_facts(shown, world, mock_ai, monkeypatch):
@@ -69,46 +72,50 @@ def test_merge_idea(shown, world):
     assert result["into"]["id"] == world.idea_id
 
 
-def test_resolve_ideas(shown, world):
+def test_resolve_ideas_adds_nothing(shown, world):
+    word = f"テスト新語{uuid.uuid4().hex[:6]}"
     result = shown(ResolveIdeas(
-        ideas=[IdeaDraft(keyword="テスト魔導", description="都の技術", coined=True, kind="技術", start="1100"),
-               IdeaDraft(keyword="テスト新語", description="まだ無い語", coined=True, kind="概念", start="1200", end="1300")],
+        ideas=[IdeaDraft(keyword="テスト魔導", description="都の技術", kind="技術"),
+               IdeaDraft(keyword=word, description="まだ無い語", kind="概念")],
         location_id=world.location_id, time="1200/04/01"))
 
     assert world.idea_id in result["hits"]
-    assert [candidate["name"] for candidate in result["candidates"]] == ["テスト新語"]
-    # 候補の効く期間は履歴の行に入る
     with get_env_session() as s:
-        added = s.get_one(Idea, result["candidates"][0]["id"])
-        assert [(str(row.start), str(row.end)) for row in added.histories] == [
-            ("1200/01/01 00:00:00", "1300/01/01 00:00:00")]
+        assert s.scalars(select(Idea).where(Idea.name == word)).all() == []
 
 
-def test_candidate_without_period_starts_at_the_text_time(shown, world):
-    result = shown(ResolveIdeas(
-        ideas=[IdeaDraft(keyword="テスト時期なし語", description="時期の言えない語", coined=True, kind="概念")],
-        location_id=world.location_id, time="1200/04/01"))
+def _add(world, draft: IdeaDraft) -> tuple[AddedIdeas, list[IdeaHistory]]:
+    with get_env_session() as s, s.begin():
+        added = add_ideas(s, [draft], world.location_id, Stamp.parse("1200/04/01"))
+        histories = [row for idea in added.added for row in s.get_one(Idea, idea.id).histories]
+        s.expunge_all()
+    return added, histories
 
+
+def test_added_idea_keeps_the_period_of_the_word(world):
+    _, [row] = _add(world, IdeaDraft(keyword=f"テスト新語{uuid.uuid4().hex[:6]}", kind="概念", start="1200", end="1300"))
+    assert (str(row.start), str(row.end)) == ("1200/01/01 00:00:00", "1300/01/01 00:00:00")
+
+
+def test_added_idea_without_period_starts_at_the_text_time(world):
     # 時期を言えない語は、語の出た文の時刻から効く(始まりを空けると、次から時期未定として引けなくなる)
-    with get_env_session() as s:
-        added = s.get_one(Idea, result["candidates"][0]["id"])
-        assert [str(row.start) for row in added.histories] == ["1200/04/01 00:00:00"]
+    _, [row] = _add(world, IdeaDraft(keyword=f"テスト時期なし語{uuid.uuid4().hex[:6]}", kind="概念"))
+    assert str(row.start) == "1200/04/01 00:00:00"
 
 
-def test_candidate_skips_social_group_names(shown, world):
-    # 群れの名前は、人物・場所の名前と同じく、アイデアの候補にしない(群れの行が指す)
+def test_add_ideas_skips_social_group_names(world):
+    # 群れの名前は、人物・場所の名前と同じく、アイデアに足さない(群れの行が指す)
     name = f"テスト一家{uuid.uuid4().hex[:6]}"
     with get_env_session() as s:
         s.add(SocialGroup(name=name, kind="家"))
         s.commit()
 
-    result = shown(ResolveIdeas(ideas=[IdeaDraft(keyword=name, description="港の一家", coined=True, kind="組織")],
-                                location_id=world.location_id, time="1200/04/01"))
+    added, _ = _add(world, IdeaDraft(keyword=name, description="港の一家", kind="組織"))
 
-    assert result["candidates"] == []
+    assert added.added == []
 
 
-def test_candidate_joins_the_classification_its_kind_contains(shown, world):
+def test_added_idea_joins_the_classification_its_kind_contains(world):
     # 種別に既にある分類の名前が入っていれば(「モンスターの種類」と「モンスター」)、分類を増やさずそこに入れる
     with get_env_session() as s:
         planet = Idea(name="テスト星の設定", kind="星", text="テスト用の星",
@@ -119,13 +126,11 @@ def test_candidate_joins_the_classification_its_kind_contains(shown, world):
         s.add(classification)
         s.commit()
         classification_id = classification.id
-    name = f"テスト泥鰻{uuid.uuid4().hex[:6]}"
 
-    result = shown(ResolveIdeas(ideas=[IdeaDraft(keyword=name, description="水路の獣", coined=True, kind="モンスターの種類")],
-                                location_id=world.location_id, time="1200/04/01"))
+    added, _ = _add(world, IdeaDraft(keyword=f"テスト泥鰻{uuid.uuid4().hex[:6]}", description="水路の獣", kind="モンスターの種類"))
 
-    [candidate] = result["candidates"]
-    assert (candidate["kind"], candidate["parent_idea_id"]) == ("モンスター", classification_id)
+    [idea] = added.added
+    assert (idea.kind, idea.parent_idea_id) == ("モンスター", classification_id)
 
 
 def test_search_ideas(shown, world):
@@ -219,5 +224,5 @@ def test_generation_prompts_omit_idea_text(world):
         related = RelatedIdeaMaterial(idea=IdeaMaterial.model_validate(s.get_one(Idea, world.idea_id)))
 
     # 生成に渡す形には本文を載せず、語り部と話を書く Claude の材料にだけ載せる
-    assert "内容" not in IdeaContextSerialized(hits=[], candidates=[], related=[related]).model_dump()[0]
+    assert "内容" not in IdeaContextSerialized(hits=[], related=[related]).model_dump()[0]
     assert idea_for_prompt(related, with_text=True)["内容"] == "テスト用の技術"

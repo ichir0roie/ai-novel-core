@@ -137,7 +137,7 @@ class EpisodeBrief(Material):
     mentioned: list[MentionedMaterial]
     # 登場人物・名前だけ出る人物の芯・来歴を誰が知っているか。人物 id ごと
     secrets: dict[int, CharacterSecrets]
-    # プロット・話のセッションの行・今の本文から挙げた語に当たったアイデアとその上位、足した候補。
+    # プロット・話のセッションの行・今の本文から挙げた語に当たったアイデアとその上位。
     # 呼び名は話の時刻・場所に効く履歴から。履歴の行は話の時刻までに始まったものをすべて添える
     ideas: list[WholeIdeaMaterial]
     # 古い順

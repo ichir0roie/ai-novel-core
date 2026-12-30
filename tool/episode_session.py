@@ -321,7 +321,7 @@ def main() -> None:
     add.add_argument("--narration", help="手番の前に足す語り")
 
     add_ideas = commands.add_parser(
-        "add-ideas", help="場面に出した新しい語をアイデアと照らし、当たらなければ候補として足す(JSON の配列: keyword・description・kind)")
+        "add-ideas", help="場面に出した新しい語をアイデアと照らし、当たらなければ足す(JSON の配列: keyword・description・kind)")
     add_ideas.add_argument("--episode", type=int, required=True)
     add_ideas.add_argument("--ideas", required=True, help="JSON のファイル。- なら標準入力から読む")
 
