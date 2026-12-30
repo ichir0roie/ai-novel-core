@@ -133,6 +133,8 @@ class EpisodeBrief(Material):
     # 話の場所とその親。広い順。来歴は話の時刻の年まで
     locations: list[LocationLine]
     cast: list[CastMaterial]
+    # 登場人物のうち、この作品の読者がまだ姿を見ていない人物(`past.first_appearing_ids`)
+    first_appearing_ids: list[int]
     # 登場人物でなく、プロット・本文に名前が出るだけの人物
     mentioned: list[MentionedMaterial]
     # 登場人物・名前だけ出る人物の芯・来歴を誰が知っているか。人物 id ごと
@@ -184,7 +186,8 @@ class EpisodeBriefSerialized(EpisodeBrief):
                 "終わり": str(episode.end) if episode.end else None,
                 "場所(広い順)": [{**_place(location), **line}
                                for location, line in zip(self.locations, _location_lines(self.locations))],
-                "登場人物": [self._member(member) for member in self.cast],
+                "登場人物": [{**self._member(member), "初登場": member.character.id in self.first_appearing_ids}
+                          for member in self.cast],
                 "名前だけ出る人物": [self._member(member) for member in self.mentioned],
                 "設定": [{"アイデアid": whole.idea.id, **whole_idea_for_prompt(whole)} for whole in self.ideas],
                 "上位のプロット(早い順)": [_upper_plot(plot) for plot in self.upper_plots],

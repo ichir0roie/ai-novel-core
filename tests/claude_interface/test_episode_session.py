@@ -48,7 +48,7 @@ from data_access_logic.idea.update_idea import UpdateIdea
 from data_access_logic.knowers import KnowerRow
 from db.schema import (
     PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterNuance, CharacterRelation, Episode, Event,
-    EventCharacter, EventSummary, Idea, IdeaHistory, Stamp, get_env_session,
+    EventCharacter, EventSummary, Idea, IdeaHistory, Stamp, Story, get_env_session,
 )
 from tool import episode_session
 from tool.test.episodes import episode_with_plot
@@ -693,6 +693,25 @@ def test_read_episode_brief_gives_no_style_samples(shown, world, mock_ai):
     # 前の話の本文は、言い回しの見本として渡さない(言い回しは書き方と口調の行で決める)
     assert "文体の見本(古い順)" not in brief
     assert PREVIOUS_LINE not in json.dumps(brief, ensure_ascii=False)
+
+
+def test_read_episode_brief_marks_first_appearances(shown, world, mock_ai):
+    taro, hanako = world.character_ids
+    with get_env_session() as s:
+        # 花子は、この作品では名前が出ただけで、ほかの作品にだけ姿を見せている
+        episode_with_plot(s, world.story_id, "前の話", character_ids=[taro], mentioned_ids=[hanako],
+                          main_text="本文。", start="1200/01/01 12:00:00")
+        other = Story(name="ほかの作品", text="")
+        s.add(other)
+        s.flush()
+        episode_with_plot(s, other.id, "ほかの作品の話", character_ids=[hanako],
+                          main_text="本文。", start="1200/01/02 12:00:00")
+        s.commit()
+
+    members = shown(ReadEpisodeBrief(episode_id=world.episode_id))["この話"]["登場人物"]
+
+    assert not _member(members, taro)["初登場"]
+    assert _member(members, hanako)["初登場"]
 
 
 TARO, HANAKO, STRANGER = 1, 2, 3

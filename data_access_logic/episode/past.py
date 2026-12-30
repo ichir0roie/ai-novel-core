@@ -49,6 +49,16 @@ def recent_appearances(s: Session, episode: Episode, character_id: int) -> list[
             for link, appeared in rows]
 
 
+def first_appearing_ids(s: Session, episode: Episode, character_ids: list[int]) -> list[int]:
+    """人物たちのうち、同じ作品(章・外伝を含む)の、この話より前の本文のある話に、登場人物として出ていない人物。
+    名前だけ出た話と、ほかの作品の話は、この作品の読者が姿を見ていないので数えない。"""
+    appeared = set(s.scalars(
+        _past(select(PlotCharacter.character_id).join(Episode, Episode.plot_id == PlotCharacter.plot_id), episode)
+        .where(PlotCharacter.character_id.in_(character_ids), PlotCharacter.mentioned.is_(False),
+               Episode.story_id.in_(_family_ids_select(episode)))))
+    return [character_id for character_id in character_ids if character_id not in appeared]
+
+
 def cast_appearances(s: Session, episode: Episode, character_ids: list[int]) -> list[CastAppearance]:
     """人物たちがこの話より前に関わった話を、話ごとにまとめて古い順に。本文は、どれかの人物の一番新しい話にだけ付ける
     (人物ごとに何話も本文で読むと、語り部の文脈が手番のたびに重くなる。古い話は題と時刻から、要れば本文を読む)。"""
