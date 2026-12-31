@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
-import { fitHeight } from "./FieldInput";
+import { useFitHeight } from "./FieldInput";
 import { RefreshIcon } from "./RefreshButton";
 
 type Props = {
@@ -49,7 +49,8 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
     }
   };
 
-  // 欄の高さを中身に合わせる。一度 auto に戻すと画面が縮んでスクロールが上へ飛ぶので、測る間の位置を戻す。
+  useFitHeight(ref, value, !(preview && reading));
+
   // 読み直しで中身が替わると、カーソルが末尾へ飛んでそこまでスクロールするので、読んでいた位置とカーソルも
   // 覚えておき、画面で打った以外の変化のあとに戻す
   const typed = useRef(value);
@@ -59,10 +60,6 @@ export default function FullscreenText({ title, label, value, onChange, onBack, 
     const area = ref.current;
     const box = pane.current;
     if (!area || !box) return;
-    const top = box.scrollTop;
-    area.style.height = "auto";
-    area.style.height = `${fitHeight(area)}px`;
-    box.scrollTop = top;
     if (value === typed.current) return;
     typed.current = value;
     box.scrollTop = scrollTop.current;

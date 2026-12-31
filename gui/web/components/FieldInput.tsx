@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ColumnMeta } from "@/lib/api";
 import MarkdownField from "./MarkdownField";
 import OpenableText from "./OpenableText";
@@ -18,12 +18,6 @@ const TREE_REFERENCE_TABLES = new Set(["location", "idea"]);
  * 「1 項目 1 行のまま出す」列として使うので、ここで共有する。 */
 export const CHILD_FREEFORM_TEXT_KEYS = new Set(["appearance", "build", "tone", "dialect", "detail", "description"]);
 
-/** 中身がちょうど収まる textarea の高さ。scrollHeight は枠線を含まないので、box-sizing: border-box では
- * 枠線の分を足さないと、その数 px だけ中にスクロールバーが出る。 */
-export function fitHeight(el: HTMLTextAreaElement): number {
-  return el.scrollHeight + el.offsetHeight - el.clientHeight;
-}
-
 /** 縦にスクロールする一番近い祖先。 */
 export function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
@@ -31,6 +25,47 @@ export function scrollParent(el: HTMLElement): HTMLElement | null {
     if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) return node;
   }
   return null;
+}
+
+/** textarea の高さを、中身がちょうど収まる高さにする。 */
+function fitHeight(el: HTMLTextAreaElement) {
+  // 高さを一度 auto に戻すとページが縮み、外のスクロールが上へ飛ぶので、測る間だけ外のスクロール位置を覚えて戻す。
+  // 縮んだ間は外のスクロールバーも消えて欄が広がり、折り返しが減って低く測れるので、幅も止めておく
+  const scroller = scrollParent(el);
+  const top = scroller?.scrollTop;
+  el.style.width = `${el.getBoundingClientRect().width}px`;
+  el.style.height = "auto";
+  // scrollHeight は枠線を含まないので、box-sizing: border-box では枠線の分を足す
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  el.style.width = "";
+  if (scroller && top !== undefined) scroller.scrollTop = top;
+}
+
+/** textarea の高さを中身に合わせ続ける。文が変わったときと、欄の幅が変わって折り返しが変わったとき
+ * (ウィンドウの幅・スクロールバーの出入り・隠れていた欄が出た)に測り直す。
+ * `mounted` は、textarea を出したり消したりする所で、出ているかを渡す。 */
+export function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: string, mounted = true) {
+  useLayoutEffect(() => {
+    if (ref.current) fitHeight(ref.current);
+  }, [ref, value, mounted]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let width = 0;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return;
+      width = el.offsetWidth;
+      cancelAnimationFrame(frame);
+      // 知らせの中で高さを変えると ResizeObserver のループのエラーになるので、次の描画に回す
+      if (width > 0) frame = requestAnimationFrame(() => fitHeight(el));
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [ref, mounted]);
 }
 
 /** プレビューから編集に入るときの、カーソルを置く位置(文の何文字目。分からなければ null)、押した所の画面の高さ(clientY)、
@@ -76,16 +111,7 @@ export function AutoGrowTextarea({
   start?: EditStart;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // 高さを一度 auto に戻すとページが縮み、外のスクロールが上へ飛ぶので、測る間だけ外のスクロール位置を覚えて戻す
-    const scroller = scrollParent(el);
-    const top = scroller?.scrollTop;
-    el.style.height = "auto";
-    el.style.height = `${fitHeight(el)}px`;
-    if (scroller && top !== undefined) scroller.scrollTop = top;
-  }, [value]);
+  useFitHeight(ref, value);
   // フォーカスは既定で欄の先頭(カーソル)までスクロールするので、スクロールを止めてから位置を戻す
   const startRef = useRef(start);
   useLayoutEffect(() => {
