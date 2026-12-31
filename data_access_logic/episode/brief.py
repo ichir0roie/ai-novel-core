@@ -77,7 +77,7 @@ class BriefTargets(Material):
 def brief_targets(s: Session, episode_id: int) -> BriefTargets:
     episode = _episode(s, episode_id)
     return BriefTargets(start=episode.start,
-                        word_sources=[text for text in (episode.plot_text, episode.main_text) if text.strip()])
+                        word_sources=[text for text in (episode.plot_text, episode.plain_text) if text.strip()])
 
 
 def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> EpisodeBriefSerialized:

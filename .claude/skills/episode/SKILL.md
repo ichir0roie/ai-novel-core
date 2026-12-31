@@ -35,7 +35,7 @@ description: 話(episode)のプロットから本文を一話ぶん書く。登�
 5. **取材する**: `interview.md`
 6. **本文の材料をそろえる**: `writing.md` の「書き手に書かせる」の 1
 7. **本文を書いて見直す**: `writing.md`
-8. **見せて止まり、OK を受けて確定する**: `writing.md` の「見せて止まる」。認められたら `CommitEpisode` に `id`・`main_text` を渡す(AI は回らない。渡したまま入る)。題が空なら、プロットに `CommitPlot` の `name` で付ける
+8. **見せて止まり、OK を受けて確定する**: `writing.md` の「見せて止まる」。認められたら `ReviseEpisode` に `id`・`main_text` を渡す(AI は回らない。読みのある名前にルビが付くほかは、渡したまま入る)。題が空なら、プロットに `CommitPlot` の `name` で付ける
 9. **世界に反映する**: `reflect.md`
 
 ## 入口
@@ -45,7 +45,8 @@ id と引数で呼ぶ。呼び方は、手元は `.claude/docs/db.md`、web の�
 
 | すること | 入口の id | 引数 |
 | --- | --- | --- |
-| 話の枠を足す・本文を確定する | `episode.commit_episode.CommitEpisode` | `{'episode': {'plot_id': …}}`(新しい枠)・`{'episode': {'id': …, 'main_text': …}}` |
+| 話の枠を足す | `episode.commit_episode.CommitEpisode` | `{'episode': {'plot_id': …}}` |
+| 本文を確定する | `episode.revise_episode.ReviseEpisode` | `{'episode': {'id': …, 'main_text': …}}` |
 | プロットを足す・題や結びを直す | `plot.commit_plot.CommitPlot` | `{'plot': {'story_id': …, 'name': …, 'start': '<年/月/日>', 'character_ids': […]}}`・`{'plot': {'id': <話の plot_id>, …変える欄}}`(`character_ids`・`mentioned_character_ids` は渡した並びに置き換わる) |
 | 人物を結ぶ・外す | `plot.link_plot.LinkPlot` / `plot.unlink_plot.UnlinkPlot` | `{'plot_id': …, 'character_ids': […], 'mentioned_character_ids': […]}` |
 | 登場人物・場所を決める材料 | `episode.read_episode_casting.ReadEpisodeCasting` | `{'episode_id': …}` |

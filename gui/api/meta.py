@@ -12,7 +12,7 @@ from sqlalchemy import inspect as sa_inspect
 
 from data_access_logic.label import LABEL_COLUMNS
 from db.child_lists import child_columns, child_model
-from db.schema import TIMESTAMP_COLUMNS, Character, Episode, Plot, PolygonType, StampType
+from db.schema import TIMESTAMP_COLUMNS, Character, Plot, PolygonType, StampType
 from gui.api.chapter_filter import filters_by_chapter
 from gui.api.fields import choices_of, field_meta, members
 from gui.api.models import ChildListMeta, ColumnMeta, TableMeta
@@ -118,10 +118,8 @@ def table_columns(spec: TableSpec) -> list[ColumnMeta]:
     create_fields = writer_of(spec.name).create_form.model_fields
     plain, long = [], []
     for column in model.__table__.columns:
-        # ルビ付きの文は本文から作るので欄に出さず、プレビューだけに使う(`records.EpisodeRelated`)。
         # 人物の外見は parameters の行に移したので、前の置き場の列は出さない
-        if (column.key in TIMESTAMP_COLUMNS or column is Episode.__table__.c.ruby_text
-                or column is Character.__table__.c.appearance):
+        if column.key in TIMESTAMP_COLUMNS or column is Character.__table__.c.appearance:
             continue
         meta = column_meta(column, create_fields.get(column.key), section=column.key in sections,
                            readonly=column.key in readonly_columns,

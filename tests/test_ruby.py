@@ -2,7 +2,7 @@
 import pytest
 
 from data_access_logic.episode.ruby import rubied
-from db.ruby import shortened_ruby, without_added_ruby, without_ruby
+from db.ruby import restored_ruby, shortened_ruby, without_ruby
 
 READINGS = {"影堂": "えいどう", "影堂の頭": "えいどうのかしら", "情報体": "エーテル"}
 
@@ -41,7 +41,7 @@ def test_part_of_a_longer_word_is_skipped():
 
 
 def test_names_already_rubied_are_kept():
-    # 作者が付けた別のルビは、後ろに出る同じ名前にも足さない
+    # 本文にもうある別のルビは、後ろに出る同じ名前にも足さない
     text = "影堂《かげどう》が来た。影堂は黙った。"
 
     assert rubied(text, READINGS) == text
@@ -55,13 +55,8 @@ def test_ruby_is_shortened_to_the_limit():
     assert shortened_ruby(LONG, 10) == SHORT
 
 
-def test_only_the_ruby_we_added_is_removed():
-    # 影堂のルビは作者が本文に書いたもの。ほかの二つは読みから付けた
-    main_text = "大評議会が動く。影堂《えいどう》も動く。終わりなき夜の大評議会も。"
-
-    assert without_added_ruby(SHORT, LONG, main_text, 10) == main_text
-    assert without_added_ruby("朝、" + SHORT, LONG, main_text, 10) == "朝、" + main_text
-
-
-def test_long_ruby_written_by_the_author_is_restored():
-    assert without_added_ruby(SHORT, LONG, LONG, 10) == LONG
+def test_shortened_ruby_is_restored():
+    assert restored_ruby(SHORT, LONG, 10) == LONG
+    # 投稿先で直された所と、足されたルビはそのまま残す
+    edited = "朝、" + SHORT + "｜情報体《エーテル》も。"
+    assert restored_ruby(edited, LONG, 10) == "朝、" + LONG + "｜情報体《エーテル》も。"

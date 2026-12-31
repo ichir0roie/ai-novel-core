@@ -1,4 +1,6 @@
-"""本文に出る名前に、db の「読み」からルビを付けた文を組む。本文はルビの無いまま持ち、ルビ付きの文は `episode.ruby_text` に分けて持つ。"""
+"""本文に出る名前に、db の「読み」からルビを付ける。ルビは本文(`episode.main_text`)に書き込んで持つ。
+
+付けるのは本文を確定するとき(`ReviseEpisode`)と頼まれたとき(`AddRuby`)だけ。保存のたびに付けると、消したルビが戻る。"""
 from __future__ import annotations
 
 import logging
@@ -9,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from data_access_logic.query import common_query
 from db.ruby import KANJI, RUBY, has_kanji, ruby_text
-from db.schema import Character, Episode, Idea, Location, SocialGroup
+from db.schema import Character, Idea, Location, SocialGroup
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,7 @@ def readings_in_story(s: Session, story_id: int) -> dict[str, str]:
 
 
 def rubied(text: str, readings: dict[str, str]) -> str:
-    """名前ごとに、本文で最初に出る所へ一度だけルビを付ける。作者が本文に書いたルビは残し、その名前には付けない。
+    """名前ごとに、本文で最初に出る所へ一度だけルビを付ける。本文にもうあるルビは残し、その名前には付けない。
     前後に漢字が続く所は別の語の一部(「影堂家」の「影堂」)かもしれないので飛ばし、次に出る所に付ける。"""
     if not readings:
         return text
@@ -63,5 +65,5 @@ def _ungrouped(pattern: str) -> str:
     return re.sub(r"\(\?P<\w+>", "(?:", pattern)
 
 
-def rubied_text(s: Session, episode: Episode) -> str:
-    return rubied(episode.main_text, readings_in_story(s, episode.story_id)) if episode.main_text else ""
+def rubied_in_story(s: Session, story_id: int, text: str) -> str:
+    return rubied(text, readings_in_story(s, story_id)) if text else ""

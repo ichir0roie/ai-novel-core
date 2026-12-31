@@ -110,7 +110,7 @@ def knowledge_targets(s: Session, episode_id: int | None = None, plot_id: int | 
     """話(本文も読む)かプロットに出てきた行と登場人物。時刻はプロットの終わり(空なら始まり)。"""
     if episode_id is not None:
         episode = load_episode(s, episode_id)
-        plot, body = episode.plot, episode.main_text or ""
+        plot, body = episode.plot, episode.plain_text
     elif plot_id is not None:
         plot, body = _plot(s, plot_id), ""
     else:

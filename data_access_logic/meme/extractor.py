@@ -68,7 +68,7 @@ def sources_of(s: Session, rows: list[SourceRow]) -> list[SourceText]:
         record = row_of(s, row.table, row.id)
         if not isinstance(record, Episode):
             raise ValueError(f"ミームを抜き出す元は話(episode)の本文だけ: {row.table!r}")
-        source = source_of(record, "話の本文", record.main_text or "")
+        source = source_of(record, "話の本文", record.plain_text)
         if source.text.strip():
             sources.append(source)
     return sources

@@ -1398,11 +1398,6 @@ class Episode(ContentBase):
         String, nullable=False, default="", server_default="",
         comment="本文。まだ書いていない話(枠だけ)は空文字", sort_order=10000)
 
-    # 本文と同じ長さがあり、使うのは画面のプレビューとなろうへの投稿だけなので、触れたときに読む
-    ruby_text: Mapped[str] = mapped_column(
-        String, nullable=False, default="", server_default="", deferred=True,
-        comment="本文に、名前の読みからルビを付けた文。本文を保存するたびに作る。空ならまだ作っていない", sort_order=10010)
-
     # 作品は話のプロットの作品。章の話は章の作品に付け、書くときは親の作品の筋書きまでたどる
     story: Mapped[Story] = relationship(
         secondary="plot", primaryjoin="Episode.plot_id == Plot.id", secondaryjoin="Plot.story_id == Story.id",
@@ -1426,6 +1421,11 @@ class Episode(ContentBase):
     def _letters_follow_text(self, _key, value):
         self.letters = len(without_ruby(value or ""))
         return value
+
+    @property
+    def plain_text(self) -> str:
+        """ルビを外した本文。語を拾う・要約するなど、本文を直さない所が読む。"""
+        return without_ruby(self.main_text or "")
 
     def _plot_row(self) -> "Plot":
         # 足したばかりで plot_id だけを入れた行も、プロットを読んで返す

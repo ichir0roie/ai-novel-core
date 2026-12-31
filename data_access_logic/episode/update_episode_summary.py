@@ -21,7 +21,7 @@ class UpdateEpisodeSummary(CommitEntrypoint):
 
     def execute(self, s: Session) -> EpisodeSummaryText:
         episode = common_query.get_row(s, Episode, self.episode_id)
-        body = (episode.main_text or "").strip()
+        body = episode.plain_text.strip()
         if not body or not self.text.strip():
             raise ValueError(f"話 id={episode.id} の本文か、渡した要約が空")
         row = write_summary(s, episode.id, summary_source_hash(body), self.text.strip())

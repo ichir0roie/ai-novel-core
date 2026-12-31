@@ -1,5 +1,6 @@
-"""本文の中のルビの書き方。小説家になろう・カクヨム・青空文庫と同じ `｜親文字《ルビ》` で書く(縦棒は半角の `|` でもよい)。
-親文字が漢字だけなら縦棒を省ける(`影堂《えいどう》`)。
+"""本文の中のルビの書き方。`｜親文字《ルビ》` で書く(小説家になろうと同じ)。
+書くときは縦棒を省かない(どこからが親文字か決まり、投稿先ごとの書き方へ機械的に直せる)。
+読むときは、半角の縦棒 `|` と、親文字が漢字だけで縦棒の無いもの(`影堂《えいどう》`)も受ける。
 
 ここでは書き方だけを決める。どの語に付けるかは `data_access_logic/episode/ruby.py`、画面の表示は `gui/web/lib/ruby.ts`(同じ書き方で読む)。
 """
@@ -34,18 +35,16 @@ def shortened_ruby(text: str, limit: int) -> str:
     return RUBY.sub(lambda match: _shortened(match, limit), text)
 
 
-def without_added_ruby(text: str, rubied: str, main_text: str, limit: int) -> str:
-    """なろうから読んだ文(`rubied` を `shortened_ruby` に通して投稿したもの。手で直されていてもよい)から、機械的に付けたルビを外す。
-    `main_text` に作者が書いたルビは、短くする前の形に戻す。"""
+def restored_ruby(text: str, main_text: str, limit: int) -> str:
+    """投稿先から読んだ文(`main_text` を `shortened_ruby` に通して投稿したもの。手で直されていてもよい)の、短くしたルビを `main_text` の形に戻す。"""
     at = 0
-    for match in RUBY.finditer(rubied):
+    for match in RUBY.finditer(main_text):
         shortened = _shortened(match, limit)
         found = text.find(shortened, at)
         if found < 0:
             continue
-        original = match[0] if match[0] in main_text else match["base"] or match["kanji"]
-        text = text[:found] + original + text[found + len(shortened):]
-        at = found + len(original)
+        text = text[:found] + match[0] + text[found + len(shortened):]
+        at = found + len(match[0])
     return text
 
 

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import FullscreenText from "./FullscreenText";
+import { withoutRuby } from "@/lib/ruby";
 import { T } from "@/lib/text";
 
 type Props = {
@@ -27,6 +28,8 @@ type Props = {
  * どちらを出すかは幅で CSS が決める(JS で幅を読むと、読み違えたときに広い画面の欄のまま出る) */
 export default function OpenableText({ title, label, value, onChange, onSave, onRefresh, preview, children }: Props) {
   const [open, setOpen] = useState(false);
+  // 読む形のある欄(話の本文)だけがルビを持つ。抜粋と字数には入れない
+  const excerpt = preview ? withoutRuby(value) : value;
   return (
     <>
       <div className="section-inline">{children}</div>
@@ -42,9 +45,9 @@ export default function OpenableText({ title, label, value, onChange, onSave, on
         </svg>
       </button>
       <button type="button" className="section-open" onClick={() => setOpen(true)}>
-        <span className={`section-open-text ${value === "" ? "empty" : ""}`}>{value === "" ? T.record.emptyText : value}</span>
+        <span className={`section-open-text ${value === "" ? "empty" : ""}`}>{value === "" ? T.record.emptyText : excerpt}</span>
         <span className="section-open-foot">
-          <span>{T.record.letters(value.length)}</span>
+          <span>{T.record.letters(excerpt.length)}</span>
           <span>{T.record.openFull}</span>
         </span>
       </button>

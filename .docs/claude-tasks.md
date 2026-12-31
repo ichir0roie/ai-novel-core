@@ -17,7 +17,7 @@ GUI の追加・修正は `execute(s)` で確定だけし、AI の段を回さ�
 
 ミームの抜き出し・分類・アンチミームと、出来事の種の抜き出しは、いまは止めてある(どの確定のあとにも回さない)。
 種を抜くときは、行を渡して `ExtractEventSeeds` を回す。
-話の確定(`CommitEpisode`)は AI を回さない。本文を世界に反映するときは、話を書くセッションが差分を書いて `tool.episode_session apply` で入れる(`data_access_logic/readme.md` の「話の差分」)。
+話の確定(`ReviseEpisode`)は AI を回さない。本文を世界に反映するときは、話を書くセッションが差分を書いて `tool.episode_session apply` で入れる(`data_access_logic/readme.md` の「話の差分」)。
 
 ## 形
 

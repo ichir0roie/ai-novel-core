@@ -44,7 +44,7 @@ def sources_of(s: Session, rows: list[SourceRow]) -> list[SourceText]:
     for row in rows:
         record = row_of(s, row.table, row.id)
         if isinstance(record, Episode):
-            source = source_of(record, "話の骨組み", record.plot_text.strip() or record.main_text)
+            source = source_of(record, "話の骨組み", record.plot_text.strip() or record.plain_text)
         elif isinstance(record, Character):
             source = source_of(record, "人物の筋書き", record.plot or "")
         elif isinstance(record, Event):

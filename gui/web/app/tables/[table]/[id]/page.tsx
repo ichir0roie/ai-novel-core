@@ -269,7 +269,6 @@ export default function RecordPage() {
             onSave={() => void save(false)}
             onRefresh={refresh}
             sectionLabel={table === "episode" ? T.nameId(value.title, id) : table === "plot" ? T.nameId(value.name, id) : undefined}
-            rubyText={loaded.related?.ruby_text as string | undefined}
             titleNote={
               <>
                 <span className="doc-ref">

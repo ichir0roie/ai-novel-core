@@ -26,7 +26,7 @@ class EpisodeCommitForm(Form):
 
 
 class EpisodeReviseForm(Form):
-    """本文のある話の本文を直す(推敲)。プロットは直さない(直すならプロットの口 `CommitPlot` で)。"""
+    """話の本文を確定する(新しく書いた本文も、推敲も)。プロットは直さない(直すならプロットの口 `CommitPlot` で)。"""
 
     id: int
     main_text: str

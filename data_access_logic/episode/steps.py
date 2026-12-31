@@ -12,7 +12,7 @@ from data_access_logic.episode import summary as episode_summary
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
 from data_access_logic.episode.models import EpisodeBrief
 from data_access_logic.episode.record import EpisodeRecord
-from data_access_logic.episode.ruby import rubied_text
+from data_access_logic.episode.ruby import rubied_in_story
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.step import RowId, db_step
 from data_access_logic.summary_targets import SummaryTargets
@@ -45,8 +45,6 @@ def commit_episode(s: Session, form: EpisodeCommitForm) -> EpisodeRecord:
     else:
         record = common_query.get_row(s, Episode, form.id)
     form.write_changes_to(record)
-    if "main_text" in form.model_fields_set:
-        record.ruby_text = rubied_text(s, record)
     CommitEntrypoint.finalize(s, record)
     return record_of(s, EpisodeRecord, record)
 
@@ -62,7 +60,8 @@ def _episode_of_plot(s: Session, form: EpisodeCommitForm) -> Episode:
 
 @db_step
 def revise_episode(s: Session, form: EpisodeReviseForm) -> EpisodeRecord:
-    return commit_episode(s, EpisodeCommitForm(id=form.id, main_text=form.main_text))
+    story_id = common_query.get_row(s, Episode, form.id).story_id
+    return commit_episode(s, EpisodeCommitForm(id=form.id, main_text=rubied_in_story(s, story_id, form.main_text)))
 
 
 class EpisodeSummaryScope(BaseModel):

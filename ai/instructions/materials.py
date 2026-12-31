@@ -77,6 +77,7 @@ EPISODE_BRIEF_NOTES = f"""\
 {IDEA_NOTE}
 
 {READING_NOTE}
+「今の本文」の `｜語《よみ》` はルビ。本文を直すときは、付いているルビを残す。
 
 {INTENT_NOTE}
 

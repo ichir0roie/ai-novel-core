@@ -86,8 +86,6 @@ class EpisodeRelated(Related):
     context: EpisodeContext | None
     # 話の画面が、行を読んでから別に引き直さずに済むよう一緒に返す(Lambda への往復を一回にする)
     neighbors: EpisodeNeighbors
-    # 本文のプレビューに出す、ルビ付きの文。まだ作っていなければ空
-    ruby_text: str
 
 
 class PlotRelated(Related):
@@ -106,8 +104,8 @@ class LocationRelated(Related):
 
 
 def _preview(spec: TableSpec, row: Base) -> str:
-    # 話は、話のプロットの文を本文より先に見る
-    for name in (*(("plot_text",) if spec.name == "episode" else ()), *spec.model.TEXT_COLUMNS):
+    # 話は、話のプロットの文を本文より先に見る。本文はルビを外して出す
+    for name in (*(("plot_text", "plain_text") if spec.name == "episode" else ()), *spec.model.TEXT_COLUMNS):
         value = (getattr(row, name) or "").strip()
         if value:
             return clipped(value)
@@ -308,8 +306,7 @@ def related_of(s: Session, record: Material) -> Related:
     if isinstance(record, EpisodeRecord):
         return EpisodeRelated(
             context=_episode_context(s, record) if record.start is not None else None,
-            neighbors=neighbor_episodes(s, record.id),
-            ruby_text=common_query.get_row(s, Episode, record.id).ruby_text)
+            neighbors=neighbor_episodes(s, record.id))
     if isinstance(record, PlotRecord):
         return PlotRelated(
             neighbors=neighbor_plots(s, record.id),

@@ -44,7 +44,7 @@ def stale_sources(s: Session, episode_ids: list[int] | None) -> list[EpisodeSumm
         query = query.where(Episode.id.in_(episode_ids))
     sources = []
     for episode in s.scalars(query).all():
-        text = (episode.main_text or "").strip()
+        text = episode.plain_text.strip()
         digest = summary_source_hash(text)
         if text and (episode.summary is None or episode.summary.source_hash != digest):
             sources.append(EpisodeSummarySource(id=episode.id, title=episode.title or "", start=episode.start,
