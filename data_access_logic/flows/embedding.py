@@ -35,7 +35,9 @@ def refresh_embeddings(embedder: Embedder, table: EmbeddedTable) -> int:
 
 
 def query_text(draft: IdeaDraft) -> str:
-    return f"{draft.kind}: {draft.keyword}" + (f"。{draft.description}" if draft.description else "")
+    # 種別は付けない。付けても狙いのアイデアの近さは変わらず、無関係な語が分類のアイデアに近く出る
+    # (2026-12-30 に実データで比べ、設定に無い語 8 件の下限を超える当たりが、語だけなら 7 件から 2 件、説明つきなら 4 件から 1 件に減った)
+    return draft.keyword + (f"。{draft.description}" if draft.description else "")
 
 
 def query_vectors(drafts: list[IdeaDraft]) -> QueryVectors | None:

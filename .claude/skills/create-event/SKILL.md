@@ -7,7 +7,7 @@ description: プロット作成。作者(ユーザ)が何回かに分けて出�
 
 - db の読み書きは自分の場所の決まり(手元は `.claude/docs/db.md`、web のセッションは `.claude/docs/web-db.md`)で行う
 - 入口は `data_access_logic/readme.md` の「依頼内容 → 呼ぶコード」の表で引く
-- 人物役(`character-actor`・`character-chat`)を呼ばない。`SimulateDay`・`GenerateEvent` も回さない
+- 人物役(`scene-actor`・`character-chat`)を呼ばない。`SimulateDay`・`GenerateEvent` も回さない
 - コードは変えない。作品の中身はリポジトリに置かない
 
 ## 1. 集める・整理する(作者が書けと言うまで)

@@ -200,11 +200,19 @@ class NearIdea(BaseModel):
     similarity: float
 
 
+class MaybeIdea(NearIdea):
+    """何にも当たらなかった語と、近さが下限に届かない候補。名前だけでは同じ事柄か分からないので、本文の頭も持つ。"""
+
+    text: str
+
+
 class IdeaContextMaterial(Material):
     # 下書きの語が当たったアイデア
     hits: list[IdeaMaterial]
     # 清書に渡す。hits(時期の決まったもの)とその上位
     related: list[RelatedIdeaMaterial]
+    # 近い順。場違いなものも混ざるので、清書には渡さない
+    maybe: list[MaybeIdea] = []
 
 
 class AddedIdeas(Material):
@@ -232,6 +240,8 @@ class IdeaHit(Material):
     bound: list[str] = []
     # 意味の近さで当たった語ごとの近さ(`keywords` の一部)。埋め込みで比べなければ空
     similarities: dict[str, float] = {}
+    # 何にも当たらなかった語ごとの、下限に届かない近さ(`keywords` には入れない)
+    maybe: dict[str, float] = {}
 
     @property
     def similarity(self) -> float | None:

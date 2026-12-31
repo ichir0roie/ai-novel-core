@@ -11,7 +11,7 @@ from data_access_logic.episode.outcomes import AppliedOutcomes, CharacterOutcome
 
 class ApplyOutcomes(CommitEntrypoint):
     """本文を確定した話に、登場人物ごとの差分を AI を挟まずに入れる(`data_access_logic/episode/outcomes.py`)。
-    手番を回した話で、`tool.episode_session apply` が人物役の差分・モチベーションの増減を集めて呼ぶ。"""
+    `tool.episode_session apply` が、話を書くセッションの書いた差分・モチベーションの増減を集めて呼ぶ。"""
 
     def __init__(self, episode_id: int, outcomes: list[CharacterOutcome],
                  motivations: list[MotivationChange] | None = None):

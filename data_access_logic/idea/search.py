@@ -118,7 +118,7 @@ def vectors_by_keyword(keywords: list[IdeaDraft], query_vectors: QueryVectors | 
 def search(
     s: Session, keywords: list[IdeaDraft], location_id: int | None = None, time: Stamp | None = None,
     limit: int | None = None, names_only: bool = False, query_vectors: QueryVectors | None = None,
-    custom_stamp_id: int | None = None,
+    custom_stamp_id: int | None = None, with_maybe: bool = False,
 ) -> list[IdeaHit]:
     """語で引いたアイデアを、点の高い順に返す。点は、当たった語のうち一番いい語の点。
 
@@ -134,6 +134,8 @@ def search(
     作品の文脈(`story_scope`)が立っていれば、その作品の木に絞る(近い順の上位に、ほかの世界のアイデアを混ぜない)。
     `names_only` なら本文の部分一致を使わない(本文にだけ語の出るアイデアは、語の指す事柄と別物のことが多い)。
     意味の近さは `names_only` でも本文と比べる(言い換えの名前より、本文の方が語の指す事柄に近く出る)。
+    `with_maybe` なら、何にも当たらなかった語について、下限に届かない近い順の上位を `maybe` に入れて返す(`keywords` の空いた行になる)。
+    言い換えが下限のすぐ下に出ることがあり、「無い」と決める前に読めるようにする。
     """
     location_ids = common_query.idea_scope_ids(s, location_id) if location_id is not None else None
     story_id = story_scope.current_story_id()
@@ -157,11 +159,12 @@ def search(
                 hit.keywords.append(idea_draft.keyword)
                 hit.bound.append(idea_draft.keyword)
             continue
-        near: dict[int, float] = {}
+        nearest: dict[int, float] = {}
         if vector is not None and query_vectors is not None:
-            near = {idea_id: similarity for idea_id, similarity in s.execute(dictionary_query.ideas_by_vector_select(
-                vector, query_vectors.model, parts, location_ids, time, narrowed).limit(constants.IDEA_VECTOR_TOP)).all()
-                if similarity >= constants.IDEA_VECTOR_FLOOR}
+            nearest = {idea_id: similarity for idea_id, similarity in s.execute(dictionary_query.ideas_by_vector_select(
+                vector, query_vectors.model, parts, location_ids, time, narrowed).limit(constants.IDEA_VECTOR_TOP)).all()}
+        near = {idea_id: similarity for idea_id, similarity in nearest.items() if similarity >= constants.IDEA_VECTOR_FLOOR}
+        matched = False
         for idea_id in dict.fromkeys([*named, *near]):
             idea = named.get(idea_id) or s.get_one(Idea, idea_id)
             name_hit = _name_hit(idea, spelled)
@@ -171,6 +174,7 @@ def search(
                 score = _TEXT_SCORE
             if not score:
                 continue
+            matched = True
             hit = found.setdefault(idea_id, IdeaHit(idea=idea, score=0.0, keywords=[]))
             # 語ごとの点を足さず、一番いい語の点にする。近さで切らないので、候補の少ない所では同じアイデアがどの語でも
             # 上位に入り、足すと弱い当たりが積み上がって、一つの語にはっきり当たったアイデアより上に来る
@@ -180,5 +184,10 @@ def search(
                 hit.bound.append(idea_draft.keyword)
             if similarity is not None:
                 hit.similarities[idea_draft.keyword] = similarity
+        if with_maybe and not matched and _partial(spelled):
+            for idea_id, similarity in nearest.items():
+                hit = found.setdefault(idea_id, IdeaHit(idea=s.get_one(Idea, idea_id), score=0.0, keywords=[]))
+                hit.score = max(hit.score, similarity)
+                hit.maybe[idea_draft.keyword] = similarity
     ranked = sorted(found.values(), key=lambda hit: (-hit.score, hit.idea.id))
     return ranked[:limit]

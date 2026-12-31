@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 import pytest
 
-from data_access_logic.episode_session.store import SessionStore
 from data_access_logic.step import run_json
 from db.schema import (
     Character, CharacterHistory, CharacterHistoryKnower, CharacterLocation, CharacterParameter, CharacterSkill, CharacterSkillHistory,
@@ -18,9 +17,6 @@ from tool.test.episodes import episode_with_plot
 CALENDAR = {"name": "テスト長日暦", "offset": "5000/01/01", "hours_per_day": 27, "days_per_week": 7,
             "months": [{"days": 31}] * 12}
 
-
-def _play(session: SessionStore, record_id: int, move: dict) -> None:
-    session.answer(record_id, [{"type": "action", "value": move["action"]}], None)
 
 
 def _call(entrance_id: str, args: dict, story_id: int | None = None):
@@ -89,26 +85,6 @@ def test_knowledge_tells_now_and_how_old_things_are_in_the_story_calendar(long_d
     assert "言ったセリフ(古い順)" not in me
 
 
-def test_session_turn_tells_now_and_the_gap_since_the_last_turn(long_day):
-    session = SessionStore(long_day.episode_id)
-    session.clear()
-    session.set_stage({long_day.character_id: "テスト長日の娘"}, {}, json.loads(json.dumps(
-        {"name": "テスト長日暦", "offset": "5000/01/01 00:00:00", "month_days": [31] * 12, "hours_per_day": 27,
-         "days_per_week": 7, "month_names": []})))
-    [first] = session.add({"witness_ids": [], "turns": [
-        {"character_id": long_day.character_id, "time": "1592/03/15 10:00", "range": "門をくぐる"}]})
-    _play(session, first.id, {"action": "くぐる"})
-    [second] = session.add({"witness_ids": [], "turns": [
-        {"character_id": long_day.character_id, "time": "1592/03/15 25:00", "range": "宿を探す"}]})
-
-    turn = session.turn(long_day.character_id)["record"]
-
-    assert turn["id"] == second.id
-    # 25 時は 27 時間の一日の 22 時ごろの割合なので「夜」。暦の長さは knowledge で渡すので、番の行には添えない
-    assert turn["いま"] == {"日付": "3月15日", "週": "週の3日目", "時間帯": "夜", "時刻": "25時ごろ"}
-    assert turn["前の番から"] == "15時間"
-    session.clear()
-
 
 def test_steps_carry_times_as_western_text(long_day):
     western = Stamp.western(12553, 6, 11, 14).western_text()
@@ -118,16 +94,3 @@ def test_steps_carry_times_as_western_text(long_day):
                         long_day.story_id)
 
     assert returned == western
-
-
-def test_turn_times_are_checked_when_added_and_never_shown_raw(long_day):
-    session = SessionStore(long_day.episode_id)
-    session.clear()
-    session.set_stage({long_day.character_id: "テスト長日の娘"}, {}, long_day.calendar.to_json())
-
-    # 暦に無い時(一日 27 時間の 27 時)は、足す前に語り部へ断る
-    with pytest.raises(ValueError, match="暦の時刻として読めない"):
-        session.add({"witness_ids": [], "turns": [
-            {"character_id": long_day.character_id, "time": "1592/03/15 27:00", "range": "夜明けを待つ"}]})
-    assert session.load().records == []
-    session.clear()

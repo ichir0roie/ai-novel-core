@@ -49,16 +49,7 @@ print(json.dumps(interface.call(interface.entrance_class('<入口の id>'), {<�
 
 ## 行を引く
 
-- 素の SQL を書く前に、使う表の列を次で確かめる(親の列の名は `parent_story_id`・`parent_idea_id`・`parent_id` のように表ごとに違い、推測で書くと `UndefinedColumn` で落ちる)。db には繋がない:
-
-```
-.venv/bin/python -c "
-from db.schema import Base
-for name, table in Base.metadata.tables.items():
-    print(name, *table.columns.keys())
-" | grep -E '^(story|plot|plot_link|episode) '
-```
-
+- 素の SQL の列名は、セッションの始めに出た一覧(`.cache/db-columns.txt` にも同じもの)から取る
 - id を名前から引く: `select id, name from <表> where name like '%<名>%'`(`<表>` は `story` / `character` / `location`)
 - 作品の話の並び: `select e.id, p.name as title, p.start, e.letters from episode e join plot p on p.id = e.plot_id where p.story_id = <作品id> order by p.start`(話の題・時刻・作品・暦は話のプロットの `name`・`start`・`end`・`story_id`・`custom_stamp_id` に持つ)
 - 読み取りの例:

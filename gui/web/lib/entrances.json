@@ -596,7 +596,7 @@
       "id": "character.read_knowledge.ReadKnowledge",
       "area": "character",
       "name": "ReadKnowledge",
-      "doc": "人物役が、話のセッションでいる時刻に知ることのできるデータを読む。本文・来歴は、その人物が知る相手に入ったものだけ。",
+      "doc": "人物役が、話の始まりの時刻に知ることのできるデータを読む。本文・来歴は、その人物が知る相手に入ったものだけ。",
       "params": [
         {
           "name": "character_id",
@@ -623,7 +623,7 @@
       "id": "character.read_known_ideas.ReadKnownIdeas",
       "area": "character",
       "name": "ReadKnownIdeas",
-      "doc": "人物役が、手番の要求に出た語を、自分の知っているアイデアから引く。語ごとに、知っている呼び名が語と同じ",
+      "doc": "人物役が、番の知らせに出た語を、自分の知っているアイデアから引く。語ごとに、知っている呼び名が語と同じ",
       "params": [
         {
           "name": "character_id",
@@ -962,6 +962,27 @@
       "writes": true
     },
     {
+      "id": "episode.clear_outcomes.ClearOutcomes",
+      "area": "episode",
+      "name": "ClearOutcomes",
+      "doc": "話をプロットから作り直すとき、前の本文から入れた差分の行を外す。足した行は消し、終えた行は続いている行に戻す。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "apply",
+          "required": false,
+          "default": false,
+          "annotation": "bool"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "episode.commit_episode.CommitEpisode",
       "area": "episode",
       "name": "CommitEpisode",
@@ -1166,6 +1187,21 @@
       "writes": false
     },
     {
+      "id": "episode.read_outcomes.ReadOutcomes",
+      "area": "episode",
+      "name": "ReadOutcomes",
+      "doc": "話のあとに人物へ入れた差分の行(差分の時刻から効く・終わる行)と、話の要約を読む。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "episode.refresh_ruby_text.RefreshRubyText",
       "area": "episode",
       "name": "RefreshRubyText",
@@ -1217,6 +1253,27 @@
       "writes": true
     },
     {
+      "id": "episode.update_episode_summary.UpdateEpisodeSummary",
+      "area": "episode",
+      "name": "UpdateEpisodeSummary",
+      "doc": "話の要約を、確定した本文と突き合わせて直した文に置き換える(全文を渡す)。",
+      "params": [
+        {
+          "name": "episode_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "text",
+          "required": true,
+          "default": null,
+          "annotation": "str"
+        }
+      ],
+      "writes": true
+    },
+    {
       "id": "episode_session.add_ideas.AddIdeas",
       "area": "episode_session",
       "name": "AddIdeas",
@@ -1244,25 +1301,10 @@
       "writes": true
     },
     {
-      "id": "episode_session.read_knower_gaps.ReadKnowerGaps",
-      "area": "episode_session",
-      "name": "ReadKnowerGaps",
-      "doc": "話の登場人物の来歴のうち、話の時刻までに起きた行で、ほかの登場人物の名前が出るのに、その人物が話の時刻に知る相手に",
-      "params": [
-        {
-          "name": "episode_id",
-          "required": true,
-          "default": null,
-          "annotation": "int"
-        }
-      ],
-      "writes": false
-    },
-    {
       "id": "episode_session.read_stage.ReadStage",
       "area": "episode_session",
       "name": "ReadStage",
-      "doc": "語り部が手番を回すときに読む材料。プロット・時刻・場所・登場人物の表層(名前・年齢・性別・外見)・登場人物のだれとだれが知り合いか。",
+      "doc": "語り部が人物役に取材するときに読む材料。プロット・時刻・場所・登場人物の表層(名前・年齢・性別・外見)・登場人物のだれとだれが知り合いか。",
       "params": [
         {
           "name": "episode_id",

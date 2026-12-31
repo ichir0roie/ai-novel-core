@@ -1,5 +1,5 @@
 """本文・来歴を知る相手、人物が知ることのできるデータ(`character/read_knowledge`)と見た目(`read_appearance`)、
-話のセッション(`episode_session/`)。"""
+取材と差分の置き場(`episode_session/`)。"""
 import json
 from typing import Any
 
@@ -34,9 +34,7 @@ from data_access_logic.character.update_knowledge import UpdateKnowledge
 from data_access_logic.episode.read_cast_episodes import ReadCastEpisodes
 from data_access_logic.episode.read_episode_brief import ReadEpisodeBrief
 from data_access_logic.episode.read_episode_casting import ReadEpisodeCasting
-from data_access_logic.episode_session import store
 from data_access_logic.episode_session.add_ideas import AddIdeas
-from data_access_logic.episode_session.read_knower_gaps import ReadKnowerGaps
 from data_access_logic.episode_session.read_stage import ReadStage
 from data_access_logic.episode_session.store import SessionStore
 from data_access_logic.idea.alias import called
@@ -48,7 +46,7 @@ from data_access_logic.idea.update_idea import UpdateIdea
 from data_access_logic.knowers import KnowerRow
 from db.schema import (
     PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterNuance, CharacterRelation, Episode, Event,
-    EventCharacter, EventSummary, Idea, IdeaHistory, Stamp, Story, get_env_session,
+    EventCharacter, EventSummary, Idea, IdeaHistory, Plot, PlotCharacter, PlotLink, Stamp, Story, get_env_session,
 )
 from tool import episode_session
 from tool.test.episodes import episode_with_plot
@@ -191,24 +189,6 @@ def test_read_knowledge_tells_how_long_ago_instead_of_years(shown, world):
     relation = next(relation for relation in result["関係"] if relation["関係"] == "幼なじみ")
     assert relation["来歴(古い順)"] == ["5年前、市で再会する"]
 
-
-def test_read_knowledge_at_the_latest_turn(shown, world):
-    taro, hanako = world.character_ids
-    shown(UpdateCharacter(CharacterUpdateForm(id=taro, histories=[
-        CharacterHistoryRow(start=1190, description="市に越してくる", knowers=[KnowerRow(knower_id=taro)]),
-        CharacterHistoryRow(start=1203, description="店を畳む", knowers=[KnowerRow(knower_id=taro)])])))
-    session = SessionStore(world.episode_id)
-    episode_session.stage(session)
-    session.add({"witness_ids": [], "turns": [{"character_id": taro, "time": "1203/05/01", "range": "三年が過ぎた"},
-                                              {"character_id": hanako, "range": "太郎が来た"}]})
-
-    # 人物役には年の数を渡さないので、手番のファイルにあるその人物の一番新しい手番の時刻で読む
-    moment = episode_session._knowing(world.episode_id, taro, None)
-    assert moment == {"episode_id": world.episode_id, "time": "1203/05/01"}
-    result = shown(ReadKnowledge(character_id=taro, **moment))
-    assert result["自分"]["来歴(古い順)"] == ["13年前、市に越してくる", "今年、店を畳む"]
-    # 時刻の入った手番の無い人物は、話の時刻で読む
-    assert episode_session._knowing(world.episode_id, hanako, None) == {"episode_id": world.episode_id}
 
 
 def test_read_knowledge_events_the_character_was_at(shown, world, add_events, monkeypatch: pytest.MonkeyPatch):
@@ -354,7 +334,7 @@ def test_read_knowledge_only_ideas_in_the_plot(shown, world, mock_ai):
 
     result = shown(ReadKnowledge(episode_id=world.episode_id, character_id=taro))
 
-    # 知っていても、プロットに名前の出ないアイデアは、はじめに読むデータに入れない(手番の要求に出たら語で引く)
+    # 知っていても、プロットに名前の出ないアイデアは、はじめに読むデータに入れない(番の知らせに出たら語で引く)
     names = _known_names(result["知っているアイデア"])
     assert "テスト術" in names and "塩の浜" not in names
 
@@ -539,12 +519,10 @@ def test_read_stage(shown, world):
     hanako_row = _member(result["登場人物"], hanako)
     assert hanako_row == {"人物id": hanako, "名前": "テスト花子", "年齢": hanako_row["年齢"], "性別": "女",
                           "体格": "細身", "装い": ["腰に木剣", "灰色の外套"], "外見": "髪が赤い", "所属": []}
-    taro, _ = world.character_ids
-    assert result["知り合い"] == [{"人物id": [taro, hanako], "誰から": "テスト太郎", "誰へ": "テスト花子", "関係": "幼なじみ"}]
+    assert result["知り合い"] == [{"誰から": "テスト太郎", "誰へ": "テスト花子", "関係": "幼なじみ"}]
     assert set(result) == {"この話", "場所(広い順)", "場所の説明", "場所の来歴(古い順)", "登場人物", "知り合い",
-                           "話の前の出来事(古い順)", "話のあいだの出来事(古い順)", "話の後の出来事(古い順。先回りしない)", "暦"}
-    # 西暦の作品の暦は空。手番のファイルに写す分で、語り部は読まない
-    assert result["暦"] is None
+                           "話の前の出来事(古い順)", "話のあいだの出来事(古い順)", "話の後の出来事(古い順。先回りしない)",
+                           "話の期間に掛かるほかのプロット(古い順)"}
 
 
 @pytest.fixture
@@ -612,53 +590,49 @@ def test_read_stage_events_around_the_episode(shown, world, add_events, monkeypa
     assert talk["場所"] == "テスト都"
 
 
-def test_read_knower_gaps(shown, world):
+def test_read_stage_gives_the_other_plots_during_the_episode(shown, world):
     taro, hanako = world.character_ids
-    shown(UpdateCharacter(CharacterUpdateForm(id=taro, histories=[
-        CharacterHistoryRow(start=1190, description="テスト花子と市で会う", knowers=[KnowerRow(knower_id=taro)]),
-        # 同じ出来事のうち、テスト花子が知るはずの所だけを分けた行
-        CharacterHistoryRow(start=1190, description="市で会って名乗り合う",
-                            knowers=[KnowerRow(knower_id=taro), KnowerRow(knower_id=hanako, start="1190/01/01")]),
-        CharacterHistoryRow(start=1191, description="テスト花子と組む",
-                            knowers=[KnowerRow(knower_id=taro), KnowerRow(knower_id=hanako, start="1191/01/01")]),
-        # 話の時刻より後に知る行と、話の時刻より後に起きた行
-        CharacterHistoryRow(start=1192, description="テスト花子に打ち明ける",
-                            knowers=[KnowerRow(knower_id=taro), KnowerRow(knower_id=hanako, start="1250/01/01")]),
-        CharacterHistoryRow(start=1250, description="テスト花子と別れる", knowers=[KnowerRow(knower_id=taro)]),
-        CharacterHistoryRow(description="テスト花子との先の構想")])))
+    with get_env_session() as s:
+        spinoff = Story(name="テスト外伝", text="", parent_story_id=world.story_id)
+        s.add(spinoff)
+        s.flush()
+        main = episode_with_plot(s, world.story_id, "二年の話", "二年", character_ids=[taro], mentioned_ids=[hanako],
+                                 start="1710/01/01", end="1712/01/01")
+        whole = Plot(story_id=world.story_id, name="話を含む流れ", text="流れ", start="1700/01/01", end="1720/01/01",
+                     plot_characters=[PlotCharacter(character_id=taro)])
+        s.add(whole)
+        s.flush()
+        s.add(PlotLink(parent_plot_id=whole.id, child_plot_id=main.plot_id))
+        for name, start, end, cast in (
+                ("前に終わる", "1709/01/01", "1710/01/01", [taro]), ("前から続く", "1709/06/01", "1710/06/01", [taro]),
+                ("髪留めを拾う", "1711/01/01", None, [taro]), ("居合わせない", "1711/02/01", None, [hanako]),
+                ("終わりから始まる", "1712/01/01", None, [taro])):
+            episode_with_plot(s, spinoff.id, name, f"{name}の筋", character_ids=cast, start=start, end=end,
+                              main_text="拾った。" if name == "髪留めを拾う" else "")
+        s.commit()
+        episode_id = main.id
 
-    gaps = shown(ReadKnowerGaps(episode_id=world.episode_id))
+    plots = shown(ReadStage(episode_id=episode_id))["話の期間に掛かるほかのプロット(古い順)"]
 
-    hanako_named = {"id": hanako, "name": "テスト花子"}
-    assert [(gap["character"]["id"], gap["description"], gap["unknowing"]) for gap in gaps] == [
-        (taro, "テスト花子と市で会う", [hanako_named]),
-        (taro, "テスト花子に打ち明ける", [hanako_named])]
-    # 同じ始まりで、抜けた人物がもう知っている行を添える
-    assert [(cover["description"], cover["knowing"]) for cover in gaps[0]["covered_by"]] == [
-        ("市で会って名乗り合う", [hanako_named])]
-    assert gaps[1]["covered_by"] == []
+    assert [(plot["名前"], plot["筋"], plot["人物"], "話id" in plot) for plot in plots] == [
+        ("前から続く", "前から続くの筋", ["テスト太郎"], False), ("髪留めを拾う", "髪留めを拾うの筋", ["テスト太郎"], True)]
 
 
 def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
     taro, hanako = world.character_ids
     _secrets(shown, world)
-    session = SessionStore(world.episode_id)
-    episode_session.stage(session)
-    [turn] = session.add({"witness_ids": [], "turns": [{"character_id": taro, "range": "日が暮れた"}]})
-    _play(session, turn.id, {"action": "テスト術で灯をともす"})
     sources = []
 
     def generate(prompt, output, *args, **kwargs):
-        # 設定の語は、話のセッションの行に出た語だけを挙げたことにする
+        # 設定の語は、今の本文に出た語だけを挙げたことにする
         if output is IdeaDraftsByAI:
             sources.append(prompt)
             return output(ideas=[IdeaDraftByAI(keyword="テスト術", description="灯をともす術", kind="技術")] if "テスト術" in prompt else [])
         return mock_ai.generate(prompt, output, *args, **kwargs)
     monkeypatch.setattr(ai_client, "generate", generate)
 
-    # 作者の断片があっても、話のセッションの行から語を挙げる
     with get_env_session() as s, s.begin():
-        s.get_one(Episode, world.episode_id).main_text = "市で二人が出会った。"
+        s.get_one(Episode, world.episode_id).main_text = "太郎がテスト術で灯をともす。"
 
     result = shown(ReadEpisodeBrief(episode_id=world.episode_id))
 
@@ -668,19 +642,13 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
     # 本文を書く材料には、話の時刻より先の筋(筋書き)・関わった話・関係を渡さない
     assert "筋書き" not in hanako_row
     assert not {"関わった話(古い順)", "登場人物の関係"} & set(episode)
-    # 語はプロットと話のセッションの行から、元ごとに挙げる
+    # 語はプロットと今の本文から、元ごとに挙げる
     assert any("市で出会う" in prompt for prompt in sources)
     assert any("テスト術で灯をともす" in prompt for prompt in sources)
     ideas = {idea["アイデアid"]: idea for idea in episode["設定"]}
     idea = ideas[world.idea_id]
     assert idea["名前"] == "テスト術"
     assert idea["履歴(古い順)"] == IDEA_HISTORIES
-
-    # 差分を入れ終えた話のセッションの行は、直す前の呼び名を拾うので語の元にしない
-    session.mark_applied()
-    sources.clear()
-    shown(ReadEpisodeBrief(episode_id=world.episode_id))
-    assert sources and not any("テスト術で灯をともす" in prompt for prompt in sources)
 
 
 def test_read_episode_brief_gives_no_style_samples(shown, world, mock_ai):
@@ -718,194 +686,20 @@ TARO, HANAKO, STRANGER = 1, 2, 3
 
 
 def _staged() -> SessionStore:
-    """太郎と花子が知り合いで、二人と初対面の人がいる話の手番のファイル。"""
+    """差分の置き場に登場人物を写した話。"""
     session = SessionStore(1)
-    session.set_stage({TARO: "テスト太郎", HANAKO: "テスト花子", STRANGER: "見知らぬ人"},
-                      {(HANAKO, TARO): "テスト太郎", (TARO, HANAKO): "テスト花子"})
+    session.start({TARO: "テスト太郎", HANAKO: "テスト花子", STRANGER: "見知らぬ人"})
     return session
 
-
-def _play(session: SessionStore, record_id: int, move: dict) -> store.Record:
-    """内心 → 行動 → セリフの順に beats にして一手を入れる。"""
-    beats = [{"type": kind, "value": move[kind]} for kind in ("thought", "action", "speech") if move.get(kind)]
-    record, _ = session.answer(record_id, beats, move.get("aim"))
-    return record
-
-
-def _ids(records: list[store.Record]) -> list[int]:
-    return [record.id for record in records]
-
-
-def test_stage_copies_the_cast_and_the_acquaintances(shown, world):
-    taro, hanako = world.character_ids
-    session = SessionStore(world.episode_id)
-    # 登場人物を写すまでは、手番を足せない
-    with pytest.raises(ValueError, match="stage"):
-        session.add({"witness_ids": [], "turns": [{"character_id": taro, "range": "一手"}]})
-
-    episode_session.stage(session)
-
-    state = session.load()
-    assert state.cast == {taro: "テスト太郎", hanako: "テスト花子"}
-    # 知り合いの組ごとに、見聞きする人物が呼ぶ名前を写す(関係の行が片方の向きにしか無くても、互いに名前で知っている)
-    assert state.names == {f"{taro}:{hanako}": "テスト花子", f"{hanako}:{taro}": "テスト太郎"}
-
-
-def test_session_turns():
-    session = _staged()
-    taro_turn, hanako_turn = _ids(session.add({"witness_ids": [], "turns": [
-        {"character_id": TARO, "time": "1200/04/01 12:00", "range": "市で花子を見かけた"},
-        {"character_id": HANAKO, "range": "太郎が手を振った"}]}))
-
-    assert session.turn(HANAKO)["status"] == "waiting"
-    # 人物役には番の行の時刻を、年を抜いた今の時刻で渡す。時刻の無い行には何も足さない
-    assert session.turn(TARO)["record"] == {"id": taro_turn, "いま": {"日付": "4月1日", "時間帯": "昼", "時刻": "12時ごろ"},
-                                            "seen": [], "request": "市で花子を見かけた"}
-    with pytest.raises(ValueError, match="まだ番が来ていない"):
-        _play(session, hanako_turn, {"action": "手を振り返す"})
-
-    _play(session, taro_turn, {"thought": "久しぶりだ", "action": "手を振る", "speech": "よう"})
-    assert session.turn(HANAKO)["status"] == "turn"
-    with pytest.raises(ValueError, match="行動かセリフの beat が無い"):
-        _play(session, hanako_turn, {"thought": "おう"})
-    _play(session, hanako_turn, {"action": "手を振り返す"})
-    with pytest.raises(ValueError, match="もう一手が入っている"):
-        _play(session, hanako_turn, {"action": "もう一度"})
-
-    assert session.turn(TARO)["status"] == "waiting"
-    records = session.load().records
-    assert [(record.character_id, record.kind) for record in records] == [(TARO, "人物"), (HANAKO, "人物")]
-    assert records[0].answer is not None
-    assert (records[0].answer.shown(), records[0].time) == ("手を振る「よう」", "1200/04/01 12:00")
-    assert session.actor_time(TARO) == "1200/04/01 12:00"
-    assert session.actor_time(HANAKO) is None
-
-
-def test_answers_are_written_one_file_per_record():
-    session = _staged()
-    [turn] = session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "一手"}]})
-    _play(session, turn.id, {"action": "見上げる", "aim": "空を見る"})
-
-    # 行のファイルは語り部だけが書き、一手は行ごとのファイルに入る(同時に動く人物役が書き合わない)
-    rows = json.loads((session.dir / "session.json").read_text(encoding="utf-8"))["records"]
-    assert "answer" not in rows[0]
-    assert json.loads((session.dir / "answers" / f"{turn.id}.json").read_text(encoding="utf-8")) == {
-        "beats": [{"type": "action", "value": "見上げる"}], "aim": "空を見る"}
-    answer = session.load().records[0].answer
-    assert answer is not None and answer.shown() == "見上げる"
-
-
-def test_narration_and_moves_reach_the_witnesses_once():
-    session = _staged()
-    narration, taro_turn = _ids(session.add({"narration": "市に鐘が鳴った", "witness_ids": [TARO, HANAKO], "turns": [
-        {"character_id": TARO, "time": "1200/04/01 12:00", "range": "鐘を聞いての一手"}]}))
-
-    # 語りの行は手番に数えず、見聞きする人物の番に届く
-    assert session.turn(TARO)["record"] == {"id": taro_turn, "いま": {"日付": "4月1日", "時間帯": "昼", "時刻": "12時ごろ"},
-                                            "seen": ["市に鐘が鳴った"], "request": "鐘を聞いての一手"}
-    _play(session, taro_turn, {"thought": "花子だ", "action": "手を振る", "speech": "よう", "aim": "気づかせる"})
-    [hanako_turn] = _ids(session.add({"witness_ids": [TARO], "turns": [{"character_id": HANAKO, "range": "返事"}]}))
-    # ほかの人物の一手は行動とセリフだけが名前付きで届き、内心・狙いは届かない
-    assert session.turn(HANAKO)["record"]["seen"] == ["市に鐘が鳴った", "テスト太郎: 手を振る「よう」"]
-    _play(session, hanako_turn, {"action": "笑う"})
-    [taro_next] = _ids(session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "次の一手"}]}))
-    # 前の番で受け取った語りと、自分の一手は届け直さない
-    assert session.turn(TARO)["record"]["seen"] == ["テスト花子: 笑う"]
-
-    assert [played["seen"] for played in session.played(TARO)] == [["市に鐘が鳴った"]]
-    first = session.load().records[0]
-    assert (first.id, first.kind, first.character_id, first.witnesses, first.time) == (
-        narration, "語り", None, [TARO, HANAKO], "1200/04/01 12:00")
-    with pytest.raises(ValueError, match="人物の行でない"):
-        _play(session, narration, {"action": "鳴らす"})
-    assert _ids(session.clear(taro_next)) == [taro_next]
-    assert len(session.clear()) == 3
-
-
-def test_add_checks_the_witnesses():
-    session = _staged()
-    turn = {"character_id": TARO, "range": "一手"}
-
-    with pytest.raises(ValueError, match="知り合いでない"):
-        session.add({"witness_ids": [HANAKO, STRANGER], "turns": [turn]})
-    with pytest.raises(ValueError, match="登場人物でない"):
-        session.add({"witness_ids": [99], "turns": [turn]})
-    with pytest.raises(ValueError, match="登場人物でない"):
-        session.add({"witness_ids": [], "turns": [{"character_id": 99, "range": "一手"}]})
-    with pytest.raises(ValueError, match="witness_ids"):
-        session.add({"narration": "鐘が鳴った", "turns": []})
-    with pytest.raises(ValueError, match="turns か narration"):
-        session.add({"witness_ids": [], "turns": []})
-    # 見聞きする人物を渡し忘れた手番は、一手が誰にも届かないまま進むので断る
-    with pytest.raises(ValueError, match="見聞きする人物"):
-        session.add({"turns": [turn]})
-    # 欄の名を書き違えると、黙って空のまま進むので断る
-    with pytest.raises(ValueError, match="知らない欄"):
-        session.add({"witnesses": [HANAKO], "turns": [turn]})
-    assert session.load().records == []
-    # 手番の無い語りは、時刻を渡さなければ断り、渡せばその時刻で入る
-    with pytest.raises(ValueError, match="語りの時刻"):
-        session.add({"narration": "半刻が過ぎた", "witness_ids": [TARO], "turns": []})
-    [alone_narration] = session.add({"narration": "半刻が過ぎた", "witness_ids": [TARO], "time": "1200/04/01 12:30",
-                                     "turns": []})
-    assert alone_narration.time == "1200/04/01 12:30"
-    # 誰にも見せない一手は、空を渡せば通る
-    [alone] = session.add({"turns": [{"character_id": TARO, "range": "一人で考える", "witness_ids": []}]})
-    assert alone.witnesses == []
-
-    # 語りは知り合いでなくても届く。手番ごとの見聞きする人物は、語りの人物に代わる
-    added = session.add({"narration": "鐘が鳴った", "witness_ids": [TARO, HANAKO, STRANGER],
-                         "turns": [{"character_id": TARO, "range": "一手", "witness_ids": [HANAKO]}]})
-    assert [record.witnesses for record in added] == [[TARO, HANAKO, STRANGER], [HANAKO]]
-    # 語りは、見聞きする人物に入れなくても、一緒に足す手番の人物に届く
-    narration, own_turn = session.add({"narration": "風が吹いた", "witness_ids": [HANAKO],
-                                       "turns": [{"character_id": TARO, "range": "風を受けての一手"}]})
-    assert narration.witnesses == [HANAKO, TARO] and own_turn.witnesses == [HANAKO]
 
 
 def _run(command: str, **values) -> Any:
     return episode_session.run(episode_session.argparse.Namespace(command=command, **values))
 
 
-def test_read_after_shows_the_moves_and_the_open_turns():
+
+def test_close_keeps_each_actors_outcome_until_staged_again():
     session = _staged()
-    narration, taro_turn, hanako_turn = _ids(session.add({
-        "narration": "市に鐘が鳴った", "witness_ids": [TARO, HANAKO],
-        "turns": [{"character_id": TARO, "range": "一手"}, {"character_id": HANAKO, "range": "一手"}]}))
-    _play(session, taro_turn, {"thought": "鐘だ", "action": "見上げる", "aim": "鐘の元を探す"})
-
-    rows = _run("read", episode=session.episode_id, after=narration)
-    # 語り部の読む行は、人物を名前にし、空の欄を出さない。一手の欄の無い人物の行が、まだ埋まっていない手番
-    assert rows == [
-        {"id": taro_turn, "kind": "人物", "character": "テスト太郎", "witnesses": [HANAKO], "request": "一手",
-         "answer": {"beats": [{"type": "thought", "value": "鐘だ"}, {"type": "action", "value": "見上げる"}],
-                    "aim": "鐘の元を探す"}},
-        {"id": hanako_turn, "kind": "人物", "character": "テスト花子", "witnesses": [TARO], "request": "一手"}]
-    assert [row["id"] for row in _run("read", episode=session.episode_id, after=None)] == [narration, taro_turn, hanako_turn]
-
-
-def test_add_answer_and_clear_return_only_what_the_caller_lacks():
-    session = _staged()
-    added = _run("add", episode=session.episode_id, turns=None, character=TARO, sense=None, want=None, range="市に着いた",
-                 seen_as=None, witness=f"{HANAKO}", time=None, narration="市に鐘が鳴った")
-    # 書いたばかりの要求・語りは返さない
-    narration, taro_turn = added
-    assert added == [{"id": narration["id"], "kind": "語り", "character": None},
-                     {"id": taro_turn["id"], "kind": "人物", "character": "テスト太郎"}]
-    # 一手を入れると、語り部に返す一行が返る(人物役はそれをそのまま返す)
-    assert _run("answer", episode=session.episode_id, record=taro_turn["id"],
-                beat=[["action", "見回す"], ["speech", "さて"]], aim=None, to=None) == {
-        "reply": f"終わった {taro_turn['id']}: 見回す「さて」 → 語り部"}
-    session.add({"witness_ids": [], "turns": [{"character_id": HANAKO, "range": "太郎が来た"}]})
-    # 消した手番の人物を返すので、取り消しを送る人物役を読み直さずに分かる
-    assert _run("clear", episode=session.episode_id, from_record=taro_turn["id"]) == {
-        "episode_id": session.episode_id, "deleted": 2, "turns": 2, "characters": ["テスト太郎", "テスト花子"]}
-
-
-def test_close_keeps_each_actors_outcome_until_replayed():
-    session = _staged()
-    [turn] = session.add({"witness_ids": [HANAKO], "turns": [{"character_id": TARO, "range": "名乗る"}]})
-    _play(session, turn.id, {"action": "名乗る", "speech": "太郎だ"})
 
     outcome = session.close(TARO, {"histories": ["市で見知らぬ人と会った"],
                                    "met": [{"name": "見知らぬ人", "relation": "市で会った人", "history": "名乗った"}]})
@@ -923,34 +717,47 @@ def test_close_keeps_each_actors_outcome_until_replayed():
         session.close(TARO, {"met": [{"name": "話に出ない人", "relation": "知人", "history": "会った"}]})
     with pytest.raises(ValueError, match="知らない欄"):
         session.close(TARO, {"history": "欄の名の書き違い"})
-    # 演じ直すと差分は古くなるので、行を消すと差分も消える
-    session.clear(turn.id)
+    # 根拠にした本文の一節と、嘘になったわけは、書かせるだけで残さない
+    outcome = session.close(TARO, {
+        "histories": [{"text": "市で見知らぬ人と会った", "basis": "「太郎だ」と名乗った"}],
+        "worn": [{"name": "短剣", "description": "短剣を腰に差している", "basis": "短剣を差した"}],
+        "stale": [{"line": "妹がどこにいるのか、まだ分からない", "why": "市で会えた", "rest": ""}]})
+    assert (outcome["histories"], outcome["worn"], outcome["stale"]) == (
+        ["市で見知らぬ人と会った"], [{"name": "短剣", "description": "短剣を腰に差している"}],
+        [{"line": "妹がどこにいるのか、まだ分からない", "rest": ""}])
+    # 登場人物を写し直すと、前の回の差分は消える
+    session.start(session.load().cast)
     assert session.written() == ([], [])
+
+
+def test_close_asks_for_the_stage_first():
+    # 前の形のファイル(手番の行を持っていたころ)も、読まずに同じく断る
+    session = SessionStore(1)
+    with pytest.raises(ValueError, match="先に stage"):
+        session.close(TARO, {})
+    session.dir.mkdir(parents=True)
+    (session.dir / "session.json").write_text(json.dumps({"version": 3, "cast": {}, "records": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="先に stage"):
+        session.close(TARO, {})
 
 
 def test_apply_writes_the_actors_outcomes(world, mock_ai):
     taro, hanako = world.character_ids
     session = SessionStore(world.episode_id)
     episode_session.stage(session)
-    [turn] = session.add({"witness_ids": [hanako], "turns": [{"character_id": taro, "range": "声をかける"}]})
-    _play(session, turn.id, {"action": "手を振る", "speech": "よう、花子"})
     session.close(taro, {"histories": ["市で花子に声をかけた"]})
-    # 締めていない人物がいれば、何も入れずに断る(あとから足すと、締めた人物の差分が二重に入る)
-    with pytest.raises(ValueError, match="締めていない人物: テスト花子"):
+    # 差分を書いていない人物がいれば、何も入れずに断る(あとから足すと、先に入れた人物の差分が二重に入る)
+    with pytest.raises(ValueError, match="差分を書いていない人物: テスト花子"):
         episode_session.apply(session)
     session.close(hanako, {})
-
-    assert "よう、花子" in session.text()
 
     applied = episode_session.apply(session)
 
     assert not mock_ai.calls
     assert applied["histories"] == 1
-    # 差分を入れ終えた行は語の元にせず、消して演じ直せばまた元にする
-    assert session.text() == ""
-    session.clear()
-    session.add({"witness_ids": [hanako], "narration": "雨が降り出す", "time": "1200/04/01 13:00"})
-    assert "雨が降り出す" in session.text()
+    # 二度入れると、来歴・関係が重なる
+    with pytest.raises(ValueError, match="差分はもう入れた"):
+        episode_session.apply(session)
     with get_env_session() as s:
         assert s.scalars(select(CharacterHistory).where(
             CharacterHistory.character_id == taro, CharacterHistory.description == "市で花子に声をかけた")).one()
@@ -962,8 +769,6 @@ def test_close_and_apply_write_the_actors_habits(world, mock_ai, shown):
         character_id=taro, situation="花子に頼むとき", target_character_id=hanako, text="長々と前置きする")))["id"]
     session = SessionStore(world.episode_id)
     episode_session.stage(session)
-    [turn] = session.add({"witness_ids": [hanako], "turns": [{"character_id": taro, "range": "頼む"}]})
-    _play(session, turn.id, {"action": "目で合図する", "speech": "頼む"})
     with pytest.raises(ValueError, match="登場人物でない"):
         session.close(taro, {"habits": [{"situation": "s", "partner": "話に出ない人", "text": "t", "replaces": None}]})
     with pytest.raises(ValueError, match="知らない欄"):
@@ -983,7 +788,7 @@ def test_close_and_apply_write_the_actors_habits(world, mock_ai, shown):
 
     assert sorted(applied["nuances"]) == [
         "テスト太郎: 市を歩くとき → 人波の端を選ぶ", "テスト太郎: 花子に頼むとき → 目で合図するだけで済ませる"]
-    time = Stamp.parse("1200/04/01 12:00:01")
+    time = Stamp.parse("1200/04/01 18:00:00")
     with get_env_session() as s:
         rows = {row.text: row for row in s.scalars(select(CharacterNuance).where(CharacterNuance.character_id == taro))}
         # 変わった癖は前の行を話の差分の時刻で終え、変わった後の行を足す
@@ -1040,8 +845,6 @@ def test_close_and_apply_change_the_actors_motivations(world, mock_ai, shown):
     hanakos = _motivate(shown, hanako, "1199/01/01", 3, "花子の思い")
     session = SessionStore(world.episode_id)
     episode_session.stage(session)
-    [turn] = session.add({"witness_ids": [hanako], "turns": [{"character_id": taro, "range": "謝る"}]})
-    _play(session, turn.id, {"action": "頭を下げる", "speech": "悪かった"})
     with pytest.raises(ValueError, match="知らない欄"):
         session.close(taro, {"motivations": [{"motivation_id": shop, "strength": 4}]})
     session.close(taro, {"histories": ["花子に謝った"], "motivations": [
@@ -1055,8 +858,8 @@ def test_close_and_apply_change_the_actors_motivations(world, mock_ai, shown):
 
     assert sorted(applied["motivations"]) == ["テスト太郎: 市に店を持ちたい(強さ 4)", "テスト太郎: 花子と市を歩きたい(強さ 2)"]
     assert sorted(applied["ended_motivations"]) == ["テスト太郎: 市に店を持ちたい", "テスト太郎: 花子に謝りたい"]
-    # 差分は話の時刻(12:00:00)の 1 秒後に入る
-    time = Stamp.parse("1200/04/01 12:00:01")
+    # 差分は話の終わりに入る
+    time = Stamp.parse("1200/04/01 18:00:00")
     with get_env_session() as s:
         rows = {row.id: row for row in s.scalars(select(CharacterMotivation).where(
             CharacterMotivation.character_id.in_([taro, hanako]))).all()}
@@ -1065,83 +868,6 @@ def test_close_and_apply_change_the_actors_motivations(world, mock_ai, shown):
         assert sorted((row.text, row.strength) for row in added) == [
             ("市に店を持ちたい", 4), ("花子と市を歩きたい", 2)]
 
-
-def test_add_one_turn_from_arguments():
-    session = _staged()
-    args = episode_session.argparse.Namespace(character=TARO, sense="鐘の音が背に響く", want=[["speech", "鐘だと声を上げる"]],
-                                              range="鐘を聞いての一手", seen_as=None, witness=f"{HANAKO}",
-                                              time="1200/04/01 12:00", narration="市に鐘が鳴った")
-
-    narration, turn = session.add(episode_session._turn_from_args(args))
-
-    assert (narration.kind, narration.text, narration.witnesses) == ("語り", "市に鐘が鳴った", [HANAKO, TARO])
-    assert turn.request is not None
-    assert (turn.character_id, turn.witnesses, turn.time) == (TARO, [HANAKO], "1200/04/01 12:00")
-    # 要求は見出しを付けずに、感じたこと → してほしいこと → 動いてよい幅の順で人物役に渡る
-    assert turn.request.text() == "鐘の音が背に響く\n鐘だと声を上げる\n鐘を聞いての一手"
-    # 誰にも見せない手番は空の文字列で渡す
-    alone = episode_session.argparse.Namespace(character=HANAKO, sense=None, want=None, range="一人で考える", seen_as=None,
-                                               witness="", time=None, narration=None)
-    [alone_turn] = session.add(episode_session._turn_from_args(alone))
-    assert alone_turn.witnesses == []
-    # いま開いている自分の番の行を読む。番でなければ、待ちきれずにまだだと返す
-    assert episode_session.read_turn(session, TARO)["record"]["id"] == turn.id
-    assert episode_session.read_turn(session, HANAKO)["status"] == "waiting"
-
-
-def test_clear_lets_the_actors_play_again():
-    session = _staged()
-    session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "市に着いた"}]})
-    assert session.turn(HANAKO)["status"] == "waiting"
-
-    assert len(session.clear()) == 1
-    assert session.load().records == []
-    # 登場人物と知り合いの組は残るので、stage を読み直さずに足せる
-    [turn] = session.add({"witness_ids": [], "turns": [{"character_id": HANAKO, "range": "市に着いた"}]})
-    # 前の埋まっていない手番が消えたので、新しい手番が回る
-    assert session.turn(HANAKO)["status"] == "turn"
-    # 消した行の id は使い直さない(止めた人物役が、古い行の id に一手を入れないように)
-    assert turn.id == 2
-
-
-def test_clear_from_a_record_replays_from_there():
-    session = _staged()
-    first, second, third = _ids(session.add({"witness_ids": [], "turns": [
-        {"character_id": TARO, "range": "市に着いた"}, {"character_id": HANAKO, "range": "太郎が来た"},
-        {"character_id": TARO, "range": "花子が笑った"}]}))
-    _play(session, first, {"thought": "混んでいる", "action": "辺りを見回す", "speech": "さて"})
-    _play(session, second, {"action": "笑う"})
-
-    assert _ids(session.clear(second)) == [second, third]
-    assert _ids(session.load().records) == [first]
-    assert not (session.dir / "answers" / f"{second}.json").exists()
-    # 起こし直した人物役は、残った自分の手番だけを読む(時刻とほかの人物の行は入らない)
-    assert session.played(TARO) == [{
-        "id": first, "seen": [], "request": "市に着いた", "beats": [
-            {"type": "thought", "value": "混んでいる"}, {"type": "action", "value": "辺りを見回す"}, {"type": "speech", "value": "さて"}]}]
-    assert session.played(HANAKO) == []
-    with pytest.raises(ValueError, match="セッションの行でない"):
-        session.clear(third)
-
-
-def test_simultaneous_turns_open_together():
-    session = _staged()
-    taro_turn, hanako_turn = _ids(session.add({"witness_ids": [TARO, HANAKO], "simultaneous": True, "turns": [
-        {"character_id": TARO, "range": "梁を押さえる"}, {"character_id": HANAKO, "range": "男を引き出す"}]}))
-    [taro_next] = _ids(session.add({"witness_ids": [HANAKO], "turns": [{"character_id": TARO, "range": "次の一手"}]}))
-
-    # 組の手番は、前の人物の一手を待たずに一度に番が開く。組でない次の手番は、組が埋まるまで待つ
-    assert session.turn(HANAKO)["record"]["id"] == hanako_turn
-    _play(session, hanako_turn, {"action": "男の脇を抱える"})
-    assert session.turn(TARO)["record"]["id"] == taro_turn
-    # 同じ組のほかの人物の一手は、同時に動いたので届かない
-    assert session.turn(TARO)["record"]["seen"] == []
-    _play(session, taro_turn, {"action": "灯りで梁を押さえる"})
-    # 組の一手は、次の自分の番で届く
-    assert session.turn(TARO)["record"] == {"id": taro_next, "seen": ["テスト花子: 男の脇を抱える"], "request": "次の一手"}
-    assert [record.simultaneous for record in session.load().records] == [False, True, False]
-    # 設定と照らす語の元は一手だけ(プロットから写した行動・言う中身と幅は、プロットからもう挙げている)
-    assert session.text() == "灯りで梁を押さえる\n男の脇を抱える"
 
 
 def test_write_file_keeps_the_whole_result(tmp_path, monkeypatch: pytest.MonkeyPatch):
@@ -1152,25 +878,6 @@ def test_write_file_keeps_the_whole_result(tmp_path, monkeypatch: pytest.MonkeyP
     assert written["file"] == str(tmp_path / "knowledge-e1-c2.json")
     assert json.loads((tmp_path / "knowledge-e1-c2.json").read_text(encoding="utf-8")) == result
 
-
-def test_knowledge_for_starting_brings_the_style_and_the_played_turns(world):
-    taro, hanako = world.character_ids
-    session = SessionStore(world.episode_id)
-    episode_session.stage(session)
-    starting = episode_session.argparse.Namespace(character=taro, episode=world.episode_id, time=None, with_style=True,
-                                                  with_played=True)
-    result = episode_session.knowledge(starting)
-    assert isinstance(result["書き方"], str)
-    # まだ動いていなければ、自分の手番の欄を入れない
-    assert "自分がもう動いた手番" not in result
-
-    [turn] = session.add({"witness_ids": [], "turns": [{"character_id": taro, "range": "市に着いた"}]})
-    _play(session, turn.id, {"action": "見回す"})
-    assert [row["id"] for row in episode_session.knowledge(starting)["自分がもう動いた手番"]] == [turn.id]
-    # 日をまたいで読み直すときは、データだけを読む
-    rereading = episode_session.argparse.Namespace(character=taro, episode=world.episode_id, time=None, with_style=False,
-                                                   with_played=False)
-    assert {"書き方", "自分がもう動いた手番"}.isdisjoint(episode_session.knowledge(rereading))
 
 
 def test_turn_commands_do_not_load_sqlalchemy():
@@ -1249,6 +956,8 @@ def test_read_episode_casting_without_episodes(shown, world, mock_ai, monkeypatc
 
     # AI を呼ばず、関わった話は人物ごとの入口で読む。語り部には筋書きも来歴も渡さない
     assert asked == []
+    # 話の中で日をまたぐのに終わりが空のプロットは、取材の前に作者に返す
+    assert result["この話"]["終わり"] == "1200/04/01 18:00:00"
     taro_row = _member(result["登場人物"], world.character_ids[0])
     assert not {"関わった話(古い順)", "筋書き", "来歴(古い順)"} & set(taro_row)
     # 候補は結ぶかを決める名前と人物像だけ
@@ -1316,171 +1025,42 @@ def test_read_knowledge_drops_the_histories_with_people_off_stage(shown, world):
     assert relations["テスト花子"]["来歴(古い順)"] == ["5年前、市で再会する"]
 
 
-def test_beats_and_the_reply():
-    session = _staged()
-    [turn] = session.add({"witness_ids": [HANAKO], "turns": [{
-        "character_id": TARO, "sense": "花子が背を向けた", "range": "呼び止めるまで",
-        "want": [{"type": "speech", "value": "待てと呼び止める"}, {"type": "action", "value": "花子の袖をつかむ"}]}]})
-    # 人物役には見出しの無い一続きの文で渡る(作者の意図として読ませない)
-    record = session.turn(TARO)["record"]
-    assert record["request"] == "花子が背を向けた\n待てと呼び止める\n花子の袖をつかむ\n呼び止めるまで"
 
-    beats = [{"type": "action", "value": "一歩出る"}, {"type": "speech", "value": "おい"},
-             {"type": "action", "value": "手を伸ばしかけて止める"}, {"type": "speech", "value": "……待て"}]
-    with pytest.raises(ValueError, match="type"):
-        session.answer(turn.id, [{"type": "gesture", "value": "x"}], None)
-
-    _, reply = session.answer(turn.id, beats, "引き留める")
-
-    # 行動とセリフは起きた順に一続きで見せる
-    assert reply == f"終わった {turn.id}: 一歩出る「おい」手を伸ばしかけて止める「……待て」 → 語り部"
-    assert [speech["speech"] for speech in session.speeches()] == ["おい", "……待て"]
+def _close(episode_id: int, outcome: Any = None) -> Any:
+    return _run("close", episode=episode_id, outcome=None if outcome is None else json.dumps(outcome, ensure_ascii=False))
 
 
-def test_a_move_aimed_at_someone_passes_the_turn_to_them():
-    session = _staged()
-    [taro_turn] = session.add({"witness_ids": [HANAKO, STRANGER], "turns": [
-        {"character_id": TARO, "range": "声をかける", "seen_as": "若い男"}]})
-    [stranger_turn] = session.add({"witness_ids": [TARO, HANAKO], "turns": [
-        {"character_id": STRANGER, "range": "見ている", "seen_as": "背の高い女"}]})
-    session.answer(taro_turn.id, [{"type": "action", "value": "会釈する"}], None)
-    # 一手を向けた相手の番の行が足され、見聞きする人物は一手を入れた人物とその場の人物になる
-    _, reply = session.answer(stranger_turn.id, [{"type": "speech", "value": "どうも"}], None, to="若い男")
-    taro_next = session.load().records[-1]
-    assert reply == f"終わった {stranger_turn.id}: 「どうも」 → 番: テスト太郎(行 {taro_next.id})"
-    assert (taro_next.character_id, taro_next.witnesses) == (TARO, [STRANGER, HANAKO])
-    assert taro_next.shown_as == {STRANGER: "若い男", HANAKO: "テスト太郎"}
-    assert session.turn(TARO)["record"] == {"id": taro_next.id, "seen": ["背の高い女: 「どうも」"], "request": "この場での一手"}
+def test_close_without_an_outcome_gives_the_fields_the_styles_and_the_rows_to_change(world, mock_ai, shown):
+    taro, hanako = world.character_ids
+    shown(CommitCharacterNuance(CharacterNuanceCreateForm(character_id=taro, situation="市を歩くとき", text="人波の端を選ぶ")))
+    episode_session.stage(SessionStore(world.episode_id))
 
-    # 語り部を名指すか、名指さなければ、番は語り部に戻る
-    _, reply = session.answer(taro_next.id, [{"type": "action", "value": "うなずく"}], None, to="語り部")
-    assert reply == f"終わった {taro_next.id}: うなずく → 語り部"
-    assert session.load().records[-1].id == taro_next.id
+    result = _close(world.episode_id)
+
+    assert set(result) == {"差分の欄", "要約の書き方", "来歴の書き方", "関係の書き方", "登場人物"}
+    assert set(result["登場人物"]) == {"テスト太郎", "テスト花子"}
+    own = result["登場人物"]["テスト太郎"]
+    # 来歴・知っている人物のような、差分で書き換えない大きな欄は渡さない
+    assert set(own) == {"装い", "外見", "癖(場面ごとの振る舞い)", "モチベーション(強い順)", "関係"}
+    assert "人波の端を選ぶ" in json.dumps(own["癖(場面ごとの振る舞い)"], ensure_ascii=False)
+    assert not mock_ai.calls
 
 
-def test_a_move_aimed_at_an_unknown_name_returns_to_the_narrator():
-    session = _staged()
-    # 語りにだけ出た初対面の相手は、まだ呼び名が決まっていない
-    [_, turn] = session.add({"narration": "背の高い女が立っている", "witness_ids": [STRANGER], "turns": [
-        {"character_id": TARO, "range": "声をかける", "seen_as": "若い男"}]})
+def test_close_writes_everyones_outcome_at_once(world, mock_ai):
+    taro, hanako = world.character_ids
+    session = SessionStore(world.episode_id)
+    episode_session.stage(session)
 
-    record, reply = session.answer(turn.id, [{"type": "speech", "value": "おい"}], None, to="背の高い女")
+    # 書き忘れた人物がいれば、名前を挙げて断る
+    with pytest.raises(ValueError, match="テスト花子"):
+        _close(world.episode_id, {"テスト太郎": {}})
+    # 崩れた差分は、だれの分かを添えて断る
+    with pytest.raises(ValueError, match="テスト花子: .*知らない欄"):
+        _close(world.episode_id, {"テスト太郎": {}, "テスト花子": {"history": "欄の名の書き違い"}})
+    _close(world.episode_id, {"テスト太郎": {"histories": ["市で花子に声をかけた"]}, "テスト花子": {}})
 
-    assert record.answer is not None
-    assert reply == f"終わった {turn.id}: 「おい」 → 語り部"
-    assert session.load().records[-1].id == turn.id
-
-
-def test_narration_reaches_an_actor_who_is_alone():
-    session = _staged()
-    with pytest.raises(ValueError, match="witness_ids"):
-        session.add({"narration": "鐘が鳴った", "witness_ids": [], "time": "1200/04/01 12:30", "turns": []})
-
-    session.add({"narration": "鐘が鳴った", "witness_ids": [], "turns": [{"character_id": TARO, "range": "一手"}]})
-
-    assert session.turn(TARO)["record"]["seen"] == ["鐘が鳴った"]
-
-
-def test_a_simultaneous_move_returns_to_the_narrator_even_when_answered_last():
-    session = _staged()
-    taro_turn, hanako_turn = _ids(session.add({"witness_ids": [TARO, HANAKO], "simultaneous": True, "turns": [
-        {"character_id": TARO, "range": "梁を押さえる"}, {"character_id": HANAKO, "range": "男を引き出す"}]}))
-    session.answer(hanako_turn, [{"type": "action", "value": "男の脇を抱える"}], None)
-    # 組の残りの一人になっても、組の手番は番を渡さずに語り部へ返す
-    _, reply = session.answer(taro_turn, [{"type": "speech", "value": "引け"}], None, to="テスト花子")
-    assert reply == f"終わった {taro_turn}: 「引け」 → 語り部"
-    assert session.load().records[-1].id == hanako_turn
-
-
-def test_want_speech_is_the_gist_not_the_words():
-    session = _staged()
-    with pytest.raises(ValueError, match="言う中身で書く"):
-        session.add({"witness_ids": [], "turns": [{"character_id": TARO, "want": [{"type": "speech", "value": "「待て」"}]}]})
-
-
-def test_shown_beats_joins_actions_and_hides_thoughts():
-    assert store.shown_beats([{"type": "thought", "value": "寒い"}, {"type": "action", "value": "襟を立てる"},
-                              {"type": "action", "value": "歩き出す"}, {"type": "speech", "value": "行くか"}]) == \
-        "襟を立てる、歩き出す「行くか」"
-
-
-def test_strangers_see_a_look_until_they_introduce_themselves():
-    session = _staged()
-    turn = {"character_id": STRANGER, "range": "声をかける"}
-    with pytest.raises(ValueError, match="seen_as"):
-        session.add({"witness_ids": [TARO], "turns": [turn]})
-    [first] = session.add({"witness_ids": [TARO], "turns": [{**turn, "seen_as": "背の高い女"}]})
-    session.answer(first.id, [{"type": "speech", "value": "道を聞きたい"}], None)
-    [taro_turn] = session.add({"witness_ids": [STRANGER], "turns": [
-        {"character_id": TARO, "range": "答える", "seen_as": "若い男"}]})
-    # 知り合いでない相手の一手は、見た目の呼び名で届く
-    assert session.turn(TARO)["record"]["seen"] == ["背の高い女: 「道を聞きたい」"]
-    session.answer(taro_turn.id, [{"type": "speech", "value": "太郎だ。どこへ"}], None)
-
-    # 名乗り合ったら、この行から後は名前で届く
-    [named] = session.add({"witness_ids": [TARO], "introduce": [[TARO, STRANGER]],
-                           "turns": [{"character_id": STRANGER, "range": "名乗る"}]})
-    assert session.turn(STRANGER)["record"]["seen"] == ["若い男: 「太郎だ。どこへ」"]
-    session.answer(named.id, [{"type": "speech", "value": "見知らぬ人よ"}], None)
-    [taro_next] = _ids(session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "次"}]}))
-    assert session.turn(TARO)["record"] == {"id": taro_next, "seen": ["見知らぬ人: 「見知らぬ人よ」"], "request": "次"}
-
-
-def test_said_rows_are_moves_already_made():
-    session = _staged()
-    said, hanako_turn = _ids(session.add({"witness_ids": [HANAKO, TARO], "turns": [
-        {"character_id": TARO, "said": [{"type": "action", "value": "戸を開ける"}, {"type": "speech", "value": "ただいま"}],
-         "witness_ids": [HANAKO]},
-        {"character_id": HANAKO, "range": "迎える"}]}))
-
-    # 作者の書いた言動は、一手の入った行になり、番を開かずにほかの人物へ届く
-    assert session.turn(TARO)["status"] == "waiting"
-    assert session.turn(HANAKO)["record"] == {"id": hanako_turn, "seen": ["テスト太郎: 戸を開ける「ただいま」"], "request": "迎える"}
-    assert [speech["speech"] for speech in session.speeches()] == ["ただいま"]
-    with pytest.raises(ValueError, match="want を付けない"):
-        session.add({"witness_ids": [], "turns": [{"character_id": TARO, "said": [{"type": "action", "value": "座る"}],
-                                                   "want": [{"type": "action", "value": "座る"}]}]})
-    assert said == 1
-
-
-def test_old_session_files_are_refused_and_cleared():
-    session = _staged()
-    session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "一手"}]})
-    raw = json.loads((session.dir / "session.json").read_text(encoding="utf-8"))
-    (session.dir / "session.json").write_text(json.dumps({**raw, "version": 1}), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="clear"):
-        session.load()
-    # 全部を消すときは読まずに消し、行の id は使い直さない
-    assert session.clear() == []
-    assert session.load().records == [] and session.load().next_id == 2
-
-
-def test_speech_check_lists_the_lines_missing_from_the_prose(tmp_path):
-    session = _staged()
-    [turn] = session.add({"witness_ids": [], "turns": [{"character_id": TARO, "range": "一手"}]})
-    session.answer(turn.id, [{"type": "speech", "value": "よう、 花子"}, {"type": "speech", "value": "元気か"}], None)
-    prose = tmp_path / "prose.txt"
-    prose.write_text("太郎は手を挙げた。\n「よう、｜花子《はなこ》」\n", encoding="utf-8")
-
-    # 空白・改行・ルビは見ずに、字句のまま載っているかだけを見る
-    assert episode_session.speech_check(session, str(prose)) == {
-        "checked": 2, "missing": [{"id": turn.id, "character": "テスト太郎", "speech": "元気か"}]}
-
-
-def test_close_without_an_outcome_gives_the_fields_and_the_styles(monkeypatch: pytest.MonkeyPatch):
-    asked = []
-
-    def call(name, payload):
-        asked.append((name, payload))
-        return {"text": f"{payload['writing_style']['scope']}の行"}
-    monkeypatch.setattr(episode_session, "call", call)
-
-    result = episode_session.close(episode_session.argparse.Namespace(episode=1, character=TARO, outcome=None))
-
-    assert set(result) == {"差分の欄", "来歴の書き方", "関係の書き方"}
-    # 全体の行は起動のときに読んでいるので、範囲の行だけを読む
-    assert all(payload["writing_style"]["with_common"] is False for _, payload in asked)
+    assert [(outcome["character_id"], outcome["histories"]) for outcome in session.written()[0]] == [
+        (taro, ["市で花子に声をかけた"]), (hanako, [])]
 
 
 def test_as_text_writes_headings_and_values():

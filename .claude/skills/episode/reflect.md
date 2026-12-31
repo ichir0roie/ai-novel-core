@@ -1,72 +1,85 @@
 # 世界に反映する(確定のあと)
 
-スキル `episode` の手順 9 と、「ep<話id> done」。スキル `interactive-episode` も、確定のあとはここに従う。
+スキル `episode` の手順 9 と「ep<話id> done」。スキル `interactive-episode` も、確定のあとはここに従う。
 
-本文の確定(`CommitEpisode`)は AI を回さない。確定のあと、登場人物ごとの差分を一つの形で入れる(`data_access_logic/readme.md` の「話の差分」)。差分は次の欄で、AI を挟まずに db へ入る。
+差分(人物ごとの変わったこと)と要約は、次の話を演じる人物役の記憶になる。どちらも確定した本文から書き、本文に無いことは、取材で演じていても起きていない。
 
-| 差分 | 入る先 |
+## 差分を書いて入れる
+
+このセッションの Claude が全員分を一度に書く。人物役は起こさない。差分は一つの話に一度だけ入れる(二度入れると、来歴・関係が重なる)。途中で止まった回の続きで、`ReadOutcomes` の `rows` に本文から入れた行(来歴・関係の来歴・モチベーション)がもうあれば、要約が本文に合うかを見て(合わなければ書いて入れ)、4 から続ける。
+
+1. **本文を読み直す**: `ReadEpisodeTexts`(作者が直していることがある)
+2. **新しい語を足す**: 下の「新しい語を足す」
+3. **差分と要約を書いて入れる**
+   1. `.venv/bin/python -m tool.episode_session stage --episode <id>`(差分の置き場を空から作る)
+   2. `.venv/bin/python -m tool.episode_session close --episode <id>` の返り(欄・要約の書き方・書き換える前からの行)を最後まで読む
+   3. 差分と要約を書き(本文に出ない胸の内は `<作業>/memo/` の「内心」から採る)、本文を頭から読み直して、一行ずつ、根拠があるか・その人物がその場で知れたことか・次の話で嘘にならないかを確かめて直す。次に会ったときの知識・態度・持ち物・体・約束が変わるのに抜けていることは足す
+   4. 差分を `close --episode <id> --outcome -` にヒアドキュメントで渡し(`error:` が返ったら、直して全員分を打ち直す)、`apply --episode <id>` で入れる。要約は `episode.update_episode_summary.UpdateEpisodeSummary` `{'episode_id': …, 'text': <全文>}` で入れる
+4. **返りを見る**: `skipped` に大事なことが落ちていれば、入口で足す。`corrected`(書き換えた前からの行)で、今も言えることまで消えていれば戻す
+5. **知る相手を足す**: `.venv/bin/python -m tool.episode_session resolve-knowledge --episode <id>`
+6. **群れの出入りを入れる**(下)
+7. **本文と突き合わせる**(下)
+
+## 新しい語を足す
+
+本文に出た語のうち、この先の話でも使う固有の語(獣・魔物、道具、制度、仕事の名前など)だけを足す。その場面かぎりの物、描写の言い回し、人名・場所・群れの名前は足さない。迷ったら足さない。
+
+語と一文の説明を `idea.resolve_ideas.ResolveIdeas` `{'ideas': [{'keyword': …, 'description': …, 'kind': …}], 'location_id': …, 'time': '<話の時刻>'}` で引き、同じ事柄のアイデアが返ったら(`maybe` も読む)、呼び名が違っても足さない。残った語を、同じ形の配列で `.venv/bin/python -m tool.episode_session add-ideas --episode <id> --ideas -` に渡す。返りの `near`(意味の近い既存のアイデアがある語)は報告に書く。
+
+## 本文と突き合わせる
+
+書いた本人は自分の食い違いに気づかないので、別の役に突き合わせさせる。
+
+1. `episode.read_outcomes.ReadOutcomes` `{'episode_id': …}` の出力と、確定した本文を、それぞれファイルに置く。人物のデータは、登場人物ごとに `.venv/bin/python -m tool.episode_session knowledge --episode <id> --character <人物id>` で書き出し直す(前のファイルには、そのあとに直した行が入っていない)
+2. エージェント `carry-check` に、そのパスを渡す。時刻が後の話にもう本文があれば、次の話の本文のパスも渡す
+3. 返ったズレを一件ずつ本文と照らし、合っているものを直す。消す・短くするを先に考える。`ReadOutcomes` の `text` に付く相手・物の名前、場面、強さは表示だけなので、直す文に入れない
+
+直す入口は、種別ごとに `Update…`(id と変える欄)と `Delete…`(id)がある。
+
+| 種別 | 直す・消す |
 | --- | --- |
-| `histories`: この話で本人の何が変わったか(境遇・立場・身の上、初めて知った事実・秘密、忘れられない出来事。一つの変わり目につき一行)。話の中でしたことの流れは書かない(話の要約に残る) | その人物の来歴の行(話の時刻から、本人だけが知る) |
-| `met`: この話で初めて言葉を交わした・名乗り合った相手 | 本人から相手への向きの関係(すでにあれば足さない) |
-| `ties`: もう関係のある相手とのあいだで、次に会ったときの態度が変わること(約束・貸し借り・喧嘩・仲直り・呼び名) | 本人から相手への向きの関係の来歴の行 |
-| `worn`: 身に着けた・手にした、人から見て分かる物 | 種別「装い」のスキル |
-| `removed`: 外した・手放した・壊れた物(今の装いの名前) | その装いの来歴の行を話の時刻で終える |
-| `moved_to`: 住まい・拠点を移した先(場所の名前) | 居場所の行 |
-| `learned`: この話で初めて知った物事・制度・言葉・組織(群れ)の名前(作中の呼び名) | 話の時刻・場所で効く、呼び名か本質の名前が同じアイデアの呼び名の行の知る相手(話の時刻の直後から)。当たる行が無く、作品の群れの名前か表の名に一つだけ当たれば、外から知った群れとして見方の行(`social_group_view`。成員なら足さない)。どちらにも当たらなければ入れずに `skipped` に出す |
-| `nuance_changes`: 新しく見えた・変わった、その人物らしい癖・思い込み。本文から AI が書く差分(`ReflectEpisode`)と、人物役の `habits`(`close` が癖の増減に直す)から入る | 癖・思い込みの行(今ある行と同じ中身は足さない) |
-| `motivations`: 本人の思いの動き(生まれた・強まった・弱まった・果たした)。手番を回した話の人物役だけが書く | モチベーションの行(人物モードと同じく、前の行を話の時刻で終え、新しい行を足す) |
+| 来歴 | `character.update_history.UpdateCharacterHistory` `{'history_id': …, 'history': {'description': …}}`・`character.delete_history.DeleteCharacterHistory` `{'history_id': …}` |
+| 関係の来歴 | 同じ形で `character.update_relation_history.UpdateRelationHistory`・`character.delete_relation_history.DeleteRelationHistory` |
+| 装い | 同じ形で `character.update_skill_history.UpdateSkillHistory`・`character.delete_skill_history.DeleteSkillHistory` |
+| 関係 | `character.update_character_relation.UpdateCharacterRelation` `{'relation': {'id': …, 'relation': …, 'text': …}}`・`character.delete_character_relation.DeleteCharacterRelation` `{'character_relation_id': …}` |
+| 外見 | `character.update_parameter.UpdateCharacterParameter` `{'character_parameter_id': …, 'parameter': {'appearance': …}}`・`character.delete_parameter.DeleteCharacterParameter` `{'character_parameter_id': …}` |
+| モチベーション | `character.update_character_motivation.UpdateCharacterMotivation` `{'motivation': {'id': …, 'text': …, 'strength': …}}`・`character.delete_character_motivation.DeleteCharacterMotivation` `{'character_motivation_id': …}` |
+| 癖・思い込み | `character.update_character_nuance.UpdateCharacterNuance` `{'nuance': {'id': …, 'text': …}}`・`character.delete_character_nuance.DeleteCharacterNuance` `{'character_nuance_id': …}` |
+| 居場所 | `character.update_character_location.UpdateCharacterLocation` `{'character_location': {'id': …, 'location_id': …}}`・`character.delete_character_location.DeleteCharacterLocation` `{'character_location_id': …}`(前の居場所の行の `end` も空に戻す) |
+| 知った呼び名 | `character.update_knowledge.UpdateKnowledge` `{'knowledge': {'knower_id': <人物>, 'idea_histories': [{'id': …, 'known': false}]}}` |
+| 要約 | `UpdateEpisodeSummary`(全文) |
 
-- ほかの人物の秘密を知ったときは、知った人物の `histories` に「誰の何を知ったか」を書く。秘密を持つ人物の行と、関係の来歴には触れない(関係の来歴は両側の人物が読むので、秘密を持つ側に漏れる)
-- 差分の行の時刻は、話の時刻の 1 秒後(この話を演じ直す人物役に、演じ終えた結果が混ざらないように)。表の「話の時刻」はこの時刻のこと
-- 当てられない値(装いに無い物・名前で一つに決まらない場所・登場人物でない相手)は入らずに `skipped` に返る。取りこぼしは損失として許し、報告に書くだけにする
-- 体つき・傷・口調の変化、隠し持つ物の細かな出入りは差分に無い。要る所は `histories` の一行に書く(作者が後で直す)
-- 群れ(隊・組・家など)に入った・抜けた・役が変わったことも差分に無い。差分を入れたあと、下の「群れの出入りを入れる」で語り部が入口で書く
+所属・知った群れは `data_access_logic/readme.md` で引く。
 
-## 差分の出どころ
-
-**手番を回した話**(手順 5 で人物役を起こした):
-
-1. まとめを報告したら、人物役みなに「話を締める」を送る(`turns.md` の流れの 4)。人物役は、自分の演じた手番から自分の差分を書き(`tool.episode_session close`)、「締めた」と返す
-2. 手順 8 で確定したら、全員の「締めた」を受けてから、`.venv/bin/python -m tool.episode_session apply --episode <id>` を打つ。人物役の差分がまとめて入る。締めていない人物がいれば、何も入れずに断られる(その人物役に「話を締める」を送り直し、「締めた」を受けてから打ち直す)
-3. `episode.summarize_episodes.SummarizeEpisodes(episode_id)` で、この話の要約を作る(次の話から、居合わせた人物役が「居合わせた話」で読む)
-4. `.venv/bin/python -m tool.episode_session resolve-knowledge --episode <id>` で、この話に出てきたアイデアの呼び名・場所の来歴のうち、登場人物が知ったものを知る相手に足す(差分の `learned` で入らなかった分も拾う。`data_access_logic/readme.md` の「知る相手を AI が足す」)
-5. 下の「群れの出入りを入れる」
-6. 人物役にはもう番を送らない
-
-**手番を回していない話**(一人だけの話・「ep<話id> done」):
-
-- 確定のあと、`episode.reflect_episode.ReflectEpisode` に `{'episode_id': …}` を渡す(AI が本文から全員の差分を一度で書き、同じように入れる。数分かかるので、web では `run_in_background`)
-- そのあと、上の 4 の `resolve-knowledge` を回し、下の「群れの出入りを入れる」をする
-
-どちらも、推敲(スキル `revise-episode`)で本文を直した話には入れ直さない(来歴・関係が重なり、昔の話の居場所に戻る)。
+- 関係・所属の行を消すと、後の話で付いた来歴も一緒に消える。付いていれば、消さずに文を直す
+- 抜け: `character.append_history.AppendCharacterHistory`・`character.append_relation_history.AppendRelationHistory` で足す(`start` は `ReadOutcomes` の `time`)。要約で足りることは要約に足す
+- 前からの行で、この話で嘘になったもの: 今も言える文に直す。無くなった物・果たした思いは、`end` を差分の時刻にする。id は `character.read_knowable_rows.ReadKnowableRows`・`ListCharacterRelations`・`ListCharacterMotivations`・`ListCharacterNuances`(どれも `{'character_id': …}`)で引く
+- 次の話の本文との食い違い・背丈や体格や口調の変化: 直さずに報告に挙げる
 
 ## 群れの出入りを入れる
 
-本文で、登場人物が群れ(`stage` の「所属」と、`data_access_logic/social_group/` の群れ)に入った・抜けた・役が変わったと決まったら、確定のあとに入口で書く。人物役は所属の行でしか自分の群れを知らないので、来歴に「夜警に入った」と書くだけでは、次の話の人物役は自分を夜警の者として演じない。
+本文で、登場人物が群れ(隊・組・家など)に入った・抜けた・役が変わった・所属を明かされたと決まったら、入口で書く。人物役は所属の行でしか自分の群れを知らないので、来歴に書くだけでは、次の話でその群れの者として演じない。群れは `social_group.list_social_groups.ListSocialGroups` で引き、当たる群れが無ければ作らずに報告に挙げる。文は範囲「群れ」の書き方で書く。
 
-- 群れは `social_group.list_social_groups.ListSocialGroups` で引き、名前で当てる。当たる群れが無ければ作らずに報告に挙げる(群れの形は作者が決める)
-- 入った: `CommitSocialGroupMember`(`{'member': {'social_group_id': …, 'character_id': …, 'start': <話の時刻の 1 秒後>, 'text': <立場の一文>, 'terms': [{'role': …, 'start': …}], 'knowers': [<その場で知った登場人物>]}}`)。役・序列が本文で決まっていなければ役だけ(下っ端なら「隊員」など群れの呼び方)にする
-- 入った群れとその上の群れのルールのうち、今の成員がみな結ばれているものは、新しい成員も結ぶ(`social_group.append_norm_character.AppendSocialGroupNormCharacter` `{'social_group_norm_id': …, 'character': {'character_id': …, 'start': <話の時刻の 1 秒後>, 'fidelity': …}}` でルールごとに一行足す。今の結びは渡さない。忠実度は、本文と人物役の締めで受け止め方が分かればそれに合わせ、分からなければ空)
-- 抜けた: `UpdateSocialGroupMember` に `end`(話の時刻の 1 秒後)。返りの `open_bindings` は、抜けても縛られるならしがらみとして残し、解けるなら同じ時刻で閉じる
-- 役が変わった: 今の役の行に `social_group.update_member_term.UpdateSocialGroupMemberTerm` `{'social_group_member_term_id': …, 'term': {'end': <話の時刻の 1 秒後>}}` で `end` を付け、新しい役の行を `social_group.append_member_term.AppendSocialGroupMemberTerm` `{'social_group_member_id': …, 'term': {'role': …, 'start': …}}` で足す(役の行の id は所属の `terms` の各行の `id`)
-- 本文で名乗られた・明かされた所属(「警備隊長である」と名乗った、夜警の頭だと紹介された)は、その場で聞いた登場人物を、その所属の行の知る相手に足す(`AddKnower` の `social_group_member`、知った時刻は話の時刻の 1 秒後)。足さないと、次の話の人物役は名乗りを聞いた相手の所属を知らない
-- 書く文は範囲「群れ」の書き方で書く。入れた行は報告の「反映の返り」に `群れ <人物> <群れ>: 入った・抜けた・役(<役>)` で挙げる
+- 入った: `social_group.commit_social_group_member.CommitSocialGroupMember` `{'member': {'social_group_id': …, 'character_id': …, 'start': <差分の時刻>, 'text': <立場の一文>, 'terms': [{'role': …, 'start': …}], 'knowers': [{'knower_id': <その場で知った登場人物>, 'start': <差分の時刻>}]}}`。その群れと上の群れのルールのうち、今の成員がみな結ばれているものは、`social_group.append_norm_character.AppendSocialGroupNormCharacter` `{'social_group_norm_id': …, 'character': {'character_id': …, 'start': …, 'fidelity': <本文で分からなければ空>}}` で結ぶ
+- 抜けた: `social_group.update_social_group_member.UpdateSocialGroupMember` で `end`。返りの `open_bindings` は、抜けても縛られるなら残し、解けるなら同じ時刻で閉じる
+- 役が変わった: 今の役を `social_group.update_member_term.UpdateSocialGroupMemberTerm` `{'social_group_member_term_id': …, 'term': {'end': …}}` で終え、`social_group.append_member_term.AppendSocialGroupMemberTerm` `{'social_group_member_id': …, 'term': {'role': …, 'start': …}}` で足す
+- 名乗られた・明かされた: その場で聞いた登場人物を、所属の行の知る相手に足す(`character.add_knower.AddKnower` `{'table': 'social_group_member', 'row_id': …, 'knower': {'knower_id': …, 'start': <差分の時刻>}}`)
+- 所属と役の行の id は、`social_group_member`・`social_group_member_term` の表で引く(手元は SQL、web は表の API)
 
 ## 書かれた本文を反映する
 
-「ep61 done」(「ep61 書いた」も同じ)は、手番を回さずに書かれた本文(GUI の話の画面で保存したもの)を確定し、世界に反映する合図。このセッションの Claude は本文を書き足さない・直さない(確定しても本文は渡したまま入る)。
+「ep61 done」。db にある本文を確定し、世界に反映する。このセッションの Claude は本文を書き足さない・直さない。
 
-1. **話を読む**: `ReadEpisodeTexts([id])` で題・時刻・プロット・本文を読む。本文が空なら止まり、書いて保存してから合図するよう伝える
-2. **登場人物・場所を確かめる**: 登場人物・場所が結んでなければ、本文から台詞・行動のある人物と主な舞台を決めて話のプロットに `CommitPlot` で結ぶ(`prepare.md` の 2)。時刻(`start`)が空なら、前後の話から決めて `CommitPlot` で先に入れる
-3. **新しい語を足す**: 本文・プロットに出た語から、`turns.md` の「新しい語を足す」に当たるものだけを `AddIdeas` で足す(無ければ足さない)
-4. **確定する**: `CommitEpisode` に `id`・`main_text`(1 で読んだ本文をそのまま)を渡す。題は、決まった題があればそのまま、空なら付けて話のプロットに `CommitPlot` の `name` で入れる
-5. **反映する**: `ReflectEpisode`
-6. **報告する**: 下の「報告する」のとおり(本文を書いた・人物役を起こしたの項は除く)。本文と人物の設定・前の話・設定が食い違って見えた所は、直さずに報告に書く
+1. `ReadEpisodeTexts([id])` で読む。本文が空なら、確かめを待っている本文(`.cache/episode/e<話id>/見せる.md`)があれば手順 8 の確定から続け、無ければ、書いて保存してから合図するよう伝えて止まる。`ReadOutcomes` の `reflected` が true で、`rows` に本文から入れた行もあれば、もう反映した話だと伝え、直した本文に合わせる後始末(要約と 7)だけをするかを尋ねる(要約だけなら、まだ反映していない話として進む)
+2. 本文で台詞・行動のある人物と主な舞台が、結びに足りなければ足す(`prepare.md` の「登場人物・場所」)
+3. 題が空ならプロットに付け、上の「差分を書いて入れる」を回して、報告する。本文と人物の設定・前の話が食い違って見えた所は、直さずに報告に書く
 
 ## 報告する
 
-終わったら書いた話の行(`episode`)を読み、次を短く報告する。本文・プロット・材料のような長いものは返答に貼らない。
+本文・プロット・材料は貼らない。
 
-- 題・時刻・字数(`letters`)・足した人物・場所・足した設定
-- 人物役を起こした人物・手番の数・やり直した回数
-- 反映の返り: 足した来歴の数、足した関係・装い・外した物・居場所の移動、足した・終えたモチベーション、群れの出入り、`skipped`(入らなかったもの)、差分の無い人物
+- 題・時刻・字数(`letters`)、足した人物・場所・設定、取材した人物と番の数
+- 反映: 足した・終えた行の数を種別ごとに、書き換えた前からの行(前 → 後)、群れの出入り、`skipped`、差分の無い人物
+- 突き合わせ: ズレの数、直した行(前 → 後の要点)、直さなかったものとわけ
+
+報告したら、作業フォルダに空のファイル `済` を置く(無いと、次に同じ話を始めたとき、途中で止まった回に見える)。

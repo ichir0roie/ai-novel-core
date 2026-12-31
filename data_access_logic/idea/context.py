@@ -14,7 +14,8 @@ from data_access_logic import constants
 from data_access_logic.idea.alias import called
 from data_access_logic.idea.classification import find_or_create_classification
 from data_access_logic.idea.models import (
-    AddedIdeas, IdeaContextSerialized, IdeaHit, IdeaMaterial, IdeaDraft, NearIdea, QueryVectors, RelatedIdeaMaterial, unique_ideas,
+    AddedIdeas, IdeaContextSerialized, IdeaHit, IdeaMaterial, IdeaDraft, MaybeIdea, NearIdea, QueryVectors,
+    RelatedIdeaMaterial, unique_ideas,
 )
 from data_access_logic.idea.search import proper_names, search, spellings, vectors_by_keyword
 from data_access_logic.query import common_query
@@ -100,13 +101,18 @@ def resolve_ideas(
     `names_only` なら、本文の部分一致では当てない(`search`)。
     `query_vectors` は語と同じ順の問いのベクトル。渡せば、意味の近いアイデアにも当てる。
     """
-    hits = search(s, keywords, location_id, time, names_only=names_only, query_vectors=query_vectors)
+    found = search(s, keywords, location_id, time, names_only=names_only, query_vectors=query_vectors, with_maybe=True)
+    hits = [hit for hit in found if hit.keywords]
+    maybe = [MaybeIdea(keyword=keyword, idea_id=hit.idea.id, name=hit.idea.name, similarity=round(similarity, 3),
+                       text=(hit.idea.text or "")[:constants.IDEA_CONTEXT_LETTERS])
+             for hit in found if _dated([hit.idea], time) for keyword, similarity in hit.maybe.items()]
     dated_hits = _dated([hit.idea for hit in hits[:constants.IDEA_CONTEXT_LIMIT]], time)
     related = _related(s, dated_hits, time)
     histories = called(s, [idea.id for idea in related], location_id, time)
     return IdeaContextSerialized(
         hits=dated_hits,
         related=[RelatedIdeaMaterial(idea=idea, history=histories.get(idea.id)) for idea in related],
+        maybe=sorted(maybe, key=lambda idea: -idea.similarity),
     )
 
 

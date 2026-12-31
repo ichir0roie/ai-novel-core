@@ -11,7 +11,7 @@
   (アイデアの履歴・関係・知る相手)は、いつからか決まっていないので渡さない。
 - アイデア・スキルの本文と場所の説明(`text`)は渡さない。人物が知るのは、アイデアの履歴(作中の呼び名と
   受け止め方)、スキルの名前と来歴の行だけ。
-- アイデアはすべて渡すと多すぎるので、はじめはプロットに名前(本質の名前か知っている呼び名)が出るものだけ。手番の要求に出た語は、
+- アイデアはすべて渡すと多すぎるので、はじめはプロットに名前(本質の名前か知っている呼び名)が出るものだけ。番の知らせに出た語は、
   人物役が `known_ideas_by_words` で引く。
 - 装いは種別「装い」のスキルで持ち、見た人にそのまま知れるので、見た目(`skills.worn_at`)に入れ、スキルの一覧には入れない。
   物ごとに、物の名前(スキルの名前)・今の姿(効いている一番新しい行)・いつから身に着けているか(`skills.worn_since`)を渡す。
@@ -31,7 +31,7 @@
 - 本人のモチベーション(`character_motivation`)は、その時刻に効いている行と、もう終わった行を合わせて強い順に
   `constants.KNOWLEDGE_MOTIVATION_LIMIT` 件まで渡し、終わった行は昔のモチベーションに分ける。強さが変わっただけで終えた行は、
   同じ中身の効いている行があるので昔に入れない。本人の内心なので、知っている人物には渡さない。人物モードは別に渡す。
-- 本人が登場人物だった前の話(演じている話は除く)は、その時刻より前に始まったものを新しいほうから
+- 本人が登場人物だった前の話(演じている話は除く)は、その時刻までに終わったものを新しいほうから
   `constants.KNOWLEDGE_EPISODE_LIMIT` 件、古い順に、話の要約(`episode_summary`)で渡す。話の中でしたことの流れは来歴に
   積まず、この要約で覚える。要約は場面ごとに居合わせた人物を書いてあり、人物役は自分のいた場面だけを覚えているものとして読む。
 - 本人の癖(場面と振る舞いの組)と思い込み(`character_nuance`)は、その時刻に効いている行を本人にだけ渡す。性格の段階より
@@ -141,6 +141,12 @@ def _history_line(sense: TimeSense, now: Stamp, start: Stamp | None, description
     if kind is None:
         return f"{sense.ago(start, now)}、{description}"
     return f"{sense.since(start, now)}、{kind}: {description}"
+
+
+def _span(sense: TimeSense, now: Stamp, start: Stamp, end: Stamp | None) -> str:
+    """何か月も続いた話を、始まりの隔たりだけで言うと、最後の場面までそのころのことになる。"""
+    began, ended = sense.ago(start, now), None if end is None else sense.ago(end, now)
+    return began if ended in (None, began) else f"{began}〜{ended}"
 
 
 def _histories_for_prompt(histories: list[KnownHistory], sense: TimeSense, now: Stamp) -> list[str]:
@@ -384,6 +390,7 @@ class EpisodeLocationName(Material):
 class KnownEpisode(Material):
     title: str
     start: Timestamp
+    end: Timestamp | None = None
     location: EpisodeLocationName | None = None
     # 要約がまだ作られていなければ空(題と時期だけを覚えている)
     summary: EpisodeSummaryText | None = None
@@ -463,7 +470,7 @@ class KnowledgeSerialized(Material):
             "居合わせた出来事(古い順)": _events_for_prompt(self.events, sense, now)}
         episodes = {} if self.episodes is None else {
             "居合わせた話(古い順)": [
-                {"いつ": sense.ago(episode.start, now), "題": episode.title,
+                {"いつ": _span(sense, now, episode.start, episode.end), "題": episode.title,
                  "場所": episode.location.name if episode.location is not None else None,
                  "要約": episode.summary.text if episode.summary is not None else None}
                 for episode in self.episodes]}

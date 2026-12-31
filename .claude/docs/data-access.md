@@ -34,7 +34,7 @@
 
 ## schema
 
-- 列の定義は `db/schema.py` が唯一の正。列名は推測せず、`.claude/docs/db.md` の「行を引く」のコマンドで確かめる
+- 列の定義は `db/schema.py` が唯一の正。素の SQL の列名の取り方は `.claude/docs/db.md` の「行を引く」
 - NULL を持てる列で並べるときは NULL の向きを明示する(降順は `.nulls_last()`)。`DISTINCT` の結果を順番どおりに使うなら `order_by` を付ける
 - PostGIS の列は `db/postgres/postgis.py`(`.docs/postgres.md`)
 - ベクトルの列(pgvector)は `db/schema.py` の `VectorType`(`.docs/postgres.md` の「pgvector」)
@@ -62,7 +62,7 @@ AI へ渡す文面は db の行(書き方・作風)を土台にし、コード�
 - db に持つ: 文体・作風・書き方の注意書き・行の組み方。作風に依存するので、`core`(このリポジトリ)に定数として持たない
   - 全体と使う所の範囲(本文・プロット・人物・来歴・出来事・アイデア・ミーム・関係・場所・筋書き・人物役・語り部・推敲。`db/schema.py` の `StyleScope`。場所・筋書きは AI の生成には使わず、このセッションの Claude が書く前に読む)ごとに `style_preference` に一行。推敲の行は、これまでの推敲で直したことと直し方の記録で、作者の推敲の指示のうち、ほかの話にも当たる決まりを、スキル `revise-episode` の受付が書き方の項目として整理して入れる。作品ごとの決まり(本文の決まりと、世界の方針。人物がどこまで暴力をふるうか、手加減は理由のあるときだけ、など)は `story.instruction`(本文・人物役・語り部・出来事の範囲に足す)、話ごとの本文の決まりは `episode.instruction`(本文の範囲だけに足す)。どちらも空なら足さない
   - db の行に、材料の形・出力の欄・仕事の手順のような挙動の文を書かない
-  - スキル・エージェントの定義にも書き方を書かない。文を書く所ごとに、その範囲の行を読んで従う(スキルは `ReadWritingStyle`・`ReadEpisodeBrief` の「書き方」、手番の語り部は `ReadWritingStyle` の語り部の範囲(話の id を渡して作品の指示も読む)、人物役・対話役は `tool.episode_session knowledge --with-style`)。語り部の範囲には、語り・要求の言い回しと、場面の運び方の好み(手番の絞り方・プロットの台詞・行動の渡し方・状況の起こし方)を置き、手番の JSON の形・コマンド・番の送り方は挙動としてスキルに残す。材料・仕組みに関わる決まり(材料の言い回しを写さない、端役に名前を付けないなど)は挙動として残す
+  - スキル・エージェントの定義にも書き方を書かない。文を書く所ごとに、その範囲の行を読んで従う(スキルは `ReadWritingStyle`・`ReadEpisodeBrief` の「書き方」、語り部は `ReadWritingStyle` の語り部の範囲(話の id を渡して作品の指示も読む)、人物役・対話役は `tool.episode_session knowledge --with-style`)。語り部の範囲には、番の知らせの言い回しと、場面の運び方の好み(プロットの台詞・行動の渡し方・状況の起こし方)を置き、コマンド・番の割り方と送り方は挙動としてスキルに残す。材料・仕組みに関わる決まり(材料の言い回しを写さない、端役に名前を付けないなど)は挙動として残す
   - 文面を直すときは引き算で直す。困った振る舞いが出たら、同じ趣旨の文が db の各範囲の行・スキル・エージェントの何か所にあるかを grep で全部並べ、一か所(当たる範囲の行。皆に効くなら全体の行)に書き直してまとめ、ほかは消す。禁止と悪い例を足すのでなく、目指す形を一行で言い、悪い例と良い例を一つずつ並べる(悪い例だけだと、似た形を全部避けにいく)。直したあとの文面が前より長くならないかを見る
   - 足すのは GUI の `style_preference` の画面、作品・話の画面の `instruction`、入口 `style_preference.commit_style_preference.CommitStylePreference`(範囲の行の末尾に足す) / `update_style_preference.UpdateStylePreference`
 - 足す順は 全体の行 → その範囲の行。人物役・語り部・出来事の範囲は 全体の行 → 作品の指示(祖先から) → その範囲の行、本文の範囲は 全体の行 → 作品の指示 → 本文の行 → 推敲の行 → 話の指示(`data_access_logic/readme.md` の「出来事の生成・話の材料」)
@@ -71,4 +71,4 @@ AI へ渡す文面は db の行(書き方・作風)を土台にし、コード�
 - 文体の文は db にだけ持つ。コードに初期値を置かず、`init_db` やマイグレーションで行を足さない(`init_db` で作った db には行が無く、行が無ければ空のまま動く)。文面を直すときは、db の行を入口で直す
 - 生成の system に、文の書き方(語の選び方・慣用句など)を個別に書き足さない。どの生成にも `generate` が同じ書き方を足す。AI を呼ぶ所は `generate(system=…, style_scope=…)` で、仕事の指示と書く文の範囲を渡す(本文は AI の生成で書かないので、話の指示は渡さない。作品の指示は、人物役・出来事の範囲に、入口が文脈に立てた作品のものを `generate` が足す)。文を書かない仕事(id・番号・分類・検索語だけを返す)は `style_scope=None` にして書き方を足さない
 - db から読むのは `data_access_logic/style_preference/extras.py`。行が無ければ空のまま動く
-- このセッションの Claude が自分で本文を書く・直すとき(スキル `episode` / `revise-episode`)は、`ReadEpisodeBrief` の材料の「書き方」に、本文の範囲の書き方(全体 → 作品の指示 → 本文 → 推敲 → 話の指示)が、「材料の読み方」にコードの `EPISODE_BRIEF_NOTES` と、西暦でない暦の作品では暦の数え方(`calendar_note`)が入る(`data_access_logic/episode/brief.py`)。本文でない文(プロット・来歴・関係・アイデア・場所の説明など)を書くときは `ReadWritingStyle` で、書く文の範囲を渡して読む
+- 話の本文を書く・直すとき(スキル `episode` の書き手・`interactive-episode`・`revise-episode`)は、`ReadEpisodeBrief` の材料の「書き方」に、本文の範囲の書き方(全体 → 作品の指示 → 本文 → 推敲 → 話の指示)が、「材料の読み方」にコードの `EPISODE_BRIEF_NOTES` と、西暦でない暦の作品では暦の数え方(`calendar_note`)が入る(`data_access_logic/episode/brief.py`)。本文でない文(プロット・来歴・関係・アイデア・場所の説明など)を書くときは `ReadWritingStyle` で、書く文の範囲を渡して読む
