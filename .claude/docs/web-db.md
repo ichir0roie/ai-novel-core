@@ -22,7 +22,7 @@
 - `curl` は `.venv` の用意を待たずに打てる
 - コマンドの頭に `api="${NOVEL_API_URL%/}"; h="x-novel-api-key: $NOVEL_API_KEY"` を置く(末尾の `/` を落とさないと 308 が返り、`jq` が `Invalid numeric literal` で落ちる)
 - curl の応答の JSON は、一覧が `.items`、一件が `.record`、入口の呼び出しが `.result` に入る。`flows.run` の返りは `.result` に包まれず、入口の結果がそのまま返る
-- 入口の返す見出しは入口ごとに違う(`ReadEpisodeCasting` / `ReadCastEpisodes` / `ReadEpisodeBrief` は日本語、`ReadEpisodeTexts` / `ReadEpisodeSummaries` は列名の英語)。決めつけて整形せず、先に `jq 'keys'` で見出しを見て確かめる(話の入口の見出しはスキル `episode` の「入口の返す形」)
+- 入口の返す見出しは入口ごとに違う(`ReadEpisodeCasting` / `ReadCastEpisodes` / `ReadEpisodeBrief` は日本語、`ReadEpisodeTexts` は列名の英語)。決めつけて整形せず、先に `jq 'keys'` で見出しを見て確かめる
 - `jq` の書き方は `.claude/docs/setup.md` の「jq」(日本語の見出しの引用・無い鍵が黙って null になること)
 - 状態コードを見たいときは、本文を `-o <ファイル>` に書き出し、`-w '%{http_code}'` を本文と分ける(混ぜると JSON が読めない)
 
@@ -34,18 +34,17 @@
 | db だけの入口(claude を叩かない) | `curl -sS -H "$h" -H 'content-type: application/json' -d '{"args":{...}}' "$api/api/interface/<入口の id>"`(結果は `.result`) |
 | claude を叩く入口 | `web_session/flows.py` の `run` で、入口の id と引数(手元と同じ)を渡して python で回す。下の例(結果は包まれずにそのまま返る) |
 
-- どちらで呼ぶかは、`gui/api/interface.py` の固定の一覧で見る。`DB_ENTRANCES` にあるのが db だけの入口で、`CLAUDE_ENTRANCES` にあるもの(`ReadEpisodeBrief`・`ReflectEpisode`・`GenerateCharacter`・`CommitEvent` など)は `flows.run` で回す
+- どちらで呼ぶかは、`gui/api/interface.py` の固定の一覧で見る。`DB_ENTRANCES` にあるのが db だけの入口で、`CLAUDE_ENTRANCES` にあるもの(`ReadEpisodeBrief`・`GenerateCharacter`・`CommitEvent` など)は `flows.run` で回す
 - claude を叩く入口を curl で呼ぶと、`{"detail":"… は claude コマンドを叩くので API からは呼べない …"}` が返る。打ち直さずに `flows.run` に替える
 
 ## 表の API(`/api/tables`)
 
-- 表の API で読めるのは `story`・`episode`・`plot`・`character`・`character_relation`・`event`・`location`・`idea`・`meme`・`oracle`・`style_preference` だけ。ほかの表(`plot_character`・`character_location` など)は `{"detail":"GUI で扱わないテーブル: …"}` が返る。表の API に消す口(DELETE)は無い。行を消すのは、`data_access_logic/readme.md` の「〜を消して」の行にある消す入口(`episode.delete_episode.DeleteEpisode` など。db だけの入口)を、上の表のとおり `/api/interface/<入口の id>` で呼ぶ。読むものは、代わりに次を使う:
+- 表の API で読めるのは、`gui/api/tables.py` の `TABLES` に並ぶ表(`story`・`episode`・`plot`・`character`・`social_group_member` など)だけ。ほかの表(`plot_character`・`character_location` など)は `{"detail":"GUI で扱わないテーブル: …"}` が返る。表の API に消す口(DELETE)は無い。行を消すのは、`data_access_logic/readme.md` の「〜を消して」の行にある消す入口(`episode.delete_episode.DeleteEpisode` など。db だけの入口)を、上の表のとおり `/api/interface/<入口の id>` で呼ぶ。読むものは、代わりに次を使う:
 
 | 読みたいもの | 読み方 |
 | --- | --- |
 | 話の登場人物・名前だけ出る人物 | `episode` の行の `character_ids` / `mentioned_character_ids` |
 | 人物の居場所 | 入口 `character.read_character.ReadCharacter` の `locations` |
-| 話のセッションの行(読む・消す。db でなく手元の手番のファイルにある) | `.venv/bin/python -m tool.episode_session read --episode <id>` / `clear --episode <id>`(`--from <行の id>` でその行から後だけ) |
 | 話の本文・プロット | 入口 `episode.read_episode_texts.ReadEpisodeTexts` `{"episode_ids":[…]}` の `.result[].main_text` / `plot_text`(表の API の一覧の行には入らない) |
 
 - 列名は推測しない。`jq -c '.tables[] | {name, columns: [.columns[].key]}' gui/web/lib/tables.json` で表ごとの列を見る(API には聞かない。画面が持つ表の情報)。取り違えやすいもの:

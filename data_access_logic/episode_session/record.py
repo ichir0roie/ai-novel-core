@@ -1,4 +1,4 @@
-from data_access_logic.material import Material, Named, Timestamp
+from data_access_logic.material import Material
 
 
 class SessionIdeas(Material):
@@ -10,25 +10,3 @@ class SessionIdeas(Material):
     kept: list[str]
     # 足した語と、意味の近い既存のアイデア(「語 ≒ アイデアの名前」)
     near: list[str] = []
-
-
-class KnowerCover(Material):
-    """抜けの行と同じ人物・同じ始まりの来歴の行のうち、抜けた登場人物がもう知る相手に入っている行。"""
-
-    history_id: int
-    description: str
-    # 抜けた登場人物のうち、この行を話の時刻に知っている人物
-    knowing: list[Named]
-
-
-class KnowerGap(Material):
-    """登場人物の来歴の行のうち、ほかの登場人物の名前が出るのに、その人物が知る相手に入っていない行。"""
-
-    history_id: int
-    character: Named
-    start: Timestamp
-    description: str
-    # 名前が出るが、話の時刻に知らない登場人物
-    unknowing: list[Named]
-    # 同じ出来事を、知る相手を分けて書いた行がもうあることがある。足す前に読み比べる
-    covered_by: list[KnowerCover]

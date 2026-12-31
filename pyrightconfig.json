@@ -2,6 +2,7 @@
   "pythonVersion": "3.14",
   "venvPath": ".",
   "venv": ".venv",
+  "exclude": ["**/node_modules", "**/__pycache__", "**/.*", "ops"],
   "reportPrivateImportUsage": false,
   "reportIncompatibleVariableOverride": false,
   "reportAssignmentType": false,

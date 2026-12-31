@@ -61,7 +61,7 @@ def first_appearing_ids(s: Session, episode: Episode, character_ids: list[int]) 
 
 def cast_appearances(s: Session, episode: Episode, character_ids: list[int]) -> list[CastAppearance]:
     """人物たちがこの話より前に関わった話を、話ごとにまとめて古い順に。本文は、どれかの人物の一番新しい話にだけ付ける
-    (人物ごとに何話も本文で読むと、語り部の文脈が手番のたびに重くなる。古い話は題と時刻から、要れば本文を読む)。"""
+    (人物ごとに何話も本文で読むと、語り部の文脈が番のたびに重くなる。古い話は題と時刻から、要れば本文を読む)。"""
     merged: dict[int, CastAppearance] = {}
     for character_id in character_ids:
         for order, link in enumerate(recent_appearances(s, episode, character_id)):

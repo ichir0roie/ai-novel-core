@@ -2,7 +2,7 @@
 """このセッションの Claude が話の本文を自分で書く・直すための材料(スキル `episode` / `revise-episode`)。
 
 本文の材料は話に結んだ登場人物・場所から引くので、先に `episode_casting` を読み、Claude が話のプロットに `CommitPlot` で結んでから
-`episode_brief` を読む。設定は話に結ばず、プロット・話のセッションの行・今の本文から AI が挙げた語で引く
+`episode_brief` を読む。設定は話に結ばず、プロット・今の本文から AI が挙げた語で引く
 (`brief_targets` → AI が語を挙げる → `episode_brief` を流れ `flows/episode.py` がつなぐ)。
 """
 from __future__ import annotations
@@ -69,8 +69,7 @@ def cast_episodes(s: Session, episode_id: int, character_ids: list[int] | None) 
 
 
 class BriefTargets(Material):
-    # 設定と照らす語を AI に挙げさせる元(`keywords_of`)。プロット・今の本文の、空でないもの。
-    # 話のセッションの行は db に無いので、流れ(`flows/episode.py`)が手番のファイルから足す
+    # 設定と照らす語を AI に挙げさせる元(`keywords_of`)。プロット・今の本文の、空でないもの
     word_sources: list[str]
     start: Stamp
 

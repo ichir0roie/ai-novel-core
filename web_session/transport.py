@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """web のセッションから画面(Amplify)の `/api/*` を合言葉付きで叩く。
 
-db の表の定義(sqlalchemy)を読み込まないので、手番を待つコマンド(`tool.episode_session`)のように何度も起こすものが
+db の表の定義(sqlalchemy)を読み込まないので、人物役のコマンド(`tool.episode_session`)のように何度も起こすものが
 すぐ立ち上がる。段の型で受けるのは `web_session/api.py`。
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ _API_KEY_HEADER = "x-novel-api-key"
 # 段は db だけなので短いが、Lambda の立ち上がり(コンテナの冷えた起動)を待てるようにする
 _TIMEOUT = 120.0
 
-# 手番を待つあいだ毎秒呼ぶので、接続を使い回して TLS の握手を一度で済ませる
+# 続けて何度も呼ぶので、接続を使い回して TLS の握手を一度で済ませる
 _client: httpx.Client | None = None
 
 

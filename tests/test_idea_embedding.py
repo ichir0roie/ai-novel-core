@@ -12,6 +12,7 @@ from data_access_logic.embedding.documents import EmbeddedTable, history_documen
 from data_access_logic.flows.embedding import query_text, refresh_embeddings
 from data_access_logic.idea.context import add_ideas
 from data_access_logic.idea.models import AddedIdeas, IdeaDraft, QueryVectors
+from data_access_logic.idea.search_ideas import FoundIdea, _still_maybe
 from data_access_logic.step import run
 from db.schema import Embedding, EmbeddingPart, Idea, Story, get_env_session
 from db.stamp import Stamp
@@ -96,9 +97,48 @@ def test_search_drops_ideas_below_the_floor(world, monkeypatch, floor):
     monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
     monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", floor)
     result = _call("idea.search_ideas.SearchIdeas", {
-        "keywords": [{"keyword": "まるで関わりの無い語", "kind": "技術"}], "location_id": world.location_id})
+        "keywords": [{"keyword": "まるで関わりの無い技術"}], "location_id": world.location_id})
 
-    assert (world.idea_id in {idea["id"] for idea in result}) == (floor == 0.0)
+    assert (world.idea_id in {idea["id"] for idea in result if idea["keywords"]}) == (floor == 0.0)
+
+
+def test_search_shows_ideas_below_the_floor_as_maybe(world, monkeypatch):
+    # 何にも当たらなかった語だけ、下限に届かない近いアイデアを候補として返す。当たりとは `keywords` が空なことで分かる
+    monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
+    monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 1.1)
+    lost, named = "まるで関わりの無い語", "テスト魔導"
+    result = _call("idea.search_ideas.SearchIdeas", {
+        "keywords": [{"keyword": lost}, {"keyword": named}], "location_id": world.location_id})
+
+    found = {idea["id"]: idea for idea in result}
+    assert (found[world.idea_id]["keywords"], set(found[world.idea_id]["maybe"])) == ([named], {lost})
+    assert all(named not in idea["maybe"] for idea in result)
+    only_maybe = [idea for idea in result if not idea["keywords"]]
+    assert only_maybe and all(set(idea["maybe"]) == {lost} for idea in only_maybe)
+
+
+def test_resolve_keeps_maybe_out_of_the_material(world, monkeypatch):
+    # 候補は `maybe` にだけ並べ、当たり(`hits`・`ideas`)にも、AI に渡す材料にも入れない
+    monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
+    monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 1.1)
+    lost = "まるで関わりの無い語"
+    result = _call("idea.resolve_ideas.ResolveIdeas", {
+        "ideas": [{"keyword": lost}], "location_id": world.location_id, "time": "1200/04/01"})
+
+    assert (result["ideas"], result["hits"]) == ([], [])
+    [maybe] = [idea for idea in result["maybe"] if idea["idea_id"] == world.idea_id]
+    assert (maybe["keyword"], bool(maybe["text"])) == (lost, True)
+
+
+def test_search_over_calendars_drops_maybe_of_matched_words():
+    # 時刻だけを渡すと暦ごとに探す。一つの暦で当たった語に、ほかの暦の候補を付けない
+    def idea(id: int, keywords: list[str], maybe: dict[str, float]) -> FoundIdea:
+        return FoundIdea(id=id, name=str(id), kind="概念", called=str(id), score=0.0, keywords=keywords, maybe=maybe)
+
+    found = _still_maybe([idea(1, ["灯り"], {}), idea(2, [], {"灯り": 0.4}),
+                          *(idea(10 + n, [], {"霧": 0.40 - n / 100}) for n in range(constants.IDEA_VECTOR_TOP + 2))])
+
+    assert [one.id for one in found] == [1, *(10 + n for n in range(constants.IDEA_VECTOR_TOP))]
 
 
 def test_search_without_time_matches_called_rows_of_any_period(world):
@@ -164,7 +204,7 @@ def test_near_tells_each_keywords_own_similarity(world, mock_embedder, monkeypat
     # 同じアイデアに二つの語が当たっても、`near` の近さはその語自身の近さ(ほかの語の高い近さを写さない)
     suffix = uuid.uuid4().hex[:6]
     drafts = [IdeaDraft(keyword=f"テスト魔導の灯{suffix}", description="都の技術", kind="技術"),
-              IdeaDraft(keyword=f"遠い語{suffix}", description="関わりの薄い語", kind="概念")]
+              IdeaDraft(keyword=f"遠い語{suffix}", description="関わりの薄い技術", kind="概念")]
     expected = {draft.keyword: _nearest(mock_embedder, draft, world.idea_id) for draft in drafts}
     monkeypatch.setattr(constants, "IDEA_VECTOR_TOP", 1000)
     monkeypatch.setattr(constants, "IDEA_VECTOR_FLOOR", 0.0)

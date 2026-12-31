@@ -7,9 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import CommitEntrypoint, record_of
-from data_access_logic.episode import brief, episode_memory, outcomes
+from data_access_logic.episode import brief, episode_memory
 from data_access_logic.episode import summary as episode_summary
-from data_access_logic.episode.outcomes import AppliedOutcomes, OutcomesForm, ReflectMaterial
 from data_access_logic.episode.form import EpisodeCommitForm, EpisodeReviseForm
 from data_access_logic.episode.models import EpisodeBrief
 from data_access_logic.episode.record import EpisodeRecord
@@ -23,7 +22,7 @@ from db.schema import Episode, Plot
 
 class BriefForm(BaseModel):
     episode_id: int
-    # プロット・話のセッションの行・今の本文から AI が挙げた、アイデアと照らす語
+    # プロット・今の本文から AI が挙げた、アイデアと照らす語
     keywords: list[IdeaDraft]
 
 
@@ -64,17 +63,6 @@ def _episode_of_plot(s: Session, form: EpisodeCommitForm) -> Episode:
 @db_step
 def revise_episode(s: Session, form: EpisodeReviseForm) -> EpisodeRecord:
     return commit_episode(s, EpisodeCommitForm(id=form.id, main_text=form.main_text))
-
-
-@db_step
-def reflect_material(s: Session, form: RowId) -> ReflectMaterial | None:
-    return outcomes.reflect_material(s, form.id)
-
-
-@db_step
-def apply_outcomes(s: Session, form: OutcomesForm) -> AppliedOutcomes:
-    return outcomes.apply_outcomes(s, form)
-
 
 
 class EpisodeSummaryScope(BaseModel):

@@ -1,10 +1,10 @@
 ---
 name: revise-episode
-description: すでに本文のある話(episode)を、作者の直す指示に沿って書き直す。「ep<話id> rev <直す指示>」で受付を開き、続けて届く指示(同じ話・別の話の本文、書き方・手順・コードの直し)を話ごとにまとめ、「end」(「おわり」)の合図で、このセッションの Claude がまとめた指示を話ごとに一度の書き直しで当てて確定する。人物役・logic-check・japanese-check は使わない。「ep<話id> add <どこに・どんな場面>」(「シーンの追加」)は、本文の途中に、人物役に演じさせた場面を一つ足す。「ep5 rev 初登場キャラの描写を厚くして」(5 は話の id)、「エピソード5を推敲して」「この話の口調を直して」などの依頼で使う。
+description: すでに本文のある話(episode)を、作者の直す指示に沿って書き直す。「ep<話id> rev <直す指示>」で受付を開き、続けて届く指示(同じ話・別の話の本文、書き方・手順・コードの直し)を話ごとにまとめ、「end」(「おわり」)の合図で、このセッションの Claude がまとめた指示を話ごとに一度の書き直しで当てて確定する。人物役・logic-check・japanese-check は使わない。「ep<話id> add <どこに・どんな場面>」(「シーンの追加」)は、本文の途中に、人物役に取材した場面を一つ足す。「ep5 rev 初登場キャラの描写を厚くして」(5 は話の id)、「エピソード5を推敲して」「この話の口調を直して」などの依頼で使う。
 ---
 
 - 「ep<話id> rev <直す指示>」がこのスキルを始める合図。話の id は話の行の id(「エピソード5」のような番号は、`ReadEpisodes` で取った作品の話の並び(`start` 順)で数える)。指示が無いとき(「ep<話id> rev」だけ)は、その話の行を読んで要点を返し、直す指示をユーザの言葉で受けてから始める(選択肢で問わない)
-- 二段で進める。受付では何も直さずに指示をまとめ、「end」(「おわり」)で、このセッションがまとめた指示を一度に当てる。人物役(`character-actor`)・`logic-check`・`japanese-check` は起こさない(場面を足すときだけ起こす。`add-scene.md`)
+- 二段で進める。受付では何も直さずに指示をまとめ、「end」(「おわり」)で、このセッションがまとめた指示を一度に当てる。人物役・`logic-check`・`japanese-check` は起こさない(場面を足すときだけ起こす。`add-scene.md`)
 - 「ep<話id> add <どこに・どんな場面>」と、受付で受けた場面を足す指示は、`add-scene.md` を Read して従う。「ep<話id> add」は受付を開かず、すぐ始める
 - プロットは直さない。直す前の本文は `episode_text_history` に残るので、推敲の記録をプロットに積まない
 - 大筋(誰が何をしてどうなるか)に触れる指示は、受付のうちに作者に確かめる
@@ -35,6 +35,6 @@ description: すでに本文のある話(episode)を、作者の直す指示に�
 2. 話ごとに(`start` 順)、次を一度に回す
    1. `ReadEpisodeBrief(episode_id)` を書き出して読む(書き方・今の本文・登場人物の話し方・設定)
    2. `ep<話id>.md` の指示を全部当てて、本文を一度で書き直し、スクラッチパッドのファイルに置く。指示の意図に合わせて、場面の組み立て・会話・描写の配分まで直してよい。セリフも指示どおりに直してよい。起きたことを変えたら、前の流れにしか理由の無い文(前の流れの伏線・念押し・呼応)を外す
-   3. `episode.revise_episode.ReviseEpisode` `{'episode': {'id': …, 'main_text': <ファイルの中身>}}` で確定し、`episode.summarize_episodes.SummarizeEpisodes(episode_id)` で要約を作り直す。題を直したときだけ、話のプロットに `plot.commit_plot.CommitPlot` `{'plot': {'id': <話の plot_id>, 'name': …}}`
-   4. 書き直しで、人物の持ち物・身なり・立場・関係・知ったこと・起きたことが変わったときだけ、この話の時刻の来歴・関係の来歴と、話の期間の出来事を、変わった所だけ直す(`UpdateCharacterHistory`・`UpdateRelationHistory`・`UpdateEvent`、足りなければ `AppendCharacterHistory` などの `Append*`。`data_access_logic/readme.md` の「来歴を一行だけ足して」「来歴を一行だけ直して」)。後の話の本文が引く出来事は、合わなくなるなら直さずに報告に挙げる。差分の入れ直し(`ReflectEpisode`・`tool.episode_session apply`)はしない(昔の話の居場所へ戻り、来歴・関係が重なる)
+   3. `episode.revise_episode.ReviseEpisode` `{'episode': {'id': …, 'main_text': <ファイルの中身>}}` で確定する。題を直したときだけ、話のプロットに `plot.commit_plot.CommitPlot` `{'plot': {'id': <話の plot_id>, 'name': …}}`。台詞・行動のある人物が増えた・いなくなったら、`plot.link_plot.LinkPlot` / `plot.unlink_plot.UnlinkPlot` で結び直す(外す人物の差分の行は、外す前に `ReadOutcomes` で引いて消す)
+   4. まだ世界に反映していない話(`episode.read_outcomes.ReadOutcomes` の `rows` に、本文から入れた行が無い)なら、ここは飛ばし、「ep<話id> done」で反映すると報告に書く。反映済みなら、`episode.summarize_episodes.SummarizeEpisodes(episode_id)` で要約を作り直す。言い回しだけの直しでなければ、続けてスキル `episode` の「本文と突き合わせる」(`reflect.md`)で、この話の差分・要約・前からの行を、直した本文に合わせる(食い違うものを直し、直しで新しく起きたことを足す)。話の期間の出来事が食い違えば `UpdateEvent` で直す(後の話の本文が引く出来事は、直さずに報告に挙げる)。差分の入れ直し(`tool.episode_session apply`)はしない(昔の話の居場所へ戻り、来歴・関係が重なる)
 3. 報告する: 項目ごとの結果(済・残したと理由)、話ごとの直した箇所と字数の変わり方、直した行・書き方・ファイル。本文・材料は貼らない

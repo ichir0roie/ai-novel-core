@@ -26,7 +26,7 @@ ai/claude_code/
 | ----------------------- | ---------------------------------------------------------------------------------------------------- |
 | `DEM_CLAUDE_AI_COMMAND` | 実行する CLI。既定 `claude`                                                                          |
 | `DEM_CLAUDE_AI_MODEL` / `DEM_CLAUDE_AI_EFFORT` | 既定のモデルと effort。無ければ `claude-opus-5-6` / `high` |
-| `DEM_CLAUDE_AI_CHARACTER_MODEL` / `DEM_CLAUDE_AI_CHARACTER_EFFORT` | 人物の目の段のモデルと effort。無ければ `claude-opus-5-6` / `medium`。人物役のエージェント(`character-actor`・`character-chat`)にも、起こすときに PreToolUse フック(`.claude/hooks/character-model.sh`)が当てる(無ければ `.claude/agents/` の定義の値。エージェントのモデルは系列(opus・sonnet など)までしか選べない) |
+| `DEM_CLAUDE_AI_CHARACTER_MODEL` / `DEM_CLAUDE_AI_CHARACTER_EFFORT` | 人物の目の段のモデルと effort。無ければ `claude-opus-5-6` / `medium`。人物役のエージェント(`scene-actor`・`character-chat`)にも、起こすときに PreToolUse フック(`.claude/hooks/character-model.sh`)が当てる(無ければ `.claude/agents/` の定義の値。一言ずつ何度も回す `character-chat` は `medium`、いくつもの場面を一度に演じる `scene-actor` は決めず、セッションの effort で動く。エージェントのモデルは系列(opus・sonnet など)までしか選べない) |
 | `DEM_CLAUDE_AI_TIMEOUT` | 一回の呼び出しを待つ秒数。既定 600。これより長く待たせる呼び出し(事実確認の 900 秒)だけが `timeout` を渡す |
 | `DEM_CLAUDE_AI_DLAB_TOOLS` | 検める(`fact_checker.py`)ときに許す Dラボの道具。カンマ区切りの許可ルール、既定 `mcp__d-lab`。`claude mcp list` の Dラボのサーバー名に合わせて `mcp__<サーバー名>` にする。空にすると Dラボを使わない |
 | `DEM_CLAUDE_AI_MCP_CONFIG` | MCP の道具を使わせる呼び出しで `--mcp-config` に渡すファイル。Dラボを claude.ai のコネクタ以外で繋ぐときに使う。既定なし |

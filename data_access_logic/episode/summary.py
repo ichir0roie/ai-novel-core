@@ -7,17 +7,11 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from ai.instructions.materials import SUMMARY_GUIDE
 from data_access_logic.ai_client import AIClient
 from data_access_logic.event.models import EventSummaryDraft
 from data_access_logic.material import Material, Timestamp
 from db.schema import Episode, EpisodeSummary, StyleScope, summary_source_hash
-
-_SYSTEM = """\
-話の本文を渡すので、この話に居合わせた人物が後で思い出すための要約を作る。
-場面ごとに一段落にし、段落の頭に「場所・居合わせた人物:」を書いてから、誰が誰に何をして、何を言い、どうなったかを起きた順に書く。
-交わした約束・頼みごと・知らされたこと・残った問題は落とさない。人物の胸の内・考えたことは書かず、見えたこと・聞こえたことだけを書く。
-要約はそのまま人物に渡るので、年・日付・時刻(暦の時刻)を書かない。時の移りは「朝」「昼すぎ」「夜ふけ」「前の日」のような言い方で書く。
-一場面二〜四文。"""
 
 
 class EpisodeSummarySource(Material):
@@ -32,9 +26,14 @@ class EpisodeSummarySource(Material):
         return f"題: {self.title}\n本文:\n{self.main_text}"
 
 
+class EpisodeSummaryText(Material):
+    episode_id: int
+    text: str
+
+
 def summary_draft(ai: AIClient, source: EpisodeSummarySource) -> EventSummaryDraft | None:
     prompt = "\n".join([source.for_prompt(), "この話を要約する。"])
-    return ai.generate(prompt, EventSummaryDraft, system=_SYSTEM, style_scope=StyleScope.EVENT)
+    return ai.generate(prompt, EventSummaryDraft, system=SUMMARY_GUIDE, style_scope=StyleScope.EVENT)
 
 
 def stale_sources(s: Session, episode_ids: list[int] | None) -> list[EpisodeSummarySource]:

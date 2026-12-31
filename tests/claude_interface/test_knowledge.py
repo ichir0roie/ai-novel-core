@@ -124,5 +124,5 @@ def test_apply_outcomes_adds_learned_ideas(shown, world):
     assert any("どこにも無い呼び名" in line for line in result["skipped"])
     with get_env_session() as s:
         [knower] = s.get_one(IdeaHistory, idea["histories"][0]["id"]).knowers
-        # 話の時刻の直後から知る
-        assert (knower.knower_id, knower.start) == (taro, Stamp.parse("1200/04/01 12:00:01"))
+        # 話の終わりから知る
+        assert (knower.knower_id, knower.start) == (taro, Stamp.parse("1200/04/01 18:00:00"))

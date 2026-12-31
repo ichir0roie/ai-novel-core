@@ -9,7 +9,7 @@ from data_access_logic.episode.form import EpisodeCommitForm
 from data_access_logic.episode.record import EpisodeRecord
 
 
-# 確定のあとに AI を回さない。本文を世界に反映するのは、手番を回した話は `tool.episode_session apply`、回していない話は `ReflectEpisode`
+# 確定のあとに AI を回さない。本文を世界に反映するのは `tool.episode_session apply`
 class CommitEpisode(CommitEntrypoint):
     def __init__(self, episode: EpisodeCommitForm):
         self.episode = episode

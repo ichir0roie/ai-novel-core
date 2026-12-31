@@ -8,6 +8,7 @@
 `time` は出来事の時刻。その時刻に効くアイデアだけを引く。
 当たったアイデアとその上位(下位は付けない)を `ideas` に返す。作中の呼び名(`idea_history`)に当たっても本質の
 アイデアにそろえ、その場所・時刻での呼び名を `called` に付ける。`hits` は語が直接当たったアイデア。
+`maybe` は、何にも当たらなかった語に意味の近い順の候補(場違いなものも混ざる)。同じ事柄が無いかを読んでから「無い」とする。
 当たらない語を設定として足すなら、話に出た語は `episode_session.add_ideas.AddIdeas`、ほかは `idea.commit_idea.CommitIdea`。
 問いのベクトル(`query_vectors`)は、手元・web のセッションでは呼ぶ口が埋め込みで作って足し(`embedding/fill.py`)、画面は SSR が足す。
 """
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import SessionEntrypoint
 from data_access_logic.idea.context import resolve_ideas
-from data_access_logic.idea.models import IdeaMaterial, IdeaHistoryMaterial, IdeaDraft, QueryVectors
+from data_access_logic.idea.models import IdeaMaterial, IdeaHistoryMaterial, IdeaDraft, MaybeIdea, QueryVectors
 from db.stamp import Stamp
 
 
@@ -34,6 +35,7 @@ class ResolvedIdea(BaseModel):
 class ResolvedIdeas(BaseModel):
     ideas: list[ResolvedIdea]
     hits: list[int]
+    maybe: list[MaybeIdea]
 
 
 def _resolved(idea: IdeaMaterial, history: IdeaHistoryMaterial | None = None) -> ResolvedIdea:
@@ -56,4 +58,4 @@ class ResolveIdeas(SessionEntrypoint):
     def execute(self, s: Session) -> ResolvedIdeas:
         context = resolve_ideas(s, self.ideas, self.location_id, self.time, query_vectors=self.query_vectors)
         return ResolvedIdeas(ideas=[_resolved(related.idea, related.history) for related in context.related],
-                             hits=[idea.id for idea in context.hits])
+                             hits=[idea.id for idea in context.hits], maybe=context.maybe)

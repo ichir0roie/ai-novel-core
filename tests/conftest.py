@@ -35,7 +35,7 @@ def mock_ai(monkeypatch: pytest.MonkeyPatch) -> MockAIClient:
 
 @pytest.fixture(autouse=True)
 def local_session(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """手番のファイルと人物役の書き出しを、テストごとの空の場所に置く。手元の `.cache` には本物の話の手番があり、
+    """差分の置き場と人物役の書き出しを、テストごとの空の場所に置く。手元の `.cache` には本物の話の差分があり、
     テストの話 id がそれと重なると消してしまう。手元の流れで回す(web のセッションで回しても API へ向けない)。"""
     from data_access_logic.episode_session import store
     from tool import episode_session

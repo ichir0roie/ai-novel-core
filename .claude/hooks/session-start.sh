@@ -5,6 +5,7 @@
 # API を叩くだけの作業に python は要らないので、web では環境変数だけ渡してすぐ戻り、.venv は裏で用意する。
 # 開発用の PostgreSQL はここでは用意しない。テストで要ったときに tool.test が infra_local/postgis.sh で用意する。
 # gui.dev がブラウザに使う専用プロファイル(.brave-profile/)も用意する。
+# 手元では、全部の表の列名を標準出力に出し、セッションの文脈に入れる(推測で書いた列名で素の SQL が落ちるため)。
 # web では、db の書き方の全体の行を API で読んで標準出力に出し、セッションの文脈に入れる(CLAUDE.md の「書く文の書き方」)。
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -25,6 +26,25 @@ print_writing_style() {
     | jq -r '.result.text // empty' 2>/dev/null) || style=""
   [ -n "$style" ] || return 0
   printf '# db の書き方(全体の行)\n\n%s\n\ndb に入れる文は、書く前にその範囲の書き方も ReadWritingStyle で読む(CLAUDE.md の「書く文の書き方」)。\n' "$style"
+}
+
+# 標準出力の届かないサブエージェントのために、ファイルにも置く。出せなくてもセッションは始める
+print_columns() {
+  local columns=.cache/db-columns.txt
+  if PYTHONUTF8=1 PYTHONPATH="$PWD" "$py" - > "$columns.$$" 2>> .cache/session-setup.log <<'PYEOF'
+from db.schema import Base
+
+for name, table in Base.metadata.tables.items():
+    print(name, *table.columns.keys())
+PYEOF
+  then
+    mv "$columns.$$" "$columns"
+    printf '# db の表と列(行の頭が表の名。素の SQL の列名はここから取る。同じものが %s)\n\n' "$columns"
+    cat "$columns"
+  else
+    rm -f "$columns.$$"
+    echo "db の列名の一覧を出せなかった(ログは .cache/session-setup.log)" >&2
+  fi
 }
 
 background=0
@@ -94,3 +114,5 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
     fi
   } >> "$CLAUDE_ENV_FILE"
 fi
+
+print_columns

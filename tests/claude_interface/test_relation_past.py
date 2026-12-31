@@ -77,9 +77,8 @@ def test_past_partner_in_the_scene_is_still_an_acquaintance(shown, world):
     assert result["関係"] == []
     assert _partners(result["昔の関係"]) == ["テスト花子"]
     assert [character["名前"] for character in result["知っている人物"]] == ["テスト花子"]
-    # 語り部には知り合いとして渡るので、一手は名前で届く
-    assert stage["知り合い"] == [{"人物id": [taro, hanako], "誰から": "テスト太郎", "誰へ": "テスト花子", "関係": "幼なじみ",
-                              "昔の関係": True}]
+    # 語り部には知り合いとして渡る
+    assert stage["知り合い"] == [{"誰から": "テスト太郎", "誰へ": "テスト花子", "関係": "幼なじみ", "昔の関係": True}]
 
 
 def test_name_learned_later_replaces_the_old_called_name(shown, world):
