@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deleteMemes, getRecord, labelOf, listRecords, listWhole, type RecordList } from "@/lib/api";
-import { defaultChapter } from "@/lib/chapter";
+import { defaultChapter, sharesChapter } from "@/lib/chapter";
 import { rememberSort, savedSort } from "@/lib/listSort";
 import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { inNewTab, openInNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
@@ -69,14 +69,14 @@ export default function TablePage() {
   const chapterFilter = !!meta?.chapter_filter && !storyId;
   const chapterId = chapterFilter ? Number(search.get("chapter")) || null : null;
 
-  // 引数の無い URL(Menu など)で開いたら、全部の画面で共有する章と、この表で覚えた並びを URL に入れてから読む
+  // 引数の無い URL(Menu など)で開いたら、画面で共有する章(全体を見る表は除く)と、この表で覚えた並びを URL に入れてから読む
   const restoring = search.toString() === "";
   useEffect(() => {
     if (!restoring || !meta) return;
     const p = savedSort(table);
     if (!p.has("sort")) p.set("sort", meta.sort);
     if (!p.has("order")) p.set("order", meta.order);
-    const chapter = meta.chapter_filter ? defaultChapter() : null;
+    const chapter = meta.chapter_filter && sharesChapter(table) ? defaultChapter() : null;
     if (chapter !== null) p.set("chapter", String(chapter));
     router.replace(`/tables/${table}?${p.toString()}`);
   }, [restoring, meta, table, router]);
@@ -171,7 +171,7 @@ export default function TablePage() {
     </span>
   );
   const chapterPicker = chapterFilter && (
-    <ChapterPicker value={chapterId} onChange={(id) => setParam("chapter", id === null ? null : String(id))} />
+    <ChapterPicker value={chapterId} share={sharesChapter(table)} onChange={(id) => setParam("chapter", id === null ? null : String(id))} />
   );
   if (tree) {
     // 章を変えたら、前の章で読んだ木が後から届いて重ならないよう作り直す(story は並べ替えの途中を捨てないよう作り直さず、読み直しもしない)

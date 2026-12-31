@@ -15,8 +15,10 @@ db(RDS)をブラウザから見て直すための道具。API(`gui/api`、FastAP
   所属は所属の行(`social_group_member`)、役は所属の役の行(`terms`)の名前。章のプロットの時刻の幅に効いている所属・役・上下だけを使う
 - `data_access_logic/` の入口を画面(`/interface`)と API(`/api/interface/{id}`)から呼ぶ。
   `claude` コマンドを叩く入口は出さず、呼んでも 403 にする(AI は Claude のセッションが回す。`.docs/claude-tasks.md`)
-- 一覧と `/overview`・`/maps`・`/relations`・`/groups` は章で絞れる(`gui/web/components/ChapterPicker.tsx`)。最後に選んだ章は全部の画面で共有する既定で、
-  ブラウザの localStorage に覚える(`gui/web/lib/chapter.ts`)。表ごとに章の行をどう拾うかは `gui/api/chapter_filter.py`
+- メニューとトップは、同じ並び(`gui/web/lib/pages.ts`)を分類ごとの木で出す(`gui/web/components/PageSections.tsx`)。表を足したらここに置く(置き忘れた表は「Other」に出る)
+- 一覧と `/overview`・`/maps`・`/relations`・`/groups` は章で絞れる(`gui/web/components/ChapterPicker.tsx`)。最後に選んだ章は画面で共有する既定で、
+  ブラウザの localStorage に覚える(`gui/web/lib/chapter.ts`)。全体を見る表(作品・アイデア・場所)は既定で絞らずに開く。
+  表ごとに章の行をどう拾うかは `gui/api/chapter_filter.py`
 - 参照の選択欄(場所の木の選択を含む)と話の登場人物の並びには、選んだ行のページへのリンク(`RecordLink`)を添える
 
 ## 構成の決め方

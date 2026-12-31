@@ -437,6 +437,7 @@ export default function OverviewPage() {
   useDefaultChapter(
     storyId,
     useCallback((id: number) => navigate({ story_id: id }), [navigate]),
+    { required: true },
   );
 
   useEffect(() => {
@@ -1599,7 +1600,7 @@ export default function OverviewPage() {
           <ReferenceSelect
             table="story"
             value={storyId}
-            nullable
+            nullable={false}
             onChange={(value) => {
               if (!closePlot() || !discardPending()) return;
               setSelected(null);

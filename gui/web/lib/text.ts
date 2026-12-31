@@ -45,14 +45,21 @@ export const T = {
     noMatch: "No matching page",
     searchHint: "Ctrl+K: search pages",
     story: "Story",
+    section: {
+      stories: "Stories",
+      characters: "Characters",
+      groups: "Social groups",
+      world: "World",
+      writing: "Writing",
+      tools: "Tools",
+      other: "Other",
+    },
     storyTitle: "Story you are working on",
     storyHint: "Times are shown in this story's calendar, and new characters, ideas and places go into it. The page reloads when you change it.",
   },
 
   home: {
     title: "Home",
-    views: "Views",
-    tables: "Tables",
     view: {
       overview: "Plots, episodes and events of one chapter on one time axis",
       maps: "Places on planet maps, and a story's route",
@@ -608,13 +615,13 @@ export const T = {
     },
 
     home: {
-      intro: "始めの画面。上の Views は画面の札で、押すとその画面を開く。下の Tables は札一枚が db の表一つで、行の数を出す。札を押すとその表の一覧を開く。",
+      intro: "始めの画面。行き先を分類ごとに並べ、親の表の下に、その行に属する表を置く。Menu も同じ並び。大文字で始まるのは見渡す画面、小文字の名前は db の表の一覧で、右の数は行の数。",
       sections: [
         {
           heading: "表",
           points: [
-            "story: 作品と、その章・外伝。話(episode)は作品から開くので、ここに札は無い。",
-            "character: 人物。国・組織・集団・物もここに入る。人物どうしの関係(character_relation)は人物から開くので、ここに札は無い。",
+            "story: 作品と、その章・外伝。話(episode)は作品から開くので、ここには並べない。",
+            "character: 人物。国・組織・集団・物もここに入る。人物どうしの関係(character_relation)は人物から開くので、ここには並べない。",
             "character_skill / character_motivation: 人物のスキル・装いと、いま何をしたがっているか。",
             "event: ある時刻・場所で起きた出来事。大きな出来事の中に小さな出来事を入れ子にする。",
             "location: 場所。世界・惑星から部屋までの木。",
@@ -623,14 +630,16 @@ export const T = {
             "oracle: 創作・AI についての自分の覚え書き。物語のデータではない。",
             "style_preference: AI に書かせる文の書き方。文の種類ごとに一行。",
             "custom_stamp: 作品・行が時刻を数える暦。",
+            "social_group: 国・組織・家などの群れ。下に、成員(member)・決まり(norm)・群れどうしの間柄(tie)・人物から見た群れ(view)を置く。",
           ],
         },
         {
-          heading: "ほかの画面(Views と Menu から)",
+          heading: "見渡す画面",
           points: [
             "Overview: 章を一つ選び、その時期のプロット・話・出来事を並べて見渡す。作品の一覧(story)の各行の Overview と、作品のページからも開ける。",
             "Map: 場所を惑星の地図に置く。作品の道のりも出せる。",
             "Relations: 人物の関係のグラフ。",
+            "Groups: 章を一つ選び、その登場人物の属する群れを、一番上の群れからの木で出す。",
             "Endpoints: data_access_logic の入口を手で呼ぶ。",
           ],
         },
@@ -644,7 +653,7 @@ export const T = {
           heading: "行を探す",
           points: [
             "Search は名前と本文から探す。",
-            "Chapter は章で絞る。親の作品を選ぶと、その章・外伝の分も出す。選んだ章は、一覧・Overview・Map・Relations・Groups で共有し、次に開いたときの既定になる(まだ選んでいなければ Menu の Story)。All chapters も覚える。",
+            "Chapter は章で絞る。親の作品を選ぶと、その章・外伝の分も出す。選んだ章は、一覧・Overview・Map・Relations・Groups で共有し、次に開いたときの既定になる(まだ選んでいなければ Menu の Story)。All chapters も覚えるが、章の要る Overview と Groups は、その前に選んだ章で開く。story・idea・location はいつも全部を出して開き、ここで選んだ章はほかの画面へ渡さない。",
             "章の行は、character・character_skill・character_motivation は章のプロットの登場人物(名前だけ出る人物は除く)、location は章のプロットの場所、event は章のプロットの期間に重なるもの、social_group は Groups の画面がその章で出す群れから拾う。idea は章との結び付きを持たないので、作品の全部を出す。meme・oracle・style_preference・custom_stamp は章で絞れない。",
             "参照の列(作品・人物・親など)の値を押すと、その値の行だけに絞る。絞り込みは札(チップ)で出て、押すと外れる。絞っているあいだは、ページに分けずに全部の行を出す。",
             "列の見出しを押すとその列で並べ、もう一度押すと逆順にする。並びは表ごとに、このブラウザに覚える。",

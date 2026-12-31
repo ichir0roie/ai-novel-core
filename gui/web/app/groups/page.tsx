@@ -45,6 +45,7 @@ export default function GroupsPage() {
   useDefaultChapter(
     storyId,
     useCallback((id: number) => navigate({ story_id: id }), [navigate]),
+    { required: true },
   );
 
   const load = useCallback(
@@ -114,7 +115,7 @@ export default function GroupsPage() {
             <ReferenceSelect
               table="story"
               value={storyId}
-              nullable
+              nullable={false}
               onChange={(value) => {
                 shareChapter(value);
                 navigate({ story_id: value, group: null });

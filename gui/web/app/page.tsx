@@ -1,25 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getTableCounts } from "@/lib/api";
-import { HIDDEN_TABLES } from "@/lib/hidden";
-import { PageTitle, TABLES } from "@/lib/meta";
+import { PageTitle } from "@/lib/meta";
 import { useRefresh } from "@/lib/refresh";
 import PageHelp from "@/components/PageHelp";
+import PageSections from "@/components/PageSections";
 import { T } from "@/lib/text";
 
 export default function Home() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // 画面の札
-  const views = [
-    { href: "/overview", label: T.nav.overview, sub: T.home.view.overview },
-    { href: "/maps", label: T.nav.maps, sub: T.home.view.maps },
-    { href: "/relations", label: T.nav.relations, sub: T.home.view.relations },
-    { href: "/groups", label: T.nav.groups, sub: T.home.view.groups },
-    { href: "/interface", label: T.nav.endpoints, sub: T.home.view.endpoints },
-  ];
 
   const load = useCallback(
     () =>
@@ -44,25 +35,8 @@ export default function Home() {
         <PageHelp page={T.home.title} help={T.help.home} />
       </div>
       {error && <div className="status error">{error}</div>}
-      <h2 className="home-section">{T.home.views}</h2>
-      <div className="cards">
-        {views.map((view) => (
-          <Link key={view.href} href={view.href} className="card view-card">
-            <div className="view-title">{view.label}</div>
-            <div className="sub">{view.sub}</div>
-          </Link>
-        ))}
-      </div>
-      <h2 className="home-section">{T.home.tables}</h2>
-      <div className="cards">
-        {TABLES.filter((table) => !HIDDEN_TABLES.has(table.name)).map((table) => (
-          <Link key={table.name} href={`/tables/${table.name}`} className="card">
-            <div className="sub">
-              <code>{table.name}</code>
-            </div>
-            <div className="count">{counts?.[table.name] ?? "…"}</div>
-          </Link>
-        ))}
+      <div className="panel">
+        <PageSections counts={counts} />
       </div>
     </>
   );

@@ -72,16 +72,17 @@ code { font-family: var(--mono); font-size: 0.9em; }
 @keyframes refresh-spin { to { transform: rotate(360deg); } }
 .nav-panel {
   position: fixed; top: 56px; left: 10px; z-index: 30;
-  width: max-content; max-width: min(94vw, 72rem); max-height: 80dvh; overflow: auto; padding: 1.6rem 2rem;
-  display: flex; flex-wrap: wrap; gap: 2.5rem; align-items: flex-start; font-size: 1.1rem;
+  width: min(94vw, 50rem); max-height: 80dvh; overflow: auto; padding: 1.2rem 1.5rem;
+  display: flex; flex-direction: column; gap: 1.2rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
 }
-.nav .brand { font-weight: 700; font-size: 1.6rem; }
-.nav a { color: var(--ink); }
-.nav a.active { color: var(--accent); font-weight: 600; }
-.nav .group { display: flex; flex-direction: column; gap: 0.8rem; }
+.nav-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.nav .brand { font-weight: 700; font-size: 1.4rem; color: var(--ink); }
+.nav .brand.active { color: var(--accent); }
+.nav .page-sections { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.2rem 1.75rem; }
 .nav .hint { color: var(--muted); font-size: 0.8rem; }
-.nav .nav-story { max-width: 16rem; }
+.nav-story { display: flex; align-items: center; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.nav-story .hint { flex: 1; }
 .mode-badge {
   position: fixed; right: 14px; bottom: 14px; z-index: 20; pointer-events: none;
   padding: 0.15rem 0.6rem; border: 1px solid var(--accent); border-radius: 999px;
@@ -111,13 +112,17 @@ main > :first-child:not(.page-fill),
 .page-fill { display: flex; flex-direction: column; height: 100%; min-height: 0; width: 100%; }
 .page-fill > .panel.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; padding: 0.75rem 0.9rem; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; }
-.card .count { font-size: 1.6rem; font-weight: 700; }
-.card .sub { color: var(--muted); font-size: 0.85rem; }
-/* トップの画面の札と表の札の見出し */
-.home-section { font-size: 1rem; margin: 1.2rem 0 0.6rem; color: var(--muted); }
-.view-card .view-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.2rem; }
+/* メニューとトップの行き先(components/PageSections.tsx)。分類ごとに一つの木 */
+.page-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.75rem 2.5rem; align-items: start; }
+.page-sections h2 { margin: 0 0 0.3rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--line); font-size: 0.95rem; color: var(--muted); }
+.page-tree a { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--ink); }
+.page-tree a:hover { background: var(--chip); text-decoration: none; }
+.page-tree a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.page-tree a.active { color: var(--accent); font-weight: 600; }
+.page-label { overflow-wrap: anywhere; }
+.page-count { padding-left: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-sub { grid-column: 1 / -1; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
+
 /* 作品の木の行から見取り図へ飛ぶリンク */
 .tree-jump { font-size: 0.8rem; padding: 0 0.45rem; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }
 .tree-jump:hover { border-color: var(--accent); }
@@ -755,16 +760,18 @@ a.button-link:hover { border-color: var(--accent); }
   body:has(.doc-ref) .mode-badge { bottom: calc(68px + env(safe-area-inset-bottom)); }
   h1 { font-size: 1.2rem; }
 
-  /* メニュー: ボタンは親指の届く右下に置き、メニューはその上に下から開く。群れを縦に積み、群れの中のリンクは横に流す */
+  /* メニュー: ボタンは親指の届く右下に置き、メニューはその上に下から開く。分類は二列に並べる */
   .nav-fab { top: auto; left: auto; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
   .mode-badge { right: auto; left: 14px; }
   .refresh-fab { top: auto; left: auto; right: 72px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
   .nav-panel {
     top: auto; left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom));
-    width: auto; max-width: none; max-height: 70dvh; padding: 1.2rem 1rem; gap: 1.2rem; font-size: 1.05rem;
+    width: auto; max-width: none; max-height: 78dvh; padding: 1rem;
   }
-  .nav .brand { font-size: 1.4rem; }
-  .nav .group { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; gap: 0.5rem 1.2rem; }
+  .nav .page-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; font-size: 0.93rem; }
+  .page-tree a { padding: 0.4rem 0.3rem; }
+  /* 行き先が枠に収まらずスクロールしても、作品の切り替えは下端に残す */
+  .nav-story { position: sticky; bottom: -1rem; margin: 0 -1rem -1rem; padding: 0.75rem 1rem; background: var(--panel); }
   .nav .hint { display: none; }
 
   /* iOS は 16px 未満の入力欄にフォーカスすると画面を拡大するので、入力欄だけ 16px を下回らせない */

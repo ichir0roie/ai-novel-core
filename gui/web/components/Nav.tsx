@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import CommandPalette, { type Destination } from "@/components/CommandPalette";
+import PageSections from "@/components/PageSections";
 import { PickerModal, PickerToggle } from "@/components/Picker";
 import RefreshButton from "@/components/RefreshButton";
 import { useOptions } from "@/components/ReferenceSelect";
-import { HIDDEN_TABLES } from "@/lib/hidden";
-import { TABLES } from "@/lib/meta";
+import { ALL_PAGES } from "@/lib/pages";
 import { selectStory, useSelectedStoryId } from "@/lib/selectedStory";
 import { T } from "@/lib/text";
 
@@ -59,17 +59,7 @@ export default function Nav() {
     };
   }, [open]);
 
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-  const visibleTables = TABLES.filter((table) => !HIDDEN_TABLES.has(table.name));
-  const destinations: Destination[] = [
-    { href: "/", label: T.appName },
-    ...visibleTables.map((table) => ({ href: `/tables/${table.name}`, label: table.name })),
-    { href: "/overview", label: T.nav.overview },
-    { href: "/maps", label: T.nav.maps },
-    { href: "/relations", label: T.nav.relations },
-    { href: "/groups", label: T.nav.groups },
-    { href: "/interface", label: T.nav.endpoints },
-  ];
+  const destinations: Destination[] = [{ href: "/", label: T.appName }, ...ALL_PAGES];
 
   return (
     <nav ref={ref} className="nav">
@@ -93,23 +83,12 @@ export default function Nav() {
             if ((e.target as HTMLElement).closest("a")) setOpen(false);
           }}
         >
-          <Link href="/" className={`brand ${isActive("/") ? "active" : ""}`}>{T.appName}</Link>
-          <span className="group">
-            {visibleTables.map((table) => (
-              <Link key={table.name} href={`/tables/${table.name}`} className={isActive(`/tables/${table.name}`) ? "active" : ""}>
-                {table.name}
-              </Link>
-            ))}
-          </span>
-          <span className="group">
-            <Link href="/overview" className={isActive("/overview") ? "active" : ""}>{T.nav.overview}</Link>
-            <Link href="/maps" className={isActive("/maps") ? "active" : ""}>{T.nav.maps}</Link>
-            <Link href="/relations" className={isActive("/relations") ? "active" : ""}>{T.nav.relations}</Link>
-            <Link href="/groups" className={isActive("/groups") ? "active" : ""}>{T.nav.groups}</Link>
-            <Link href="/interface" className={isActive("/interface") ? "active" : ""}>{T.nav.endpoints}</Link>
+          <div className="nav-head">
+            <Link href="/" className={`brand ${pathname === "/" ? "active" : ""}`}>{T.appName}</Link>
             <span className="hint">{T.nav.searchHint}</span>
-          </span>
-          <span className="group nav-story">
+          </div>
+          <PageSections pathname={pathname} />
+          <div className="nav-story">
             <span>{T.nav.story}</span>
             <PickerToggle
               label={storyChoices.find((c) => c.value === storyId)?.label ?? (storyId === null ? T.none : T.idMark(storyId))}
@@ -120,7 +99,7 @@ export default function Nav() {
               }}
             />
             <span className="hint">{T.nav.storyHint}</span>
-          </span>
+          </div>
         </div>
       )}
       {pickingStory && (

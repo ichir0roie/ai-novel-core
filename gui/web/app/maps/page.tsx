@@ -37,7 +37,7 @@ export default function MapsPage() {
   useDefaultChapter(
     storyId,
     useCallback((id: number) => navigate({ story: id }), [navigate]),
-    focus === null,
+    { enabled: focus === null },
   );
   const [data, setData] = useState<MapsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);

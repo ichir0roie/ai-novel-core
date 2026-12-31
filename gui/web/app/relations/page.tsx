@@ -88,7 +88,7 @@ export default function RelationsPage() {
   useDefaultChapter(
     chapterId,
     useCallback((id: number) => navigate({ chapter: id }), [navigate]),
-    focus === null,
+    { enabled: focus === null },
   );
   const [data, setData] = useState<RelationsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
