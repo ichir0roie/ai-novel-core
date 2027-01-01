@@ -47,11 +47,11 @@ jobs:
           mask-aws-account-id: true
 
       - id: ecr
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
       # 土台のイメージ(public.ecr.aws)を認証して引く。匿名の取得は転送量に上限があり、ランナーの共用の IP で使い切られていると
       # 429(Data limit exceeded)で建てられない。ECR Public の認証は us-east-1 でだけ受け付ける
-      - uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
         env:
           AWS_REGION: us-east-1
         with:
