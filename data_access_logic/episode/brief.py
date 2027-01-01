@@ -21,6 +21,7 @@ from data_access_logic.episode.models import (
 from data_access_logic.episode.material import known_locations, load_episode, location_events
 from data_access_logic.episode.event_links import links_select
 from data_access_logic.episode.past import cast_appearances, first_appearing_ids
+from data_access_logic.episode.ruby import name_readings
 from data_access_logic.idea.context import resolve_ideas
 from data_access_logic.idea.models import IdeaDraft
 from data_access_logic.idea.whole import whole_ideas
@@ -105,5 +106,6 @@ def episode_brief(s: Session, episode_id: int, keywords: list[IdeaDraft]) -> Epi
         location_events=location_events(s, location_id, time),
         event_links=[BriefEventLink.model_validate(link) for link in s.scalars(
             links_select(episode_id=episode.id).options(joinedload(EpisodeEvent.event).joinedload(Event.location))).all()],
+        name_readings=name_readings(s, episode.story_id, f"{main_episode.plot_text}\n{main_episode.main_text}"),
         guide=episode_style(s, episode.story_id, episode.id),
     )

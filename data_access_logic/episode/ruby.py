@@ -9,6 +9,7 @@ import re
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from data_access_logic.material import NameReading
 from data_access_logic.query import common_query
 from db.ruby import KANJI, RUBY, has_kanji, ruby_text
 from db.schema import Character, Idea, Location, SocialGroup
@@ -40,16 +41,28 @@ def readings_in_story(s: Session, story_id: int) -> dict[str, str]:
     return {name: split.pop() for name, split in readings.items() if len(split) == 1}
 
 
+def name_readings(s: Session, story_id: int, text: str) -> list[NameReading]:
+    """文に出る名前の読み。登場人物がまだ知らない群れ・アイデアは材料に行ごと載らず、読み違えるので、読みだけを渡す。"""
+    readings = readings_in_story(s, story_id)
+    if not readings:
+        return []
+    return [NameReading(name=name, reading=readings[name])
+            for name in dict.fromkeys(re.findall(_any_name(readings), text))]
+
+
+def _any_name(readings: dict[str, str]) -> str:
+    """どれかの名前に当たる正規表現。長い名前から当てる(「影堂の頭」と「影堂」が両方あるとき、「影堂の頭」の中の「影堂」に当てない)。"""
+    return "|".join(re.escape(name) for name in sorted(readings, key=len, reverse=True))
+
+
 def rubied(text: str, readings: dict[str, str]) -> str:
     """名前ごとに、本文で最初に出る所へ一度だけルビを付ける。本文にもうあるルビは残し、その名前には付けない。
     前後に漢字が続く所は別の語の一部(「影堂家」の「影堂」)かもしれないので飛ばし、次に出る所に付ける。"""
     if not readings:
         return text
     done = {match["base"] or match["kanji"] for match in RUBY.finditer(text)}
-    # 長い名前から当てる(「影堂の頭」と「影堂」が両方あるとき、「影堂の頭」の中の「影堂」に付けない)
-    names = "|".join(re.escape(name) for name in sorted(readings, key=len, reverse=True))
     # ルビの付いた所は丸ごと読み飛ばす
-    pattern = re.compile(rf"(?P<rubied>{_ungrouped(RUBY.pattern)})|(?<![{KANJI}])(?P<name>{names})(?![{KANJI}])")
+    pattern = re.compile(rf"(?P<rubied>{_ungrouped(RUBY.pattern)})|(?<![{KANJI}])(?P<name>{_any_name(readings)})(?![{KANJI}])")
 
     def replaced(match: re.Match[str]) -> str:
         name = match["name"]

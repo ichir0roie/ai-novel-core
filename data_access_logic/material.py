@@ -26,6 +26,16 @@ def reading_for_prompt(reading: str | None) -> dict[str, str]:
     return {"読み": reading} if reading else {}
 
 
+class NameReading(Material):
+    name: str
+    reading: str
+
+
+def name_readings_for_prompt(readings: list[NameReading]) -> dict[str, list[dict[str, str]]]:
+    """話の材料に置く、文に出る名前の読みの一覧。無ければ見出しごと出さない。"""
+    return {"読みの決まった名前": [{"名前": row.name, "読み": row.reading} for row in readings]} if readings else {}
+
+
 @dataclass(frozen=True)
 class References:
     """`Annotated` に添えて、欄が指す行のテーブルを表す(`Annotated[int | None, References("location")]`)。"""

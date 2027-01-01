@@ -28,11 +28,14 @@ from data_access_logic.character.parameters import parameters_at
 from data_access_logic.episode.material import load_episode
 from data_access_logic.episode.mentions import cast_characters
 from data_access_logic.episode.past import neighbor_starts
+from data_access_logic.episode.ruby import name_readings
 from data_access_logic.event.reading import EventRow
 from data_access_logic.history_start import start_for_prompt
 from data_access_logic.location.models import LocationLine, LocationMaterial
 from data_access_logic.location.reading import location_at
-from data_access_logic.material import Material, Timestamp, reading_for_prompt
+from data_access_logic.material import (
+    Material, NameReading, Timestamp, name_readings_for_prompt, reading_for_prompt,
+)
 from data_access_logic.plot.chain import ancestor_depths, descendant_ids
 from data_access_logic.query import common_query
 from data_access_logic.query.period import dated_alive_at, dated_ended_at
@@ -72,6 +75,8 @@ class StagePlot(Material):
 
 class Stage(Material):
     main_episode: StageEpisode
+    # プロットに出る名前の読み
+    name_readings: list[NameReading]
     # 話の場所とその親。広い順
     locations: list[LocationMaterial]
     # 来歴は話の時刻の年まで
@@ -100,6 +105,7 @@ class StageSerialized(Stage):
             # 時間帯は人物役が「いま」で受け取るのと同じ区切り(一日の長さが違う暦では、時の数と昼夜がずれる)
             "この話": {"話id": episode.id, "時刻": str(episode.start),
                      "時間帯": None if episode.start is None else TimeSense.current().part_of(episode.start),
+                     **name_readings_for_prompt(self.name_readings),
                      "プロット": episode.plot_text},
             "場所(広い順)": [location.name for location in self.locations],
             "場所の説明": None if self.location is None else self.location.text,
@@ -208,6 +214,7 @@ def stage_of(s: Session, episode_id: int) -> StageSerialized:
     directions = {(line.character_1.id, line.character_2.id) for line in relations}
     return StageSerialized(
         main_episode=episode,
+        name_readings=name_readings(s, episode.story_id, episode.plot_text),
         locations=common_query.location_path(s, location_id) if location_id is not None else [],
         location=location_at(common_query.get_row(s, Location, location_id), time) if location_id is not None else None,
         cast=[StageMember(character=character, age=age_at(character, time), parameters=parameters_at(character, time),

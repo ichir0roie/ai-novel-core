@@ -118,7 +118,7 @@ def _rows_to_change(episode_id: int, character_id: int, cast_names: set[str]) ->
 
 
 def knowledge(args: argparse.Namespace) -> dict[str, Any]:
-    """人物の知ることのできるデータ。人物役の起動のときは、書き方(`--with-style`)も一緒に入れ、読むのを一度で済ませる。"""
+    """人物の知ることのできるデータ。対話役の起動のときは、書き方(`--with-style`)も一緒に入れ、読むのを一度で済ませる。"""
     result = call("character.read_knowledge.ReadKnowledge",
                   {"character_id": args.character, **_moment(args)})
     if args.with_style:
@@ -188,7 +188,7 @@ def main() -> None:
         moment.add_argument("--episode", type=int)
         moment.add_argument("--time", help="話を渡さないときの時刻(スキル call-character で歳を言って呼ぶとき)")
     knowledge.add_argument("--with-style", action="store_true",
-                           help="人物役の書き方(全体の行・話の作品の指示・人物役の範囲の行)も入れる。起動のときに")
+                           help="対話役の書き方(全体の行・話の作品の指示・人物役の範囲の行)も入れる。起動のときに")
     ideas.add_argument("--word", action="append", required=True, help="引く語。いくつも渡すなら --word を重ねる")
 
     close = commands.add_parser(

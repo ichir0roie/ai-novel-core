@@ -46,7 +46,7 @@ from data_access_logic.idea.update_idea import UpdateIdea
 from data_access_logic.knowers import KnowerRow
 from db.schema import (
     PERSONALITY_LEVELS, CharacterHistory, CharacterMotivation, CharacterNuance, CharacterRelation, Episode, Event,
-    EventCharacter, EventSummary, Idea, IdeaHistory, Plot, PlotCharacter, PlotLink, Stamp, Story, get_env_session,
+    EventCharacter, EventSummary, Idea, IdeaHistory, Plot, PlotCharacter, PlotLink, SocialGroup, Stamp, Story, get_env_session,
 )
 from tool import episode_session
 from tool.test.episodes import episode_with_plot
@@ -649,6 +649,18 @@ def test_read_episode_brief(shown, world, mock_ai, monkeypatch):
     idea = ideas[world.idea_id]
     assert idea["名前"] == "テスト術"
     assert idea["履歴(古い順)"] == IDEA_HISTORIES
+
+
+def test_readings_of_names_in_the_plot(shown, world, mock_ai):
+    """人物の知らない群れの読みも、プロットに名前が出れば語り部と書き手に渡る。出ない名前の読みは渡さない。"""
+    with get_env_session() as s:
+        for name, reading in (("影堂座", "えいどうざ"), ("月影座", "つきかげざ")):
+            s.add(SocialGroup(story_id=world.story_id, name=name, reading=reading, kind="組織", text=""))
+        s.get_one(Plot, s.get_one(Episode, world.episode_id).plot_id).text = "影堂座の名を初めて聞く"
+        s.commit()
+
+    for result in (shown(ReadStage(episode_id=world.episode_id)), shown(ReadEpisodeBrief(episode_id=world.episode_id))):
+        assert result["この話"]["読みの決まった名前"] == [{"名前": "影堂座", "読み": "えいどうざ"}]
 
 
 def test_read_episode_brief_gives_no_style_samples(shown, world, mock_ai):

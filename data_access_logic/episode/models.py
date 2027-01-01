@@ -13,7 +13,9 @@ from data_access_logic.idea.models import (
     WholeIdeaMaterial, whole_idea_for_prompt,
 )
 from data_access_logic.location.models import LocationLine, LocationMaterial
-from data_access_logic.material import Material, Named, reading_for_prompt
+from data_access_logic.material import (
+    Material, Named, NameReading, name_readings_for_prompt, reading_for_prompt,
+)
 from db.stamp import Stamp
 
 
@@ -146,6 +148,8 @@ class EpisodeBrief(Material):
     location_events: list[EventMaterial]
     # 話のために指した出来事(`episode_event`)。出来事の時刻の順
     event_links: list[BriefEventLink]
+    # プロット・今の本文に出る名前の読み
+    name_readings: list[NameReading]
     # 書き方の決まり(世界ごとの文体 `style_preference` と作品・話の指示)
     guide: str
 
@@ -191,6 +195,7 @@ class EpisodeBriefSerialized(EpisodeBrief):
                 "名前だけ出る人物": [self._member(member) for member in self.mentioned],
                 "設定": [{"アイデアid": whole.idea.id, **whole_idea_for_prompt(whole)} for whole in self.ideas],
                 "上位のプロット(早い順)": [_upper_plot(plot) for plot in self.upper_plots],
+                **name_readings_for_prompt(self.name_readings),
                 "プロット": episode.plot_text,
                 "今の本文": episode.main_text,
             },
