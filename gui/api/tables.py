@@ -22,8 +22,9 @@ from data_access_logic.character.record import (
 )
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.custom_stamp.record import CustomStampRecord
-from data_access_logic.episode.record import EpisodeRecord
+from data_access_logic.episode.record import EpisodeListed, EpisodeRecord
 from data_access_logic.event.record import EventRecord
+from data_access_logic.foreshadowing.record import ForeshadowingRecord
 from data_access_logic.idea.record import IdeaRecord
 from data_access_logic.location.record import LocationRecord
 from data_access_logic.material import Material
@@ -36,7 +37,8 @@ from data_access_logic.social_group.record import (
 from data_access_logic.story.record import StoryRecord
 from data_access_logic.style_preference.record import StylePreferenceRecord
 from db.schema import (
-    Character, CharacterMotivation, CharacterRelation, CharacterSkill, CustomStamp, Episode, Event, Idea, Location, Meme,
+    Character, CharacterMotivation, CharacterRelation, CharacterSkill, CustomStamp, Episode, Event, Foreshadowing, Idea, Location,
+    Meme,
     Oracle, Plot, SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupTie, SocialGroupView, Story, StylePreference,
 )
 
@@ -55,6 +57,8 @@ class TableSpec:
     # 自己参照で親子を持つ列(あれば)。選択肢(`/options`)にこの列の値を添えて、
     # GUI のプルダウンをツリー表示にする(`ReferenceTreeSelect`)
     tree_parent_column: str | None = None
+    # 一覧の行の形(省けば `record_model`)。一覧に出さない長い本文を db から読まない表で渡す
+    list_model: type[Material] | None = None
 
 
 @dataclass(frozen=True)
@@ -68,8 +72,9 @@ class TableWriter:
 
 TABLES: tuple[TableSpec, ...] = (
     TableSpec("story", Story, StoryRecord, ("name", "text"), sort="display_order", order="asc"),
-    TableSpec("episode", Episode, EpisodeRecord, ("title", "plot.text"), sort="start", order="desc"),
+    TableSpec("episode", Episode, EpisodeRecord, ("title", "plot.text"), sort="start", order="desc", list_model=EpisodeListed),
     TableSpec("plot", Plot, PlotRecord, ("name", "text"), sort="start", order="asc"),
+    TableSpec("foreshadowing", Foreshadowing, ForeshadowingRecord, ("name", "text")),
     TableSpec("character", Character, CharacterRecord,
               ("name", "reading", "parameters.appearance", "text", "meme", "principle", "plot", "histories.description")),
     TableSpec("character_relation", CharacterRelation, CharacterRelationRecord, ("relation", "text", "histories.description")),
@@ -117,6 +122,13 @@ def _plot() -> TableWriter:
     from data_access_logic.plot.commit_plot import CommitPlot
     from data_access_logic.plot.form import PlotCreateForm, PlotForm
     return TableWriter(CommitPlot, CommitPlot, PlotCreateForm, PlotForm)
+
+
+def _foreshadowing() -> TableWriter:
+    from data_access_logic.foreshadowing.commit_foreshadowing import CommitForeshadowing
+    from data_access_logic.foreshadowing.form import ForeshadowingCreateForm, ForeshadowingUpdateForm
+    from data_access_logic.foreshadowing.update_foreshadowing import UpdateForeshadowing
+    return TableWriter(CommitForeshadowing, UpdateForeshadowing, ForeshadowingCreateForm, ForeshadowingUpdateForm)
 
 
 def _character() -> TableWriter:
@@ -234,7 +246,7 @@ def _social_group_view() -> TableWriter:
 
 
 _WRITERS: dict[str, Callable[[], TableWriter]] = {
-    "story": _story, "episode": _episode, "plot": _plot, "character": _character, "character_relation": _character_relation,
+    "story": _story, "episode": _episode, "plot": _plot, "foreshadowing": _foreshadowing, "character": _character, "character_relation": _character_relation,
     "character_skill": _character_skill, "character_motivation": _character_motivation, "event": _event, "location": _location, "idea": _idea, "meme": _meme,
     "oracle": _oracle, "style_preference": _style_preference, "custom_stamp": _custom_stamp,
     "social_group": _social_group, "social_group_member": _social_group_member, "social_group_norm": _social_group_norm,

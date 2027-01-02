@@ -74,6 +74,7 @@ DB_ENTRANCES = frozenset({
     "episode.add_ruby.AddRuby",
     "episode.commit_episode.CommitEpisode",
     "episode.delete_episode.DeleteEpisode",
+    "episode.find_repeated_phrases.FindRepeatedPhrases",
     "episode.link_episode_events.LinkEpisodeEvents",
     "episode.read_cast_episodes.ReadCastEpisodes",
     "episode.read_episode_casting.ReadEpisodeCasting",
@@ -100,6 +101,10 @@ DB_ENTRANCES = frozenset({
     "expansion.list_expansions.ListExpansions",
     "expansion.read_expansion.ReadExpansion",
     "expansion.start_expansion.StartExpansion",
+    "foreshadowing.commit_foreshadowing.CommitForeshadowing",
+    "foreshadowing.delete_foreshadowing.DeleteForeshadowing",
+    "foreshadowing.list_foreshadowings.ListForeshadowings",
+    "foreshadowing.update_foreshadowing.UpdateForeshadowing",
     "idea.append_history.AppendIdeaHistory",
     "idea.commit_idea.CommitIdea",
     "idea.delete_history.DeleteIdeaHistory",
@@ -174,6 +179,7 @@ DB_ENTRANCES = frozenset({
     "style_preference.commit_style_preference.CommitStylePreference",
     "style_preference.read_writing_style.ReadWritingStyle",
     "style_preference.update_style_preference.UpdateStylePreference",
+    "world.check_timeline.CheckTimeline",
     "world.search_world.SearchWorld",
 })
 

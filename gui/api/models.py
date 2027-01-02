@@ -175,6 +175,8 @@ class OverviewPlot(BaseModel):
     # 話に本文があるか・小説家になろうに投稿したか(札の色を分ける)
     episode_written: bool
     episode_posted: bool
+    # 話の本文の字数(ルビは数えない)。話の無いプロット・本文の無い話は 0
+    episode_letters: int
     story_id: int
     in_story: bool
     location_id: int | None

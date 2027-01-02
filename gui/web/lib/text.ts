@@ -1,6 +1,8 @@
 // 画面に出す文言はすべてここに置き、ページ・コンポーネントは文言を直書きしない。
 // db の値(場所の category など)は文言ではなく値なので、ここには置かない。
 
+import type { NarouReactions } from "./api";
+
 const join = (keys: string[]) => keys.join(", ");
 const dash = (v: unknown) => (v == null ? "-" : String(v));
 const span = (start: unknown, end: unknown) => (start == null && end == null ? "" : `${start ?? ""} – ${end ?? ""}`);
@@ -41,9 +43,11 @@ export const T = {
     maps: "Map",
     relations: "Relations",
     groups: "Groups",
-    search: "Jump to a page (type a table or page name)",
-    noMatch: "No matching page",
-    searchHint: "Ctrl+K: search pages",
+    checks: "Checks",
+    search: "Jump to a page, or search characters, places, plots…",
+    searching: "Searching the story…",
+    noMatch: "Nothing matches",
+    searchHint: "Ctrl+K: search pages and rows",
     story: "Story",
     section: {
       stories: "Stories",
@@ -66,6 +70,7 @@ export const T = {
       relations: "Graph of character relations",
       groups: "Groups of one chapter's characters as a tree from the top group, with members and roles",
       endpoints: "Call data_access_logic entrances by hand",
+      checks: "Overused phrases, timeline conflicts and open foreshadowing in one chapter",
     },
   },
 
@@ -138,6 +143,7 @@ export const T = {
       `Delete skill "${label}"? Its histories and who knows them are removed too. This cannot be undone.`,
     confirmDeleteMotivation: (label: string) =>
       `Delete motivation "${label}"? To mark it fulfilled or gone instead, set its end. This cannot be undone.`,
+    confirmDeleteForeshadowing: (label: string) => `Delete foreshadowing "${label}"? This cannot be undone.`,
     deleteFailed: (error: string) => `Could not delete: ${error}`,
     previous: "◀ Prev",
     next: "Next ▶",
@@ -156,6 +162,82 @@ export const T = {
         "Added to the writing style for episode text, character acting, the narrator and events in this story and its chapters (ancestors first). Not added to plots or other prose. Leave empty to add nothing.",
       episode: "Added to the writing style of this episode's text only (not plots or other prose). Leave empty to add nothing.",
     },
+  },
+
+  // 画面全体に広げた本文を読む形(components/EpisodeReader)
+  reader: {
+    vertical: "Vertical",
+    play: "▶ Read aloud",
+    stop: "■ Stop",
+    playHint: "Read aloud with this browser's voice. Click a paragraph while reading to jump there.",
+    rate: "Speed",
+    body: "Episode text",
+    failed: "This browser could not read aloud. A Japanese voice may be missing.",
+  },
+
+  epub: {
+    button: "EPUB",
+    making: "Making EPUB…",
+    hint: "Save the written episodes of this story and its chapters as a vertical EPUB",
+  },
+
+  // 小説家になろうの今の反応(components/NarouReactionsModal)
+  narou: {
+    button: "Narou",
+    hint: "Read the current bookmarks, ratings and comments from Narou. Nothing is stored.",
+    title: "Narou reactions now",
+    notFound: (ncode: string) => `Narou has no public novel ${ncode}. Check narou_novel_id.`,
+    rows: (data: NarouReactions): [string, string][] => [
+      ["Bookmarks", data.fav_novel_cnt.toLocaleString()],
+      ["Rating", `${data.all_point.toLocaleString()} pt by ${data.all_hyoka_cnt.toLocaleString()}`],
+      ["Comments", data.impression_cnt.toLocaleString()],
+      ["Reviews", data.review_cnt.toLocaleString()],
+      ["Total points", data.global_point.toLocaleString()],
+      ["Day / week / month", [data.daily_point, data.weekly_point, data.monthly_point].map((point) => point.toLocaleString()).join(" / ")],
+      ["Posted", `${data.general_all_no.toLocaleString()} episodes, ${data.length.toLocaleString()} chars`],
+      ["Last posted", data.general_lastup],
+    ],
+  },
+
+  checks: {
+    title: "Checks",
+    view: { phrases: "Repeated phrases", timeline: "Timeline", foreshadowing: "Foreshadowing" },
+    pickChapter: "Pick a chapter to check.",
+    phrasesIntro: (phrases: number, episodes: number) =>
+      `${phrases} phrases that come back across the narration of ${episodes} written episodes. Dialogue and names are not counted.`,
+    uses: (count: number, episodes: number) => `${count} times in ${episodes} episodes`,
+    timelineIntro: "Found by comparing times only. Flashbacks and ghosts are listed too, so read each one before changing it.",
+    lifespan: (count: number) => `Appears before birth or after death (${count})`,
+    overlaps: (count: number) => `In two episodes at the same time (${count})`,
+    lived: (span: string) => `lived ${span}`,
+    plot: (name: string, id: number) => `plot ${nameId(name, id)}`,
+    episode: (name: string, id: number) => `ep ${nameId(name, id)}`,
+    samePlace: "same place",
+    otherPlace: "different places",
+    foreshadowingIntro: (open: number, all: number) => `${open} of ${all} not paid off yet.`,
+    addForeshadowing: "+ Add",
+    state: { open: "No payoff planned", planned: "Payoff planned", unplanted: "Not planted yet", paid_off: "Paid off" },
+    planted: "planted:",
+    payoff: "payoff:",
+  },
+
+  // 置き換えた前の文との見比べ(components/TextHistoryModal)
+  textHistory: {
+    open: "Text history",
+    title: (label: string) => `Text history: ${label}`,
+    none: "No earlier text. A version is kept each time the text is replaced.",
+    until: (at: Date) => `until ${at.toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}`,
+    more: "Show older",
+    before: "Earlier text",
+    after: "Text on the page now",
+    changes: (count: number) => `${count} changed ${count === 1 ? "place" : "places"}`,
+    noChanges: "Same as the text on the page",
+    same: (lines: number) => `⋯ ${lines} unchanged lines`,
+    restore: "Restore",
+    restoreAll: "Restore the whole text",
+    restored: "Restored on the page, not saved yet",
+    undo: "Undo",
+    restoreHint: "Put this part back to the earlier text. Nothing is saved until you press Save.",
   },
 
   refresh: {
@@ -511,7 +593,10 @@ export const T = {
       noText: "(no text)",
     },
     chart: {
-      title: "Appearances",
+      title: "Chart",
+      kind: { appearances: "Appearances", letters: "Episode length" },
+      average: (letters: number, written: number) => `average ${letters.toLocaleString()} chars over ${written} written episodes`,
+      thousands: (letters: number) => `${(letters / 1000).toFixed(1)}k`,
       inView: (visible: number, all: number) => `${visible} of ${all} episodes in view`,
       planned: "no text yet",
       count: (n: number, visible: number) => `appears in ${n} of ${visible} episodes in view`,
@@ -688,7 +773,7 @@ export const T = {
           points: [
             "欄を押すと直せる。Save(か Ctrl+S)を押すまで保存しない。直すと下に保存の帯が出て、直した欄が並ぶ。",
             "Revert は保存していない直しを捨てる。Save and back は保存して一覧へ戻る。",
-            "Delete は話・アイデア・スキル・モチベーションにだけある。ほかの行は多くの行から指されるので消さずに残す。",
+            "Delete は話・アイデア・スキル・モチベーション・伏線にだけある。ほかの行は多くの行から指されるので消さずに残す。",
           ],
         },
         {
@@ -704,6 +789,7 @@ export const T = {
           heading: "そのほかのボタン",
           points: [
             "欄の下のボタンから関わる画面へ移る: 人物の関係のグラフ・スキル、場所を中心にした地図、作品の道のりの地図と Overview、話の一覧。",
+            "Text history(話・プロット): 置き換えた前の文を選んで、今の文との違いを並べて見る。変わった所ごとか、まるごと戻せる。戻しただけでは保存しない。",
             "AI instruction(作品・話): その作品・話で AI が書くときに足す指示。空なら何も足さない。",
             "Organize knowledge(人物): その人物がどの人物・アイデア・場所を、いつから知るかを決める。先にこの画面を保存か Revert しておく。",
             "話: ◀ Prev / Next ▶ で作品の中を時刻の順に移る。話のプロットのカードに時刻・場所・登場人物・名前だけ出る人物と、プロットの本文(マークダウンのプレビュー)を出す。人物の名前を押すと、その人物を話の開始の時点で見るモーダルを開く(直すのはカードの Open plot で開くプロットの画面)。「In this episode's time & place」に、その話の時刻・場所の出来事を出す。",
@@ -749,7 +835,7 @@ export const T = {
           "作品の中の話は、id でなく start の順に並ぶ。",
           "custom_stamp_id: この作品で足す行の暦の既定。",
           "instruction: この作品と子の作品で、AI が本文・人物役・語り部・出来事を書くときに書き方へ足す指示(祖先の作品から順に)。",
-          "narou_novel_id: 小説家になろうへ投稿する小説の番号(小説管理の画面の URL にある番号で、N コードではない)。空の章は、番号のある一番近い親の小説へ投稿する。",
+          "narou_novel_id: 小説家になろうへ投稿する小説の番号(小説管理の画面の URL にある番号で、N コードではない)。空の章は、番号のある一番近い親の小説へ投稿する。番号があると、上の Narou で今のブックマーク・評価・感想の数を見られる(数は残さない)。",
           "display_order: 兄弟の作品の中の並び。小さいほど上。",
         ],
       },
@@ -845,6 +931,13 @@ export const T = {
           "確定した話の本文から抜き出す。どこから抜き出したか・だれが持つかは持たない。",
           "anti_meme_id: 反転したミーム。対の二行が互いを指す。category・anti_meme が空なら、次の抽出で AI が埋める。",
           "行にチェックを入れて Delete selected で、まとめて間引ける。",
+        ],
+      },
+      foreshadowing: {
+        heading: "この表: foreshadowing",
+        points: [
+          "伏線。planted_plot_id が張ったプロット、payoff_plot_id が回収する(した)プロット。回収する話は、まだ本文の無いプロットでよい。",
+          "回収したかどうかは Checks の Foreshadowing で見る。",
         ],
       },
       oracle: {
@@ -966,6 +1059,33 @@ export const T = {
             "点を押すと横に詳細と、ほかの場所までの距離・方角を出す。ダブルクリックでその行を開く。",
             "詳細の子を持つ場所は「Detail map」で、その場所の詳細マップへ一段降りる。Up to で一段上がり、Full map で全体の地図へ戻る。",
             "経緯度も輪郭も持たない詳細の場所は、横の一覧に親子の木で出す。",
+          ],
+        },
+      ],
+    },
+
+    checks: {
+      intro: "AI を使わずに、章(とその下の章)を機械的に見渡す。見つけるだけで、何も直さない。",
+      sections: [
+        {
+          heading: "Repeated phrases",
+          points: [
+            "地の文に何度も出る言い回し・しぐさを、出る話の多い順に並べる。押すと、出る話と前後の文が開く。推敲の指示の材料にする。",
+            "活用の違いは頭の共通の所でまとめるので、「顔を上げ」のように語の途中で切れて見える。セリフと、人物・場所・アイデア・群れの名前を含むものは数えない。",
+          ],
+        },
+        {
+          heading: "Timeline",
+          points: [
+            "生まれる前・没後に登場するプロットと、時間の重なる二つの話に同じ人物が登場する所を並べる。名前だけ出る人物は見ない。",
+            "時刻だけを比べるので、回想・死者の登場・一つの場面を二話に分けた話も入る。",
+          ],
+        },
+        {
+          heading: "Foreshadowing",
+          points: [
+            "章で張る・回収する伏線(foreshadowing の表)を、回収していないものから並べる。足す・直すのは行の画面で行う。",
+            "状態は自分では付けない。張った話に本文があり、回収する話が決まっていなければ No payoff planned、回収する話に本文が入れば Paid off になる。",
           ],
         },
       ],

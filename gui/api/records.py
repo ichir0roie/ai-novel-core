@@ -15,7 +15,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from data_access_logic.entrypoint import UnknownFieldError, loading, record_of
 from data_access_logic.episode.reading import EpisodeNeighbors, neighbor_episodes
-from data_access_logic.episode.record import EpisodeRecord
+from data_access_logic.episode.record import EpisodeListed, EpisodeRecord
 from data_access_logic.event.record import EventRecord
 from data_access_logic.label import clipped, label_of
 from data_access_logic.location.record import LocationRecord
@@ -104,8 +104,8 @@ class LocationRelated(Related):
 
 
 def _preview(spec: TableSpec, row: Base) -> str:
-    # 話は、話のプロットの文を本文より先に見る。本文はルビを外して出す
-    for name in (*(("plot_text", "plain_text") if spec.name == "episode" else ()), *spec.model.TEXT_COLUMNS):
+    # 話は本文を読まずに、話のプロットの文を出す
+    for name in ("plot_text",) if spec.name == "episode" else spec.model.TEXT_COLUMNS:
         value = (getattr(row, name) or "").strip()
         if value:
             return clipped(value)
@@ -114,7 +114,7 @@ def _preview(spec: TableSpec, row: Base) -> str:
 
 def _summary(spec: TableSpec, row: Base) -> RecordSummary:
     # 話のプロットの文(`plot_text`)は話の列ではないが、一覧には載せない長い文
-    return RecordSummary(record=spec.record_model.model_validate(row),
+    return RecordSummary(record=(spec.list_model or spec.record_model).model_validate(row),
                          text_columns=(*spec.model.TEXT_COLUMNS, "text", "plot_text"),
                          label=label_of(spec.model, row), preview=_preview(spec, row))
 
@@ -134,13 +134,13 @@ def reference_labels(s: Session, spec: TableSpec, records: list[Material]) -> La
             wanted.setdefault(foreign_key.column.table.name, {})[column.key] = ids
     if spec.model is Episode:
         # 作品・暦・場所は話のプロットの列
-        episodes = [record for record in records if isinstance(record, EpisodeRecord)]
+        episodes = [record for record in records if isinstance(record, EpisodeListed)]
         wanted.setdefault("story", {})["story_id"] = {record.story_id for record in episodes}
         wanted.setdefault("custom_stamp", {})["custom_stamp_id"] = {record.custom_stamp_id for record in episodes} - {None}
         wanted.setdefault("location", {})["location_id"] = {record.location_id for record in episodes} - {None}
     if spec.model in (Event, Episode):
         wanted.setdefault("character", {})["character_ids"] = {
-            id_ for record in records if isinstance(record, (EventRecord, EpisodeRecord)) for id_ in record.character_ids}
+            id_ for record in records if isinstance(record, (EventRecord, EpisodeListed)) for id_ in record.character_ids}
     labels: Labels = {}
     for table, columns in wanted.items():
         target = TABLE_BY_NAME.get(table)
@@ -212,7 +212,7 @@ def list_records(s: Session, spec: TableSpec, q: str | None, limit: int, offset:
         conditions.append(getattr(model, key).is_(None) if parsed is None else getattr(model, key) == parsed)
     total = s.scalar(select(func.count()).select_from(model).where(*conditions)) or 0
     rows = s.scalars(loading(select(model).where(*conditions).order_by(*_ordering(model, sort, order))
-                             .limit(limit).offset(offset), spec.record_model)).all()
+                             .limit(limit).offset(offset), spec.list_model or spec.record_model)).all()
     summaries, labels = summaries_of(s, spec, rows)
     # session は行を弱い参照でしか持たないので、書き出すまで手元に置く
     _owners = _calendar_owners(s, model, rows)

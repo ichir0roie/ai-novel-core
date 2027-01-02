@@ -5,7 +5,8 @@ from collections.abc import Callable, Collection
 import re
 
 from sqlalchemy import ColumnElement, Select, func, literal, or_, select
-from sqlalchemy.orm import InstrumentedAttribute, Session, aliased, selectinload
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased, defer, selectinload
+from sqlalchemy.orm.interfaces import ORMOption
 
 from data_access_logic.entrypoint import UnknownRecordError
 from data_access_logic.location.models import LocationMaterial
@@ -293,10 +294,24 @@ def episode_order() -> tuple:
     return (Episode.start.asc().nulls_last(), Episode.id.asc())
 
 
+def without_episode_texts() -> tuple[ORMOption, ...]:
+    """題・時刻・字数だけを使う所で、話の本文・指示とプロットの文を運ばない。"""
+    return (defer(Episode.main_text), defer(Episode.instruction), selectinload(Episode.plot).defer(Plot.text))
+
+
 def story_episodes_select(story_id: int) -> Select:
     return (select(Episode)
             .where(Episode.story_id == story_id)
+            .options(*without_episode_texts())
             .order_by(*episode_order()))
+
+
+def story_episode_titles_select(story_id: int) -> Select:
+    """作品の話の id・時刻・題だけを、`episode_order` の並びで引く。"""
+    return (select(Episode.id, Plot.start, Plot.name.label("title"))
+            .join(Plot, Episode.plot_id == Plot.id)
+            .where(Plot.story_id == story_id)
+            .order_by(Plot.start.asc().nulls_last(), Episode.id.asc()))
 
 
 def episodes_select(story_id: int, count: int = 10, before: Stamp | str | None = None) -> Select:

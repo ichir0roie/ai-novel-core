@@ -479,6 +479,100 @@
       "chapter_filter": true
     },
     {
+      "name": "foreshadowing",
+      "label_column": "name",
+      "columns": [
+        {
+          "key": "id",
+          "type": "integer",
+          "nullable": false,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": true,
+          "create_only": false,
+          "comment": null
+        },
+        {
+          "key": "name",
+          "type": "string",
+          "nullable": false,
+          "required": true,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "伏線を呼ぶ名前"
+        },
+        {
+          "key": "story_id",
+          "type": "integer",
+          "nullable": false,
+          "required": true,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": "story",
+          "readonly": false,
+          "create_only": false,
+          "comment": "作品"
+        },
+        {
+          "key": "planted_plot_id",
+          "type": "integer",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": "plot",
+          "readonly": false,
+          "create_only": false,
+          "comment": "伏線を張ったプロット"
+        },
+        {
+          "key": "payoff_plot_id",
+          "type": "integer",
+          "nullable": true,
+          "required": false,
+          "section": false,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": "plot",
+          "readonly": false,
+          "create_only": false,
+          "comment": "回収する(した)プロット。決めていなければ空"
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "nullable": false,
+          "required": false,
+          "section": true,
+          "markdown": true,
+          "choices": null,
+          "default": null,
+          "references": null,
+          "readonly": false,
+          "create_only": false,
+          "comment": "何をどう匂わせ、どう回収するか"
+        }
+      ],
+      "child_lists": [],
+      "sort": "id",
+      "order": "desc",
+      "chapter_filter": true
+    },
+    {
       "name": "character",
       "label_column": "name",
       "columns": [

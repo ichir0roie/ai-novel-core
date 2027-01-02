@@ -275,6 +275,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/story_epub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Story Epub
+         * @description 作品(章なら章)の本文を、縦書きの EPUB で返す。作品のページの EPUB ボタンが保存する
+         */
+        get: operations["get_story_epub_api_story_epub_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/relations": {
         parameters: {
             query?: never;
@@ -753,6 +773,8 @@ export interface components {
             episode_written: boolean;
             /** Episode Posted */
             episode_posted: boolean;
+            /** Episode Letters */
+            episode_letters: number;
             /** Story Id */
             story_id: number;
             /** In Story */
@@ -1676,6 +1698,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoryRoute"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_story_epub_api_story_epub_get: {
+        parameters: {
+            query: {
+                story_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -378,6 +378,14 @@ def get_story_route(story_id: int, s: Session = Depends(session_dep)) -> StoryRo
     return story_route(s, story_id)
 
 
+@app.get("/api/story_epub", response_class=Response)
+def get_story_epub(story_id: int, s: Session = Depends(session_dep)) -> Response:
+    """作品(章なら章)の本文を、縦書きの EPUB で返す。作品のページの EPUB ボタンが保存する"""
+    from data_access_logic.episode.epub import story_epub
+
+    return Response(story_epub(s, story_id), media_type="application/epub+zip")
+
+
 @app.get("/api/relations", response_model=RelationsResponse)
 def relations(chapter: int | None = None, s: Session = Depends(session_dep)) -> RelationsResponse:
     """人物相関図の元データ。画面(`/relations`)が描く。`chapter`(章の作品の id)を渡せば、その章の人物とその間の関係だけ"""

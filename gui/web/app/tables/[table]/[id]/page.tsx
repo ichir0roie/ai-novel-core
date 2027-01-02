@@ -9,15 +9,19 @@ import RecordForm from "@/components/RecordForm";
 import UpperPlots, { PlotCard } from "@/components/UpperPlots";
 import { invalidateOptions, prefetchOptions } from "@/components/ReferenceSelect";
 import Related from "@/components/Related";
+import NarouReactionsModal from "@/components/NarouReactionsModal";
+import TextHistoryModal from "@/components/TextHistoryModal";
 import StoryEpisodes, { type EpisodeLink } from "@/components/StoryEpisodes";
 import {
   deleteCharacterMotivation,
   deleteCharacterSkill,
   deleteEpisode,
+  deleteForeshadowing,
   deleteIdeaDetachingChildren,
   diff,
   getRecord,
   listAllRecords,
+  saveStoryEpub,
   updateRecord,
   type EpisodeNeighbors,
   type PlotNeighbors,
@@ -84,6 +88,10 @@ export default function RecordPage() {
   const [saved, setSaved] = useState<string | null>(null);
   const [organizing, setOrganizing] = useState(false);
   const [instructing, setInstructing] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [reactions, setReactions] = useState(false);
+  // 置き換えた前の文を残す欄(`episode_text_history`・`plot_text_history`)
+  const historyKey = table === "episode" ? "main_text" : table === "plot" ? "text" : null;
   // 作品・話の AI への指示は、ふだんは欄に出さず、ボタンからモーダルで直す
   const hasInstruction = table === "story" || table === "episode";
   // 行の時刻は、行の作品の暦で出し入れする。暦が読めるまで欄を出さない(ピッカーが西暦で開かないように)
@@ -216,6 +224,22 @@ export default function RecordPage() {
     setBusy(false);
   };
 
+  const [exporting, setExporting] = useState(false);
+  const exportEpub = async () => {
+    if (!loaded) return;
+    setBusy(true);
+    setExporting(true);
+    setError(null);
+    try {
+      await saveStoryEpub(id, loaded.label);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      setExporting(false);
+    }
+  };
+
   const remove = async () => {
     if (!loaded) return;
     const label = T.nameId(loaded.label, id);
@@ -237,13 +261,16 @@ export default function RecordPage() {
           ? T.record.confirmDeleteSkill(label)
           : table === "character_motivation"
             ? T.record.confirmDeleteMotivation(label)
-            : T.record.confirmDeleteIdea(label, childIds.length);
+            : table === "foreshadowing"
+              ? T.record.confirmDeleteForeshadowing(label)
+              : T.record.confirmDeleteIdea(label, childIds.length);
     if (!window.confirm(message)) return;
     setBusy(true);
     try {
       if (table === "episode") await deleteEpisode(Number(id));
       else if (table === "character_skill") await deleteCharacterSkill(Number(id));
       else if (table === "character_motivation") await deleteCharacterMotivation(Number(id));
+      else if (table === "foreshadowing") await deleteForeshadowing(Number(id));
       else await deleteIdeaDetachingChildren(Number(id), childIds);
       invalidateOptions(table);
       router.push(listHref(table, loaded.record));
@@ -345,6 +372,21 @@ export default function RecordPage() {
                     {T.instruction.open(((loaded.record.instruction as string | null) ?? "").length)}
                   </button>
                 )}
+                {table === "story" && (
+                  <button className="ghost" onClick={() => void exportEpub()} disabled={busy} title={T.epub.hint}>
+                    {exporting ? T.epub.making : T.epub.button}
+                  </button>
+                )}
+                {table === "story" && loaded.record.narou_novel_id != null && (
+                  <button className="ghost" onClick={() => setReactions(true)} title={T.narou.hint}>
+                    {T.narou.button}
+                  </button>
+                )}
+                {historyKey && (
+                  <button className="ghost" onClick={() => setComparing(true)} disabled={busy}>
+                    {T.textHistory.open}
+                  </button>
+                )}
                 {table === "plot" && (
                   // 話はプロットの名前・時刻を題・時刻にするので、話をまだ作っていなければ書きかけを保存してから作る。話とプロットは一対一
                   <button
@@ -364,7 +406,7 @@ export default function RecordPage() {
                   </button>
                 )}
                 {(table === "episode" || table === "idea" || table === "character_skill" ||
-                  table === "character_motivation") && (
+                  table === "character_motivation" || table === "foreshadowing") && (
                   <details className="doc-more">
                     <summary className="ghost" title={T.record.more} aria-label={T.record.more}>•••</summary>
                     <div className="doc-more-menu">
@@ -403,6 +445,19 @@ export default function RecordPage() {
               error={error}
               onClose={() => setInstructing(false)}
               onSave={(text) => send({ instruction: text }, false)}
+            />
+          )}
+          {reactions && loaded.record.narou_novel_id != null && (
+            <NarouReactionsModal novel={Number(loaded.record.narou_novel_id)} onClose={() => setReactions(false)} />
+          )}
+          {comparing && historyKey && (
+            <TextHistoryModal
+              table={table === "episode" ? "episode" : "plot"}
+              id={Number(id)}
+              title={T.textHistory.title(T.nameId(loaded.label, id))}
+              value={(value[historyKey] as string | null) ?? ""}
+              onChange={(text) => setValue((p) => ({ ...p, [historyKey]: text }))}
+              onClose={() => setComparing(false)}
             />
           )}
           {organizing && (

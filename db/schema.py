@@ -1341,6 +1341,24 @@ class PlotLink(Base):
         Integer, ForeignKey("plot.id", ondelete="CASCADE"), index=True, nullable=False, comment="子のプロット", sort_order=110)
 
 
+class Foreshadowing(TextBase):
+    """伏線。張った話と回収する話を、話のプロットで指す(回収する話は、まだ本文の無いプロットでよい)。
+    回収したかは持たず、指したプロットの話に本文があるかで決める(`foreshadowing/list_foreshadowings.py`)。"""
+
+    __tablename__ = "foreshadowing"
+
+    name: Mapped[str] = mapped_column(String, nullable=False, comment="伏線を呼ぶ名前", sort_order=200)
+    story_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("story.id"), index=True, nullable=False, comment="作品", sort_order=210)
+    planted_plot_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="SET NULL"), index=True, comment="伏線を張ったプロット", sort_order=220)
+    payoff_plot_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("plot.id", ondelete="SET NULL"), index=True,
+        comment="回収する(した)プロット。決めていなければ空", sort_order=230)
+    text: Mapped[str] = mapped_column(
+        String, nullable=False, comment="何をどう匂わせ、どう回収するか", sort_order=10000)
+
+
 class PlotCharacter(Base):
     """プロットの登場人物と、名前だけ出る人物。"""
 

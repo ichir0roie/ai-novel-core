@@ -1,7 +1,7 @@
 from typing import Any, ClassVar
 
 from pydantic import Field, computed_field, model_validator
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from data_access_logic.material import Material, Timestamp
 from db.schema import Episode, Plot
@@ -32,8 +32,10 @@ class EpisodeCharacterLink(Material):
     mentioned: bool = False
 
 
-class EpisodeRecord(EpisodeRow):
-    LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Episode.plot).selectinload(Plot.plot_characters),)
+class EpisodeListed(EpisodeHead):
+    """一覧に出す話。本文は読まない。"""
+
+    LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Episode.plot).selectinload(Plot.plot_characters), defer(Episode.main_text))
 
     # 登場人物は話のプロットが持つ
     plot_characters: list[EpisodeCharacterLink] = Field(exclude=True)
@@ -42,7 +44,7 @@ class EpisodeRecord(EpisodeRow):
     @classmethod
     def _from_dumped(cls, value: Any) -> Any:
         if isinstance(value, Episode):
-            return {**{key: getattr(value, key) for key in EpisodeRow.model_fields},
+            return {**{key: getattr(value, key) for key in cls.model_fields if key != "plot_characters"},
                     "plot_characters": value.plot.plot_characters}
         # API(`/api/steps`)が JSON にして返した形(`character_ids`)からも読み直せるように
         if isinstance(value, dict) and "plot_characters" not in value and "character_ids" in value:
@@ -62,6 +64,12 @@ class EpisodeRecord(EpisodeRow):
     @property
     def mentioned_character_ids(self) -> list[int]:
         return [link.character_id for link in self.plot_characters if link.mentioned]
+
+
+class EpisodeRecord(EpisodeListed):
+    LOAD_OPTIONS: ClassVar[tuple] = (selectinload(Episode.plot).selectinload(Plot.plot_characters),)
+
+    main_text: str
 
 
 class LinkedEpisode(Material):

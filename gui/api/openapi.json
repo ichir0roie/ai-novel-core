@@ -744,6 +744,39 @@
         }
       }
     },
+    "/api/story_epub": {
+      "get": {
+        "summary": "Get Story Epub",
+        "description": "作品(章なら章)の本文を、縦書きの EPUB で返す。作品のページの EPUB ボタンが保存する",
+        "operationId": "get_story_epub_api_story_epub_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/relations": {
       "get": {
         "summary": "Relations",
@@ -2262,6 +2295,10 @@
             "type": "boolean",
             "title": "Episode Posted"
           },
+          "episode_letters": {
+            "type": "integer",
+            "title": "Episode Letters"
+          },
           "story_id": {
             "type": "integer",
             "title": "Story Id"
@@ -2328,6 +2365,7 @@
           "episode_id",
           "episode_written",
           "episode_posted",
+          "episode_letters",
           "story_id",
           "in_story",
           "location_id",

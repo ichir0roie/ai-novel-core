@@ -54,7 +54,7 @@ def episodes(s: Session, story_id: int, count: int = 10, before: Stamp | str | N
 
 def neighbor_episodes(s: Session, episode_id: int) -> EpisodeNeighbors:
     episode = common_query.get_row(s, Episode, episode_id)
-    rows = s.scalars(common_query.story_episodes_select(episode.story_id)).all()
-    index = rows.index(episode)
+    rows = s.execute(common_query.story_episode_titles_select(episode.story_id)).all()
+    index = next(i for i, row in enumerate(rows) if row.id == episode_id)
     return EpisodeNeighbors(previous=rows[index - 1] if index > 0 else None,
                             next=rows[index + 1] if index + 1 < len(rows) else None)

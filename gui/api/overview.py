@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, defer, joinedload, selectinload
 
 from data_access_logic.query import common_query
 from db.schema import Character, Episode, EpisodeEvent, Event, NarouPart, Plot, Story
@@ -41,7 +41,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
 
     found = s.scalars(select(Episode).where(
         Episode.start.is_not(None), Episode.start <= until,
-        func.coalesce(Episode.end, Episode.start) >= since).order_by(Episode.start, Episode.id)).all()
+        func.coalesce(Episode.end, Episode.start) >= since).order_by(Episode.start, Episode.id)
+        .options(*common_query.without_episode_texts())).all()
     story_names = dict(s.execute(select(Story.id, Story.name)
                                  .where(Story.id.in_({episode.story_id for episode in found}))).all())
     linked: dict[int, list[int]] = defaultdict(list)
@@ -56,7 +57,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
 
     found_plots = s.scalars(
         select(Plot).options(selectinload(Plot.parent_links), selectinload(Plot.plot_characters),
-                             selectinload(Plot.plot_social_groups), selectinload(Plot.episode),
+                             selectinload(Plot.plot_social_groups),
+                             selectinload(Plot.episode).options(defer(Episode.main_text), defer(Episode.instruction)),
                              joinedload(Plot.location))
         .where(Plot.start.is_not(None), Plot.start <= until, func.coalesce(Plot.end, Plot.start) >= since)
         .order_by(Plot.start, Plot.id).execution_options(populate_existing=True)).all()
@@ -68,7 +70,8 @@ def overview(s: Session, story_id: int, since: Stamp | None = None, until: Stamp
         plots.append(OverviewPlot(
             id=plot.id, name=plot.name, start=str(plot.start), end=_text(plot.end),
             parent_plot_ids=[link.parent_plot_id for link in plot.parent_links], episode_id=None if plot.episode is None else plot.episode.id,
-            episode_written=plot.episode is not None and bool(plot.episode.main_text),
+            episode_written=plot.episode is not None and plot.episode.letters > 0,
+            episode_letters=0 if plot.episode is None else plot.episode.letters,
             episode_posted=plot.episode is not None and plot.episode.id in posted,
             story_id=plot.story_id, in_story=plot.story_id in chapter_ids,
             location_id=plot.location_id, location_name=None if plot.location is None else plot.location.name, text=plot.text,

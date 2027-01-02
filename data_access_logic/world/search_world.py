@@ -7,6 +7,7 @@
 語は部分一致で、来歴・呼び名の行にも当てる。表ごとに、当たった語の多い順に `limit_per_table` 件まで返す。
 人物には関係の相手・当事者になった出来事・居場所を、出来事には当事者・場所・親の出来事を、場所には親を、
 関係には二人を一段広げて `linked` に添える。`story_id` を渡すと、話と作品はその作品と子孫(章・外伝)の分だけにする。
+`with_linked=False` なら `linked` を引かない(画面の検索など、当たった行だけでよいとき)。
 """
 from __future__ import annotations
 
@@ -100,10 +101,11 @@ def _linked(s: Session, row: Base) -> list[LinkedRow]:
 
 
 class SearchWorld(SessionEntrypoint):
-    def __init__(self, words: list[str], story_id: int | None = None, limit_per_table: int = 10):
+    def __init__(self, words: list[str], story_id: int | None = None, limit_per_table: int = 10, with_linked: bool = True):
         self.words = [word.strip() for word in words if word.strip()]
         self.story_id = story_id
         self.limit_per_table = limit_per_table
+        self.with_linked = with_linked
 
     def execute(self, s: Session) -> WorldHits:
         if not self.words:
@@ -120,5 +122,5 @@ class SearchWorld(SessionEntrypoint):
                 model = type(row)
                 hits.append(WorldHit(table=model.__tablename__, id=row.id, label=label_of(model, row),
                                      words=words, excerpts=excerpts,
-                                     linked=_linked(s, row)))
+                                     linked=_linked(s, row) if self.with_linked else []))
         return WorldHits(hits=hits)

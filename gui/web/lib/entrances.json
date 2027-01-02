@@ -1034,6 +1034,33 @@
       "writes": true
     },
     {
+      "id": "episode.find_repeated_phrases.FindRepeatedPhrases",
+      "area": "episode",
+      "name": "FindRepeatedPhrases",
+      "doc": "章の本文を通して何度も出てくる言い回し・しぐさを、多くの話に出る順に並べる。db だけで読み、AI は使わず文字の並びを数える。",
+      "params": [
+        {
+          "name": "story_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        },
+        {
+          "name": "min_episodes",
+          "required": false,
+          "default": 4,
+          "annotation": "int"
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "default": 100,
+          "annotation": "int"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "episode.link_episode_events.LinkEpisodeEvents",
       "area": "episode",
       "name": "LinkEpisodeEvents",
@@ -1549,6 +1576,72 @@
           "required": true,
           "default": null,
           "annotation": "ExpansionCreateForm"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "foreshadowing.commit_foreshadowing.CommitForeshadowing",
+      "area": "foreshadowing",
+      "name": "CommitForeshadowing",
+      "doc": "伏線を一つ足す。",
+      "params": [
+        {
+          "name": "foreshadowing",
+          "required": true,
+          "default": null,
+          "annotation": "ForeshadowingCreateForm"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "foreshadowing.delete_foreshadowing.DeleteForeshadowing",
+      "area": "foreshadowing",
+      "name": "DeleteForeshadowing",
+      "doc": "伏線を一つ消す(使うのをやめたとき)。消した行を返す。",
+      "params": [
+        {
+          "name": "foreshadowing_id",
+          "required": true,
+          "default": null,
+          "annotation": "int"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "foreshadowing.list_foreshadowings.ListForeshadowings",
+      "area": "foreshadowing",
+      "name": "ListForeshadowings",
+      "doc": "伏線を、回収していないものから並べる。状態は持たず、張った話・回収する話に本文があるかで決める。",
+      "params": [
+        {
+          "name": "story_id",
+          "required": false,
+          "default": null,
+          "annotation": "int | None"
+        },
+        {
+          "name": "open_only",
+          "required": false,
+          "default": false,
+          "annotation": "bool"
+        }
+      ],
+      "writes": false
+    },
+    {
+      "id": "foreshadowing.update_foreshadowing.UpdateForeshadowing",
+      "area": "foreshadowing",
+      "name": "UpdateForeshadowing",
+      "doc": "伏線を直す。渡した欄だけを書く。",
+      "params": [
+        {
+          "name": "foreshadowing",
+          "required": true,
+          "default": null,
+          "annotation": "ForeshadowingUpdateForm"
         }
       ],
       "writes": true
@@ -2967,6 +3060,21 @@
       "writes": true
     },
     {
+      "id": "world.check_timeline.CheckTimeline",
+      "area": "world",
+      "name": "CheckTimeline",
+      "doc": "人物の時系列の食い違いを、行の時刻だけを比べて洗い出す。db だけで読み、AI は使わない。",
+      "params": [
+        {
+          "name": "story_id",
+          "required": false,
+          "default": null,
+          "annotation": "int | None"
+        }
+      ],
+      "writes": false
+    },
+    {
       "id": "world.search_world.SearchWorld",
       "area": "world",
       "name": "SearchWorld",
@@ -2989,6 +3097,12 @@
           "required": false,
           "default": 10,
           "annotation": "int"
+        },
+        {
+          "name": "with_linked",
+          "required": false,
+          "default": true,
+          "annotation": "bool"
         }
       ],
       "writes": false

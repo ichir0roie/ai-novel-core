@@ -207,6 +207,10 @@ export const deleteCharacterMotivation = (motivationId: number) =>
     character_motivation_id: motivationId,
   });
 
+/** 伏線を消す(`foreshadowing.delete_foreshadowing.DeleteForeshadowing`)。 */
+export const deleteForeshadowing = (id: number) =>
+  runEntrance("foreshadowing.delete_foreshadowing.DeleteForeshadowing", { foreshadowing_id: id });
+
 /** 話を消す(登場人物・踏まえたアイデアとの中間テーブルの行も消える)。`episode.delete_episode.DeleteEpisode` を呼ぶ。 */
 export const deleteEpisode = (episodeId: number) =>
   runEntrance("episode.delete_episode.DeleteEpisode", { episode_id: episodeId });
@@ -286,6 +290,78 @@ export const getCharacterCandidates = (params: { storyId: number | null; time: s
   if (params.q) query.set("q", params.q);
   for (const id of params.ids) query.append("ids", String(id));
   return api<components["schemas"]["OptionList"]>(`/api/character_candidates?${query}`);
+};
+
+/** 語を全部含む行を、物語の中身の表をまたいで探す(`world.search_world.SearchWorld`) */
+export type WorldHit = { table: string; id: number; label: string; words: string[]; excerpts: string[] };
+export const searchWorld = async (words: string[]): Promise<WorldHit[]> => {
+  const args = { words, limit_per_table: 8, with_linked: false };
+  const { hits } = (await readEntrance("world.search_world.SearchWorld", { ...args })).result as { hits: WorldHit[] };
+  return hits.filter((hit) => hit.words.length === words.length);
+};
+
+export type RepeatedPhrase = {
+  phrase: string; count: number; episode_count: number;
+  uses: { episode_id: number; title: string; count: number; excerpt: string }[];
+};
+export type RepeatedPhrases = { episode_count: number; phrases: RepeatedPhrase[] };
+/** 章の地の文に何度も出る言い回し(`episode.find_repeated_phrases.FindRepeatedPhrases`) */
+export const findRepeatedPhrases = async (storyId: number) =>
+  (await readEntrance("episode.find_repeated_phrases.FindRepeatedPhrases", { story_id: storyId, limit: 200 })).result as RepeatedPhrases;
+
+type NamedRow = { id: number; name: string };
+export type TimedPlot = NamedRow & { episode_id: number | null; start: string; end: string | null; location_id: number | null };
+export type TimelineConflicts = {
+  lifespan: { character: NamedRow; birth: string | null; death: string | null; plot: TimedPlot }[];
+  overlaps: { first: TimedPlot; second: TimedPlot; same_location: boolean; characters: NamedRow[] }[];
+};
+/** 人物の時系列の食い違い(`world.check_timeline.CheckTimeline`) */
+export const checkTimeline = async (storyId: number) =>
+  (await readEntrance("world.check_timeline.CheckTimeline", { story_id: storyId })).result as TimelineConflicts;
+
+type ForeshadowingPlot = { id: number; name: string; start: string | null; episode_id: number | null };
+export type ForeshadowingState = "open" | "planned" | "unplanted" | "paid_off";
+export type Foreshadowing = {
+  id: number; name: string; text: string; state: ForeshadowingState;
+  planted: ForeshadowingPlot | null; payoff: ForeshadowingPlot | null;
+};
+/** 伏線を、回収していないものから(`foreshadowing.list_foreshadowings.ListForeshadowings`) */
+export const listForeshadowings = async (storyId: number) =>
+  (await readEntrance("foreshadowing.list_foreshadowings.ListForeshadowings", { story_id: storyId })).result as Foreshadowing[];
+
+/** 作品の本文を縦書きの EPUB で受け、ブラウザに保存する */
+export async function saveStoryEpub(storyId: number | string, title: string): Promise<void> {
+  if (loginRequired) await fetchAuthSession();
+  const response = await fetch(`/api/story_epub?story_id=${storyId}`, { cache: "no-store", headers: storyHeaders() });
+  if (!response.ok) throw new ApiError(response.status, detailOf(await response.json()));
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${title.replace(/[\\/:*?"<>|]/g, "_")}.epub`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** 置き換えられた前の文と、置き換えた時刻。新しい順 */
+export type TextVersion = { id: number; created_at: string; text: string };
+const HISTORY_ENTRANCES = {
+  episode: { entrance: "episode.read_episode_text_history.ReadEpisodeTextHistory", key: "episode_id" },
+  plot: { entrance: "plot.read_plot_text_history.ReadPlotTextHistory", key: "plot_id" },
+};
+export type NarouReactions = {
+  title: string; ncode: string; general_lastup: string; general_all_no: number; length: number;
+  global_point: number; daily_point: number; weekly_point: number; monthly_point: number;
+  fav_novel_cnt: number; impression_cnt: number; review_cnt: number; all_point: number; all_hyoka_cnt: number;
+};
+/** なろうの今の反応(`app/api/narou`)。画面の SSR が読むので、Lambda へまとめて送る `api` は通さない */
+export const readNarouReactions = (novel: number) => request<NarouReactions>(`/api/narou?novel=${novel}`);
+
+export const readTextHistory = async (table: "episode" | "plot", id: number, count: number): Promise<TextVersion[]> => {
+  const { entrance, key } = HISTORY_ENTRANCES[table];
+  const rows = (await readEntrance(entrance, { [key]: id, version_count: count })).result as (Omit<TextVersion, "text"> & {
+    text?: string; main_text?: string;
+  })[];
+  return rows.map((row) => ({ id: row.id, created_at: row.created_at, text: row.main_text ?? row.text ?? "" }));
 };
 
 export type EpisodeNeighbors = components["schemas"]["EpisodeNeighbors"];

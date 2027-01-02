@@ -3,6 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from db.stamp import Stamp
 from gui.api import app as api_app
@@ -39,7 +40,7 @@ def test_table_counts(client, world):
 
     assert response.status_code == 200
     counts = response.json()["counts"]
-    assert set(counts) == {"story", "episode", "plot", "character", "character_relation", "character_skill", "character_motivation", "event", "location", "idea",
+    assert set(counts) == {"story", "episode", "plot", "foreshadowing", "character", "character_relation", "character_skill", "character_motivation", "event", "location", "idea",
                            "meme", "oracle", "style_preference", "custom_stamp",
                            "social_group", "social_group_member", "social_group_norm", "social_group_tie", "social_group_view"}
     assert counts["story"] >= 1
@@ -60,6 +61,26 @@ def test_list_records(client, world):
     assert "plot_text" not in item and "main_text" not in item and "summary_text" not in item
     assert body["labels"]["story_id"] == {str(world.story_id): "テスト作品"}
     assert set(body["labels"]["character_ids"]) == {str(id_) for id_ in world.character_ids}
+
+
+def test_lists_do_not_read_episode_texts(client, world):
+    """本文は一覧・見渡しで使わない。列ごと読むと、話の数だけ遅くなる。"""
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    with get_env_session() as s:
+        engine = s.get_bind()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert client.get("/api/tables/episode/records", params={"story_id": world.story_id}).status_code == 200
+        assert client.get("/api/overview", params={"story_id": world.story_id}).status_code == 200
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert statements
+    assert not [statement for statement in statements if "main_text" in statement.split("FROM", 1)[0]]
 
 
 def test_list_options(client, world):

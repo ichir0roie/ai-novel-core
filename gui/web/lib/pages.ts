@@ -15,8 +15,9 @@ const SECTIONS: PageSection[] = [
     title: T.nav.section.stories,
     pages: [
       { href: "/overview", label: T.nav.overview, sub: T.home.view.overview },
-      table("story", table("plot")),
+      table("story", table("plot"), table("foreshadowing")),
       table("event"),
+      { href: "/checks", label: T.nav.checks, sub: T.home.view.checks },
     ],
   },
   {

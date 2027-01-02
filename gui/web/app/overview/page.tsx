@@ -679,6 +679,8 @@ export default function OverviewPage() {
         return [
           {
             id: plot.episode_id,
+            title: plot.name,
+            letters: plot.episode_letters,
             written: plot.episode_written,
             characterIds: plot.character_ids,
             visible:

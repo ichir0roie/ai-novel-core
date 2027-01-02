@@ -64,7 +64,7 @@ class Cast(Material):
 
 
 def story_digest(s: Session, story: Story) -> StoryDigest:
-    episodes = s.scalars(common_query.story_episodes_select(story.id)).all()
+    episodes = s.execute(common_query.story_episode_titles_select(story.id)).all()
     return StoryDigest(
         story=StoryRecord.model_validate(story),
         episode_count=len(episodes),

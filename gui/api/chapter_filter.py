@@ -15,9 +15,11 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, and_, false, func, or_, select
 from sqlalchemy.orm import Session
 
+from data_access_logic.foreshadowing.list_foreshadowings import in_stories
 from data_access_logic.query import common_query
 from db.schema import (
-    Base, Character, CharacterMotivation, CharacterRelation, CharacterSkill, Episode, Event, Idea, Location, Plot,
+    Base, Character, CharacterMotivation, CharacterRelation, CharacterSkill, Episode, Event, Foreshadowing, Idea, Location,
+    Plot,
     PlotCharacter, SocialGroup, SocialGroupMember, SocialGroupNorm, SocialGroupTie, SocialGroupView, Story,
 )
 
@@ -57,6 +59,7 @@ def _family(s: Session, story_id: int, story_ids: list[int]) -> list[int]:
 _CONDITIONS: dict[type[Base], Callable[[Session, int, list[int]], _Condition]] = {
     Story: lambda s, story_id, ids: Story.id.in_(ids),
     Plot: lambda s, story_id, ids: Plot.story_id.in_(ids),
+    Foreshadowing: lambda s, story_id, ids: in_stories(ids),
     Episode: lambda s, story_id, ids: Episode.plot_id.in_(select(Plot.id).where(Plot.story_id.in_(ids))),
     Character: lambda s, story_id, ids: Character.id.in_(_characters(ids)),
     CharacterRelation: lambda s, story_id, ids: and_(CharacterRelation.character_1_id.in_(_characters(ids)),

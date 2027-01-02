@@ -9,6 +9,7 @@
   当たる行だけ。アイデアの履歴と場所の来歴の知る相手は、話の前に AI が登場人物ごとに決めて足す(`data_access_logic/knowledge/`)。
 - 行はその時刻までに起きたものだけ(人物・スキルの来歴は `end` を過ぎた行も外す)。期間・知った時刻の始まりが空の行
   (アイデアの履歴・関係・知る相手)は、いつからか決まっていないので渡さない。
+- 本人の来歴は、字数の上限(`_HISTORY_LETTERS`)を越えた分を省く。種別付きの行・新しい行・場面に関わる行を残し、省いた件数を添える。
 - アイデア・スキルの本文と場所の説明(`text`)は渡さない。人物が知るのは、アイデアの履歴(作中の呼び名と
   受け止め方)、スキルの名前と来歴の行だけ。
 - アイデアはすべて渡すと多すぎるので、はじめはプロットに名前(本質の名前か知っている呼び名)が出るものだけ。番の知らせに出た語は、
@@ -39,7 +40,8 @@
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import re
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -131,6 +133,32 @@ def known_histories(
 ) -> list[KnownHistory]:
     known = [row for row in rows if row.covers(viewer.time) and knows(row.knowers, viewer)]
     return [KnownHistory.model_validate(row) for row in sorted(known, key=by_start)]
+
+
+# 本人の来歴を渡す字数の上限と、そのうち新しい行のために先に取る分。来歴は話ごとに増え続けるので、越えた分は古い行から省く
+_HISTORY_LETTERS = 30_000
+_RECENT_HISTORY_LETTERS = 15_000
+
+
+def _trimmed_histories(histories: list[KnownHistory], related: Callable[[str], bool]) -> tuple[list[KnownHistory], int]:
+    """上限に収めた来歴(古い順のまま)と、省いた数。今も続く物事(種別付きの行)と時期の決まっていない行はいつも残し、
+    残りは新しい行、場面に関わる古い行(`related`)、そのほかの古い行の順に入れる。"""
+    if sum(len(history.description) for history in histories) <= _HISTORY_LETTERS:
+        return histories, 0
+    kept = {i for i, history in enumerate(histories) if history.kind is not None or history.start is None}
+    used = sum(len(histories[i].description) for i in kept)
+    newest_first = [i for i in reversed(range(len(histories))) if i not in kept]
+    related_first = sorted(newest_first, key=lambda i: not related(histories[i].description))
+    for limit, order in ((_RECENT_HISTORY_LETTERS, newest_first), (_HISTORY_LETTERS, related_first)):
+        for i in order:
+            if i in kept:
+                continue
+            letters = len(histories[i].description)
+            if used + letters > limit:
+                break
+            kept.add(i)
+            used += letters
+    return [history for i, history in enumerate(histories) if i in kept], len(histories) - len(kept)
 
 
 def _history_line(sense: TimeSense, now: Stamp, start: Stamp | None, description: str, kind: str | None = None) -> str:
@@ -293,6 +321,8 @@ class KnownSelf(Material):
     meme: str | None = None
     principle: str | None = None
     histories: list[KnownHistory]
+    # 長くなりすぎるので `histories` から省いた、古い来歴の数
+    omitted_histories: int = 0
     skills: list[KnownSkill]
     # その時刻に効いている癖と思い込み(癖 → 思い込み、始まりの古い順)
     nuances: list[NuanceLine] = []
@@ -489,6 +519,8 @@ class KnowledgeSerialized(Material):
                     for nuance in me.nuances if nuance.kind == NuanceKind.HABIT],
                 "思い込み": [nuance.text for nuance in me.nuances if nuance.kind == NuanceKind.BELIEF],
                 "来歴(古い順)": _histories_for_prompt(me.histories, sense, now),
+                **({"省いた来歴": f"ほかに古い来歴が {me.omitted_histories} 件ある。上に無い昔のことを、無かったことにはしない"}
+                   if me.omitted_histories else {}),
                 "スキル": _skills_for_prompt(me.skills, sense, now),
                 **episodes,
                 **events,
@@ -653,6 +685,12 @@ def _in_text(text: str) -> Callable[[list[str]], bool]:
 _MIN_NAME_LETTERS = 2
 
 
+def _about(names: Iterable[str | None]) -> Callable[[str], bool]:
+    """文に `names` のどれかが出るか。来歴は姓や名だけで呼ぶので、中黒で分けた所ごとに見る。"""
+    words = {part for name in names if name for part in re.split(r"[・\s]", name) if len(part) >= _MIN_NAME_LETTERS}
+    return lambda text: any(word in text for word in words)
+
+
 def _same_word(word: str) -> Callable[[list[str]], bool]:
     word = normalized(word)
     return lambda names: bool(word) and any(normalized(name) == word for name in names)
@@ -796,13 +834,17 @@ def knowledge_of(
     other_ids = [id_ for id_ in related_ids if scene_ids is None or id_ in scene_ids]
     relations, in_plot = relations_at(s, [character], time, dated_alive_at, character.id), _in_text(plot_text)
     groups, bound_outside, known_groups = _groups(s, character, time)
+    ideas = _ideas(s, viewer, in_plot)
+    partners = [_partner(relation, character.id) for relation in relations]
+    histories, omitted = _trimmed_histories(known_histories(character.histories, viewer), _about(
+        [*(partner.name for partner in partners if partner.id in (scene_ids or ())), *(name.name for idea in ideas for name in idea.names)]))
     owned = skills.skills_by_character(s, [character.id, *other_ids])
     return KnowledgeSerialized(
         time=time,
         me=KnownSelf(id=character.id, name=character.name, reading=character.reading, age=age_at(character, time),
                      looks=appearance_of(s, character, time, owned[character.id]),
                      text=character.text, meme=character.meme, principle=character.principle,
-                     histories=known_histories(character.histories, viewer),
+                     histories=histories, omitted_histories=omitted,
                      skills=_skills(s, character, viewer, owned[character.id]),
                      nuances=nuances_at(s, character_id, time)),
         parameters=parameters_at(character, time),
@@ -810,7 +852,7 @@ def knowledge_of(
         past_relations=[past.line for past in _past_relations(s, character, time, relations)
                         if past.partner_id in (scene_ids or ()) or in_plot([past.name or "", past.called or ""])],
         characters=_known_characters(s, viewer, other_ids, time, owned),
-        ideas=_ideas(s, viewer, in_plot),
+        ideas=ideas,
         places=_places(s, viewer),
         events=_events(s, character_id, time) if with_events else None,
         episodes=_episodes(s, character_id, time, acting_episode_id) if with_events else None,
