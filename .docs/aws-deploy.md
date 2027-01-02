@@ -133,7 +133,7 @@ npx cdk deploy    # 当てる
 
 2. `npx cdk deploy NovelCi`(ECR リポジトリ `novel-api` と CI のロール。[ci-cd.md](ci-cd.md#aws-側の用意一度だけ))
 3. 最初のイメージを手元で建て、`main` の tag で push する(`infra/lambda/push-image.sh`)。以降は GitHub Actions が `<sha>` と `main` で push する
-4. `npx cdk deploy NovelApi` で関数(arm64・メモリ 1024 MB・タイムアウト 30 秒・private subnet は二つの AZ のもの)と関数 URL(認証 `NONE`)を deploy する。
+4. `npx cdk deploy NovelApi` で関数(arm64・メモリ 1024 MB・タイムアウト 30 秒・private subnet は二つの AZ のもの)と関数 URL(認証 `AWS_IAM`)を deploy する。
    関数は `novel-api:main` のイメージで作り、CDK は自分でイメージを建てない(CI との分担は [ci-cd.md](ci-cd.md#cdk-との分担))
 5. 環境変数は CDK が置く
 
@@ -206,8 +206,8 @@ Lambda の環境変数を読める人にはどのみち見えるので、一人�
 2 と 3 の間は、替えた側の呼び出しが 401 になる。止めずに替えたくなったら、同じ呼ぶ側に新旧二つの鍵を一時的に置ける形を
 `NOVEL_API_KEYS` に足す。
 
-より固くするなら、関数 URL の認証を `AWS_IAM` にし、Amplify の SSR の実行ロールから SigV4 で署名して呼ぶ(route handler を署名付きの fetch に替える)。
-一人で使う間は上の二段で足りると判断した。
+関数 URL の認証は `AWS_IAM` で、Amplify の SSR のコンピュートロールが SigV4 で署名して呼ぶ(`gui/web/lib/apiServer.ts`)。
+画面のログインの値(`NEXT_PUBLIC_NOVEL_USER_POOL_*`)が抜けると誰の要求にも署名してしまうので、抜けていればビルドを止め、要求も 401 で断る。
 
 db は公開しない。db のセキュリティグループが通すのは、踏み台(と、作ったあとの Lambda)のセキュリティグループからだけにする。
 

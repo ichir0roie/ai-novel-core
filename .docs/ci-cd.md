@@ -10,7 +10,9 @@ PR では `.github/workflows/pr-checks.yml` が型・lint・テスト・ビル�
 
 ## API の流れ
 
-1. `ruff check`(実行時の誤りだけを見る設定。`ruff.toml`)
+1. `.github/workflows/python-checks.yml` で `ruff`・`pyright`・マイグレーション・`pytest` を回す(PR の確かめと同じもの。AWS の権限は渡さない)。
+   一つでも落ちたら、db にも API にも触らずに止まる。マイグレーションは、前のマイグレーションのコミットの表に行を足してから流し、`schema.py` と合うかを見る(`tool/test/check_migrations.py`)。
+   画面(Amplify)はこれを待たずに建つ
 2. OIDC で AWS のロールを引き受ける(鍵を GitHub に置かない)
 3. `infra/lambda/Dockerfile` を `linux/arm64` で建て、ECR に `<commit の sha>` と `main` の二つの tag で push
    (`--provenance=false`。Lambda は複数アーキの目録を受け付けない)。依存は建てる側のアーキで arm64 の wheel を落として入れ、

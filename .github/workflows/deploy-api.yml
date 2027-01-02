@@ -17,6 +17,7 @@ on:
       - "requirements.txt"
       - "infra/lambda/**"
       - ".github/workflows/deploy-api.yml"
+      - ".github/workflows/python-checks.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,7 +29,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # main への直の push は pr-checks を通らないので、db と API に触る前にここで確かめる。AWS の権限は渡さない
+  checks:
+    if: vars.LAMBDA_FUNCTION_NAME != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python-checks.yml
+
   deploy:
+    needs: checks
     if: vars.LAMBDA_FUNCTION_NAME != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -36,9 +45,6 @@ jobs:
       IMAGE_TAG: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: lint
-        run: pipx run ruff check .
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:

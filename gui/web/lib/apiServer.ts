@@ -8,6 +8,7 @@ import { fetchAuthSession } from "aws-amplify/auth/server";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { amplifyConfig, loginRequired } from "@/lib/auth";
+import { lambdaUrlRegion } from "@/lib/lambdaUrl";
 
 export const apiUrl = (process.env.NOVEL_API_URL ?? "http://127.0.0.1:8765").replace(/\/+$/, "");
 export const apiKey = process.env.NOVEL_API_KEY ?? "";
@@ -25,9 +26,9 @@ export const EXPANSION_HEADERS = ["x-novel-expansion"];
 export const RESPONSE_HEADERS = ["content-type", "cache-control", "location"];
 
 // Lambda の関数 URL は認証が AWS_IAM なので、Amplify の SSR のコンピュートロールで SigV4 の署名を付ける。手元の API には付けない
-const lambdaUrlRegion = /\.lambda-url\.([a-z0-9-]+)\.on\.aws$/.exec(new URL(apiUrl).hostname)?.[1];
-const signer = lambdaUrlRegion
-  ? new SignatureV4({ service: "lambda", region: lambdaUrlRegion, credentials: defaultProvider(), sha256: Sha256, applyChecksum: true })
+const region = lambdaUrlRegion(apiUrl);
+const signer = region
+  ? new SignatureV4({ service: "lambda", region, credentials: defaultProvider(), sha256: Sha256, applyChecksum: true })
   : null;
 
 // 長さや先頭の一致で比べる時間が変わらないよう、ハッシュを取って同じ長さにしてから比べる
@@ -50,7 +51,8 @@ async function signedIn(): Promise<boolean> {
 /** 要求を出したのが誰か。画面(Cognito に入ったブラウザ)なら "gui"、web のセッション(合言葉)なら "web"、どちらでもなければ null */
 export async function authorize(request: NextRequest): Promise<"gui" | "web" | null> {
   const presentedKey = request.headers.get(API_KEY_HEADER);
-  if (!loginRequired) return presentedKey ? "web" : "gui";
+  // ログインの設定が抜けたまま公開の API に署名して流すと、誰の要求でも通る。ビルドでも止める(`next.config.ts`)
+  if (!loginRequired) return signer ? null : presentedKey ? "web" : "gui";
   if (presentedKey) return sameSecret(presentedKey, webApiKey) ? "web" : null;
   return (await signedIn()) ? "gui" : null;
 }

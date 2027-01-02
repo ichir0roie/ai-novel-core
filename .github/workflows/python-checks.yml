@@ -1,0 +1,77 @@
+# python の lint・型・マイグレーション・テストを確かめる。PR(pr-checks.yml)と、main からのデプロイの前(deploy-api.yml)に呼ばれる。
+# 秘密・変数・本番の db は使わない。テストの db は infra_local/postgis.sh が Docker で用意する
+# 空の PostGIS に、作り物の行を足して使う(.claude/docs/testing.md の「web のセッション」と同じ用意)。AI(claude・Bedrock)は呼ばない。
+name: python-checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: ${{ github.workspace }}
+      # 変える前のコミット。手で回したとき(workflow_dispatch)は空
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # 前のマイグレーションのコミットを取り出すので、履歴も要る
+          fetch-depth: 0
+
+      - name: install
+        run: |
+          pipx install 'uv>=0.9'
+          uv venv --python "$(cat .python-version)" .venv
+          uv pip install --python .venv/bin/python -r requirements.txt -r requirements-narou.txt
+
+      # lint と型のバージョンは固定する。新しいバージョンの決まりが増えて、コードを変えていないのにデプロイが止まるのを避ける
+      - name: ruff
+        run: uvx ruff@0.17.8 check .
+
+      - name: pyright
+        if: ${{ !cancelled() }}
+        run: npx -y pyright@1.1.414 --pythonpath .venv/bin/python
+
+      - name: postgis
+        id: postgis
+        if: ${{ !cancelled() }}
+        run: |
+          dev=$(bash infra_local/postgis.sh .venv/bin/python)
+          echo "DEM_DEV_DATABASE_URL=$dev" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=${dev%/*}/novel_test" >> "$GITHUB_ENV"
+
+      # 前のマイグレーションのコミットの schema.py で表を作って行を足し、今のマイグレーションを流して、今の schema.py と合うかを見る
+      # (.claude/docs/data-access.md)。表に関わる変更が無ければ飛ばす
+      - name: migrations
+        if: ${{ !cancelled() && steps.postgis.outcome == 'success' }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}"; then echo "変える前のコミットが無いので飛ばす"; exit 0; fi
+          if git diff --quiet "$BASE" HEAD -- db/schema.py db/postgres db/alembic; then echo "表の変更は無い"; exit 0; fi
+          python=$PWD/.venv/bin/python
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" "$(git log -1 --format=%H "$BASE" -- db/alembic/versions)"
+          (
+            cd "$RUNNER_TEMP/base"
+            export PYTHONPATH=$PWD
+            "$python" -m db.postgres.init_db --url "$TEST_DATABASE_URL" --create-database
+            "$python" -m tool.test.seed_mock_db --n 20
+          )
+          .venv/bin/python -m tool.test.check_migrations
+
+      - name: test db
+        id: db
+        if: ${{ !cancelled() && steps.postgis.outcome == 'success' }}
+        run: |
+          docker exec novel-postgis psql -q -U novel -d postgres -c 'DROP DATABASE IF EXISTS novel_test WITH (FORCE)'
+          .venv/bin/python -m db.postgres.init_db --url "$TEST_DATABASE_URL" --create-database
+          .venv/bin/python -m tool.test.seed_mock_db --n 100
+
+      - name: pytest
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: .venv/bin/python -m pytest tests -q -p no:warnings

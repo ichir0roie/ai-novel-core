@@ -1,6 +1,5 @@
 # PR ごとに、型・lint・テスト・ビルドを確かめる。デプロイはしない(main へのマージで deploy-api.yml と Amplify が行う)。
-# 秘密・変数・本番の db は使わない。テストの db は infra_local/postgis.sh が Docker で用意する
-# 空の PostGIS に、作り物の行を足して使う(.claude/docs/testing.md の「web のセッション」と同じ用意)。AI(claude・Bedrock)は呼ばない。
+# 秘密・変数・本番の db は使わない。python の分は、デプロイの前にも同じものを回すので python-checks.yml に分けてある。
 name: pr-checks
 
 on:
@@ -16,41 +15,7 @@ concurrency:
 
 jobs:
   python:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      PYTHONUTF8: "1"
-      PYTHONPATH: ${{ github.workspace }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: install
-        run: |
-          pipx install 'uv>=0.9'
-          uv venv --python "$(cat .python-version)" .venv
-          uv pip install --python .venv/bin/python -r requirements.txt -r requirements-narou.txt
-
-      - name: ruff
-        run: uvx ruff check .
-
-      - name: pyright
-        if: ${{ !cancelled() }}
-        run: npx -y pyright --pythonpath .venv/bin/python
-
-      - name: test db
-        id: db
-        if: ${{ !cancelled() }}
-        run: |
-          dev=$(bash infra_local/postgis.sh .venv/bin/python)
-          echo "DEM_DEV_DATABASE_URL=$dev" >> "$GITHUB_ENV"
-          .venv/bin/python -m db.postgres.init_db --url "${dev%/*}/novel_test" --create-database
-          DEM_DEV_DATABASE_URL=$dev .venv/bin/python -m tool.test.seed_mock_db --n 100
-
-      - name: pytest
-        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
-        run: .venv/bin/python -m pytest tests -q -p no:warnings
+    uses: ./.github/workflows/python-checks.yml
 
   web:
     runs-on: ubuntu-24.04
