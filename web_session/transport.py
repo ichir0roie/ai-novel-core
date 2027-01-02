@@ -7,6 +7,7 @@ db の表の定義(sqlalchemy)を読み込まないので、人物役のコマ�
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 import httpx
@@ -17,6 +18,9 @@ from db import expansion_scope, story_scope
 _API_KEY_HEADER = "x-novel-api-key"
 # 段は db だけなので短いが、Lambda の立ち上がり(コンテナの冷えた起動)を待てるようにする
 _TIMEOUT = 120.0
+
+# 何も書かれなかったと分かる失敗を、やり直すまでに待つ秒数
+_RETRY_WAITS = (1.0, 3.0)
 
 # 続けて何度も呼ぶので、接続を使い回して TLS の握手を一度で済ませる
 _client: httpx.Client | None = None
@@ -33,14 +37,35 @@ def _base_url() -> str:
     return url
 
 
-def post(path: str, body: Any) -> Any:
+def _send(path: str, body: Any) -> httpx.Response:
     global _client
     if _client is None:
         _client = httpx.Client(timeout=_TIMEOUT)
     # 展開(`db/expansion_scope.py`)と作品(`db/story_scope.py`)は、流れの中で立てた値を API へ運ぶ
-    response = _client.post(f"{_base_url()}{path}", json=body,
-                            headers={_API_KEY_HEADER: os.environ.get("NOVEL_API_KEY", ""), **expansion_scope.headers(),
-                                     **story_scope.headers()})
+    return _client.post(f"{_base_url()}{path}", json=body,
+                        headers={_API_KEY_HEADER: os.environ.get("NOVEL_API_KEY", ""), **expansion_scope.headers(),
+                                 **story_scope.headers()})
+
+
+def _rolled_back(response: httpx.Response) -> bool:
+    """db が混み合って巻き戻ったという返り(`gui/api/app.py` の `_db_busy`)か。Lambda などが返す 503 は、書き終えたかが分からない。"""
+    return response.status_code == 503 and "db is busy" in response.text
+
+
+def post(path: str, body: Any) -> Any:
+    """繋がらなかったときと、db が混み合って巻き戻ったときだけやり直す。送ったあとに切れたときは、書き込みが二重になりうるので
+    やり直さない。"""
+    for wait in _RETRY_WAITS:
+        try:
+            response = _send(path, body)
+        except httpx.ConnectError, httpx.ConnectTimeout:
+            time.sleep(wait)
+            continue
+        if not _rolled_back(response):
+            break
+        time.sleep(wait)
+    else:
+        response = _send(path, body)
     if response.is_error:
         raise ApiError(f"{path} が {response.status_code} を返した: {response.text[-2000:]}")
     return response.json()

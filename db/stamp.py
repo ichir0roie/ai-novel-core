@@ -101,6 +101,15 @@ def _check_western(digits: Digits) -> Digits:
     return digits
 
 
+def _check_western_date(digits: Digits) -> Digits:
+    """月の日数まで確かめる。db の列の整数は、前に入った行を読めなくしないよう `_check_western` だけで読む。"""
+    _check_western(digits)
+    year, month, day = digits[:3]
+    if day > _days_in_month(year, month):
+        raise StampError(f"{year} 年 {month} 月の日が 1〜{_days_in_month(year, month)} でない: {day}")
+    return digits
+
+
 def _text(digits: Digits) -> str:
     year, month, day, hour, minute, second = digits
     return f"{year}/{month:02d}/{day:02d} {hour:02d}:{minute:02d}:{second:02d}"
@@ -318,7 +327,7 @@ class Stamp:
         """文脈の暦の桁から組み立てる。"""
         digits: Digits = (int(year), int(month), int(day), int(hour), int(minute), int(second))
         calendar = active_calendar()
-        self._western = _check_western(digits) if calendar is None else calendar.to_western(digits)
+        self._western = _check_western_date(digits) if calendar is None else calendar.to_western(digits)
         self._local: tuple[Calendar | None, Digits] | None = None
 
     @classmethod

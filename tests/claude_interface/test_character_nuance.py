@@ -1,6 +1,5 @@
 """人物の癖と思い込み(`character_nuance`)の入口と、人物役の材料への載り方。"""
 import pytest
-from pydantic import ValidationError
 
 from data_access_logic.character.commit_character_nuance import CommitCharacterNuance
 from data_access_logic.character.delete_character_nuance import DeleteCharacterNuance
@@ -46,8 +45,9 @@ def test_rejects_habit_without_situation_and_belief_with_situation(world):
         _commit(character_id=character_id, kind="思い込み", situation="いつも", text="場面のある思い込み")
     with pytest.raises(ValueError, match="start"):
         _commit(character_id=character_id, situation="朝", text="逆さの期間", start="1200/01/01", end="1199/01/01")
-    with pytest.raises(ValidationError):
-        CharacterNuanceUpdateForm(id=1, text=None)
+    record = _commit(character_id=character_id, situation="朝", text="伸びをする")
+    with pytest.raises(ValueError, match="text は空にできない"):
+        UpdateCharacterNuance(CharacterNuanceUpdateForm(id=record["id"], text=None)).run()
 
 
 def test_knowledge_gives_own_nuances_at_the_time(shown, world):

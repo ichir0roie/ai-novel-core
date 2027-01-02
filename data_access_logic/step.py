@@ -11,16 +11,26 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import logging
+import time
 import typing
 from collections.abc import Callable
 from functools import cache
 from typing import Any
 
 from pydantic import BaseModel, TypeAdapter
+from sqlalchemy.exc import OperationalError
 
 from data_access_logic.entrypoint import UnknownRecordError
 from db.schema import get_env_session
 from db.stamp import using_calendar
+
+logger = logging.getLogger(__name__)
+
+# ロック待ちの打ち切り・デッドロック・直列化の失敗
+_BUSY_SQLSTATES = {"55P03", "40P01", "40001"}
+# 混み合って巻き戻った段を、やり直すまでに待つ秒数
+_RETRY_WAITS = (0.2, 1.0)
 
 _STEPS: dict[str, Callable[..., Any]] = {}
 
@@ -79,11 +89,24 @@ def output_adapter(step: Callable[..., Any]) -> TypeAdapter:
     return TypeAdapter(typing.get_type_hints(step)["return"])
 
 
+def is_busy(error: OperationalError) -> bool:
+    """db が混み合って、トランザクションごと巻き戻った失敗か。何も書かれていないので、やり直しても二重にならない。"""
+    return getattr(error.orig, "sqlstate", None) in _BUSY_SQLSTATES
+
+
 def run[Out](step: Callable[..., Out], form: Any = None) -> Out:
     """段を一つのトランザクションで回す(API と、手元の流れの `caller.call`)。手元の流れは、流れを始めた入口の作品の文脈
-    (`db/story_scope.py`)のまま回る。"""
-    with get_env_session() as s, s.begin():
-        return step(s) if form_adapter(step) is None else step(s, form)
+    (`db/story_scope.py`)のまま回る。db が混み合って巻き戻ったときは、少し待ってやり直す。"""
+    for wait in (*_RETRY_WAITS, None):
+        try:
+            with get_env_session() as s, s.begin():
+                return step(s) if form_adapter(step) is None else step(s, form)
+        except OperationalError as error:
+            if wait is None or not is_busy(error):
+                raise
+            logger.warning(f"db が混み合っているので {wait} 秒待ってやり直す: {step_id(step)}")
+            time.sleep(wait)
+    raise AssertionError("ここには来ない")
 
 
 def run_json(id_: str, body: Any, story_id: int | None = None, story_given: bool = False,

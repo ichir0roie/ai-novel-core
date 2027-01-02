@@ -64,21 +64,16 @@ def stage(store: SessionStore) -> Any:
     return result
 
 
-def apply(store: SessionStore) -> Any:
-    """差分・モチベーションの増減を、AI を挟まずに入れる。差分を書いていない人物がいるときと、もう入れたあとは、入れずに断る
-    (二度入れると、差分が二重になる)。"""
+def apply(store: SessionStore, allow_existing: bool = False) -> Any:
+    """差分・モチベーションの増減を、AI を挟まずに入れる。差分を書いていない人物がいれば、入れずに断る。もう入れたあとは入口が断る。"""
     session = store.load()
-    if session.applied:
-        raise ValueError("差分はもう入れた。足りない所・違う所は、入口で一行ずつ足す・直す(`reflect.md` の「本文と突き合わせる」の表)")
     outcomes, motivations = store.written()
     closed = {outcome["character_id"] for outcome in outcomes}
     unclosed = [name for id_, name in session.cast.items() if id_ not in closed]
     if unclosed:
         raise ValueError(f"差分を書いていない人物: {'・'.join(unclosed)}。先に close で書く")
-    applied = call("episode.apply_outcomes.ApplyOutcomes", {
-        "episode_id": store.episode_id, "outcomes": outcomes, "motivations": motivations})
-    store.mark_applied()
-    return applied
+    return call("episode.apply_outcomes.ApplyOutcomes", {
+        "episode_id": store.episode_id, "outcomes": outcomes, "motivations": motivations, "allow_existing": allow_existing})
 
 
 def close(args: argparse.Namespace) -> Any:
@@ -199,6 +194,8 @@ def main() -> None:
     apply = commands.add_parser(
         "apply", help="close で書いた差分を db に入れる(AI を挟まない)")
     apply.add_argument("--episode", type=int, required=True)
+    apply.add_argument("--allow-existing", action="store_true",
+                       help="差分の時刻から始まる行がもうあっても入れる(断りに挙がった行が、この話の差分でないと確かめたときだけ)")
 
     resolve_knowledge = commands.add_parser(
         "resolve-knowledge", help="話かプロットに出てきたアイデアの呼び名・場所の来歴のうち、登場人物が知ったものを AI に挙げさせ、"
@@ -238,7 +235,7 @@ def run(args: argparse.Namespace) -> Any:
         case "close":
             return close(args)
         case "apply":
-            return apply(SessionStore(args.episode))
+            return apply(SessionStore(args.episode), args.allow_existing)
         case "ideas":
             return call("character.read_known_ideas.ReadKnownIdeas", {
                 "character_id": args.character, "words": args.word, **_moment(args)})

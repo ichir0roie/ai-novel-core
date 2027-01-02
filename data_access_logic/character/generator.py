@@ -20,6 +20,7 @@ from ai.instructions.materials import TIME_NOTE
 from ai.instructions.naming import NAME_PLACEHOLDER, fill_name_placeholder
 from data_access_logic import constants
 from data_access_logic.ai_client import AIClient
+from data_access_logic.character.cast import years_between
 from data_access_logic.character.consistency import Reconciled, reconciled
 from data_access_logic.character.form import CharacterForm, CharacterParameterForm
 from data_access_logic.character.generator_models import (
@@ -40,6 +41,7 @@ from data_access_logic.meme.models import DrawnMeme
 from data_access_logic.query import common_query, dictionary_query, story_creation_query
 from data_access_logic.story.models import StoryPlotMaterial
 from db.child_lists import replaced_histories
+from db.row_values import check_period
 from db.ruby import has_kanji
 from db.schema import (
     CHARACTER_KIND_PERSON, PERSONALITY_LEVELS, Character, CharacterHistory, CharacterLocation, CharacterSkill,
@@ -205,7 +207,7 @@ def _history(items: Sequence[HistoryItemDraft], born_year: int, age: int) -> lis
     return [CharacterHistoryRow(start=Stamp(year), description="\n".join(texts)) for year, texts in by_year.items()]
 
 
-def _writing(fixed: Reconciled, memes: list[DrawnMeme], time: Stamp, age: int, name: str | None) -> CharacterWriting:
+def _writing(fixed: Reconciled, memes: list[DrawnMeme], born_year: int, age: int, name: str | None) -> CharacterWriting:
     """芯は `text` に、ミームと行動原理はそれぞれの列に、来歴の節目は、その年から始まる行に置く。
     行動原理はミームどうしの関係なので、ミームが無ければ書かない。
     名前の無い一件(名前の空いた人物の芯を埋めるとき)は、仮置きを残して作者に名を決めてもらう(空文字で消すと文が欠ける)。"""
@@ -214,7 +216,7 @@ def _writing(fixed: Reconciled, memes: list[DrawnMeme], time: Stamp, age: int, n
 
     meme = "\n".join(f"- {drawn.position}: {drawn.text}" for drawn in memes) or None
     principle = filled(fixed.principle) if memes and fixed.principle else None
-    rows = _history(fixed.history, time.year - age, age)
+    rows = _history(fixed.history, born_year, age)
     for row in rows:
         row.description = filled(row.description)
     return CharacterWriting(text=filled(fixed.text), meme=meme, principle=principle, histories=rows)
@@ -243,9 +245,11 @@ def character_content(
     """`form` は下書き(GUI の欄の値)。名前・説明は核として AI に渡し、性格・口調・種別・生年は決まった値として使う。
     `plot_text` はこの人物を登場させる話のプロット。生年が決まっていなければ、その役どころに合う年齢を AI に決めさせる。
     `elements` は筋書きから抜き出した立場(`story_elements`。省けば要るときに抜き出す)。中身が得られなければ None。"""
+    if form:
+        check_period(form.start, form.end, "人物")
     fixed = form.parameters[0] if form and form.parameters else CharacterParameterForm()
     fixed_kind = form.kind if form and form.kind and form.kind != CHARACTER_KIND_PERSON else None
-    fixed_age = max(0, time.year - form.start.year) if form and form.start is not None else None
+    fixed_age = max(0, years_between(form.start, time)) if form and form.start is not None else None
     material = _birth_material(
         ai, rng, sources, time, person, fixed if person else None,
         None, None if person else fixed_kind, fixed_age, form.name if form else None, _hint_text(form), plot_text,
@@ -295,12 +299,12 @@ def character_creation(
     if isinstance(draft, PersonNameDraft):
         parameters.family_name = parameters.family_name or draft.family_name or None
 
-    writing = _writing(fixed, material.memes, material.time, decided.age, name)
+    birth = form.start if form and form.start is not None else Stamp(material.time.year - decided.age)
+    writing = _writing(fixed, material.memes, birth.year, decided.age, name)
     # 装いは列で持たず、来歴の行を一つ持つ装いのスキルで物ごとに持つ。身に着けた時が分からない物は生んだ年の年だけにする
     # (生んだ時刻にすると、人物には「ついさっき」身に着けた物に見える。`character/time_sense.py`)。跡は負った年から
-    born_year = material.time.year - decided.age
     worn = [WornCreation(name=thing.name, text=fill_name_placeholder(thing.origin, name), history=CharacterSkillHistoryRow(
-        start=Stamp(born_year + thing.age if thing.age is not None else material.time.year),
+        start=Stamp(birth.year + thing.age if thing.age is not None else material.time.year),
         description=fill_name_placeholder(thing.look, name))) for thing in chosen.worn()]
 
     location_label = (f"{material.born_location.name}(id={material.born_location.id})" if material.born_location else "不明")
@@ -315,7 +319,7 @@ def character_creation(
         worn=worn,
         main_character=bool(form and form.main_character),
         parameters=parameters,
-        birth=Stamp(material.time.year - decided.age),
+        birth=birth,
         # 死は先の出来事なので、主要人物に決めて渡したときだけ持たせる(サブキャラクターには持たせない)
         end=form.end if form and form.main_character else None,
         born_location_id=born_location_id,
@@ -365,10 +369,14 @@ def completion_target(s: Session, character_id: int) -> CompletionTarget:
         name=record.name, kind=record.kind, time=time, person=person,
         # locations は新しい順なので、末尾が生まれた場所
         born_location_id=record.locations[-1].location_id if record.locations else None,
-        age=max(0, time.year - record.start.year) if record.start is not None else None,
+        birth=record.start,
         parameters=parameters_at(record, time) if person else None,
         hint_text="\n".join(written) or None,
     )
+
+
+def _target_age(target: CompletionTarget) -> int | None:
+    return None if target.birth is None else max(0, years_between(target.birth, target.time))
 
 
 def completion_content(
@@ -379,7 +387,7 @@ def completion_content(
         ai, rng, sources, target.time, target.person,
         None if target.parameters is None else CharacterParameterForm.model_validate(target.parameters, from_attributes=True),
         target.name,
-        None if target.person else target.kind, target.age, None, target.hint_text, None, None, draw_memes=False)
+        None if target.person else target.kind, _target_age(target), None, target.hint_text, None, None, draw_memes=False)
     subject = "人物" if target.person else "対象"
     content = _content(ai, material, f"この{subject}の説明を決める。")
     if content is None:
@@ -392,9 +400,11 @@ def completed_text(
     content: PersonContentDraft | NonPersonContentDraft, ideas: IdeaContextMaterial,
 ) -> CharacterWriting:
     # 生年の無い人物も、AI が決めた歳で来歴の年を割り出す(生年そのものは変えない)
-    age = target.age if target.age is not None else content.age
+    fixed_age = _target_age(target)
+    age = fixed_age if fixed_age is not None else content.age
     fixed = reconciled(ai, material, target.kind, age, content, ideas)
-    return _writing(fixed, material.memes, target.time, age, target.name)
+    born_year = target.birth.year if target.birth is not None else target.time.year - age
+    return _writing(fixed, material.memes, born_year, age, target.name)
 
 
 def save_completed_text(s: Session, character_id: int, writing: CharacterWriting) -> Character:

@@ -49,8 +49,8 @@ def test_rejects_out_of_range_strength_and_backward_span(world):
     record = _commit(character_id, "1200/01/01", 3, "思い")
     with pytest.raises(ValueError, match="start"):
         UpdateCharacterMotivation(CharacterMotivationUpdateForm(id=record["id"], end="1200/01/01")).run()
-    with pytest.raises(ValidationError):
-        CharacterMotivationUpdateForm(id=record["id"], text=None)
+    with pytest.raises(ValueError, match="text は空にできない"):
+        UpdateCharacterMotivation(CharacterMotivationUpdateForm(id=record["id"], text=None)).run()
 
 
 def test_entrances_are_registered():

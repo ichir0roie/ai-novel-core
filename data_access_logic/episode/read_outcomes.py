@@ -13,8 +13,8 @@ from data_access_logic.episode.outcomes import WORN_KIND, outcome_time
 from data_access_logic.material import Material, Timestamp
 from db.schema import (
     Character, CharacterHistory, CharacterLocation, CharacterMotivation, CharacterNuance, CharacterRelation,
-    CharacterSkill, CharacterSkillHistory, Episode, EpisodeSummary, IdeaHistory, IdeaHistoryKnower, Plot, PlotCharacter,
-    SocialGroupMember, SocialGroupView,
+    CharacterSkill, CharacterSkillHistory, Episode, EpisodeSummary, IdeaHistory, IdeaHistoryKnower, NuanceKind, Plot,
+    PlotCharacter, SocialGroupMember, SocialGroupView,
 )
 from db.stamp import Stamp
 
@@ -53,8 +53,7 @@ class ReadOutcomes(SessionEntrypoint):
         if episode.start is None:
             raise ValueError(f"話 id={episode.id} は時刻が空で、差分の行を引けない")
         time = outcome_time(episode.start, episode.end)
-        # 期間のある話の差分も、前は話の時刻の直後に入れていた
-        written = {time, outcome_time(episode.start, None)}
+        written = _written_times(episode.start, episode.end)
         # その前は、話の時刻ちょうどに入れていた。前の話がその時刻に終わっていれば、前の話の差分なので読まない
         times = written if _another_ends_at_start(s, episode) else {*written, episode.start}
         found = [pair for character in cast_characters(episode) for pair in outcome_rows(s, character, episode.start, times)]
@@ -63,6 +62,25 @@ class ReadOutcomes(SessionEntrypoint):
             episode_id=episode.id, time=time, summary=summary, rows=[row for _, row in found],
             # 話の時刻ちょうどの行は、話の前から決まっていたこととしても足されるので、印に数えない
             reflected=summary is not None or any(at in written for at, _ in found))
+
+
+def _written_times(start: Stamp, end: Stamp | None) -> set[Stamp]:
+    """差分を入れた時刻。期間のある話の差分も、前は話の時刻の直後に入れていた。"""
+    return {outcome_time(start, end), outcome_time(start, None)}
+
+
+# 差分を二度入れると、行が重なる種別。ほか(装い・外見・関係など)は、同じ中身なら足さない
+_DOUBLED_KINDS = {"来歴", "関係の来歴", "モチベーション", *(kind.value for kind in NuanceKind)}
+
+
+def applied_rows(s: Session, episode_id: int, character_ids: set[int]) -> list[OutcomeRow]:
+    """`character_ids` の登場人物に、この話の差分の時刻から始まる行のうち、差分を二度入れると重なる種別の行。"""
+    episode = load_episode(s, episode_id)
+    if episode.start is None:
+        return []
+    times = _written_times(episode.start, episode.end)
+    return [row for character in cast_characters(episode) if character.id in character_ids
+            for _, row in outcome_rows(s, character, episode.start, times) if row.kind in _DOUBLED_KINDS and not row.ended]
 
 
 def _another_ends_at_start(s: Session, episode: Episode) -> bool:

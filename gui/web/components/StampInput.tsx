@@ -31,8 +31,8 @@ type Props = {
 };
 
 function defaultParts(calendar: Calendar | null): StampParts {
-  // 暦の作品では、今日の日付(西暦)は暦の桁として読めないことがあるので、暦の始まりから選ばせる
-  if (calendar) return { ...calendar.offset };
+  // 暦の作品では、今日の日付(西暦)は暦の桁として読めないことがあるので、暦の始まり(暦の 0 年 1 月 1 日)から選ばせる
+  if (calendar) return { year: 0, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
   const d = new Date();
   return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: 0, minute: 0, second: 0 };
 }

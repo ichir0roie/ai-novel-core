@@ -209,13 +209,6 @@ class CharacterMotivationUpdateForm(Form):
     strength: int | None = Field(default=None, ge=1, le=5)
     text: str | None = Field(default=None, min_length=1)
 
-    @field_validator("character_id", "start", "strength", "text")
-    @classmethod
-    def _not_cleared(cls, value: Any) -> Any:
-        if value is None:
-            raise ValueError("空にできない")
-        return value
-
 
 class CharacterNuanceCreateForm(Form):
     character_id: int
@@ -241,13 +234,6 @@ class CharacterNuanceUpdateForm(Form):
     text: str | None = Field(default=None, min_length=1)
     start: Timestamp | None = None
     end: Timestamp | None = None
-
-    @field_validator("kind", "text")
-    @classmethod
-    def _not_cleared(cls, value: Any) -> Any:
-        if value is None:
-            raise ValueError("空にできない")
-        return value
 
 
 class CharacterHistoryChange(Form):

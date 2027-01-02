@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import RecordForm, { emptyRecord } from "@/components/RecordForm";
 import { invalidateOptions } from "@/components/ReferenceSelect";
-import { createRecord, type Rec, type TableMeta } from "@/lib/api";
+import { createRecord, diff, type Rec, type TableMeta } from "@/lib/api";
 import { NOT_CREATABLE, PageTitle, tableMeta } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useSaveShortcut } from "@/lib/saving";
@@ -12,6 +12,7 @@ import { CalendarProvider, useArgsScope } from "@/lib/scope";
 import { selectedStoryId } from "@/lib/selectedStory";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
+import { useUnsaved } from "@/lib/unsaved";
 
 // 作品に属する行。足すときの作品は、画面が選んでいる作品から始める
 const STORY_TABLES = new Set(["character", "idea", "location"]);
@@ -51,12 +52,18 @@ export default function NewRecordPage() {
   const searchParams = useSearchParams();
   const meta = tableMeta(table);
   const [value, setValue] = useState<Rec | null>(null);
+  const [initial, setInitial] = useState<Rec | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (meta && value === null) setValue(initialValue(meta, searchParams));
+    if (!meta || value !== null) return;
+    const record = initialValue(meta, searchParams);
+    setInitial(record);
+    setValue(record);
   }, [meta, value, searchParams]);
+
+  useUnsaved(initial && value ? Object.keys(diff(initial, value)) : []);
 
   // 足す行の時刻は、API が行の欄(作品・人物など)から決める作品の暦で読む。暦が読めるまで欄を出さない
   const scope = useArgsScope(meta && hasStamps(meta) ? value : null);

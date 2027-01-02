@@ -3,9 +3,9 @@
 行ごとの入口(`AppendSocialGroupParent` など)と、その直しの形(`*Change`))。"""
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import Field
 
 from data_access_logic.knowers import KnowerRow
 from data_access_logic.material import Form, References, Timestamp
@@ -16,12 +16,6 @@ from data_access_logic.social_group.record import (
 from db.schema import PersonalityLevel
 
 _CALENDAR_FIELD = Field(default=None, description="この行と子の行の時刻を数える暦。足すとき省けば作品の暦")
-
-
-def _not_cleared(value: Any) -> Any:
-    if value is None:
-        raise ValueError("空にできない")
-    return value
 
 
 class SocialGroupCreateForm(Form):
@@ -70,11 +64,6 @@ class SocialGroupUpdateForm(Form):
     parents: list[SocialGroupParentRow] | None = None
     histories: list[SocialGroupHistoryRow] | None = None
 
-    @field_validator("name", "kind", "text")
-    @classmethod
-    def _required(cls, value: Any) -> Any:
-        return _not_cleared(value)
-
 
 class SocialGroupMemberCreateForm(Form):
     social_group_id: Annotated[int, References("social_group")]
@@ -99,11 +88,6 @@ class SocialGroupMemberUpdateForm(Form):
     terms: list[SocialGroupMemberTermRow] | None = None
     knowers: list[KnowerRow] | None = None
     histories: list[SocialGroupMemberHistoryRow] | None = None
-
-    @field_validator("social_group_id", "character_id")
-    @classmethod
-    def _required(cls, value: Any) -> Any:
-        return _not_cleared(value)
 
 
 class SocialGroupNormCreateForm(Form):
@@ -133,11 +117,6 @@ class SocialGroupNormUpdateForm(Form):
     end: Timestamp | None = None
     characters: list[SocialGroupNormCharacterRow] | None = None
 
-    @field_validator("social_group_id", "kind", "text")
-    @classmethod
-    def _required(cls, value: Any) -> Any:
-        return _not_cleared(value)
-
 
 class SocialGroupTieCreateForm(Form):
     social_group_1_id: Annotated[int, References("social_group")]
@@ -162,11 +141,6 @@ class SocialGroupTieUpdateForm(Form):
     end: Timestamp | None = None
     knowers: list[KnowerRow] | None = None
 
-    @field_validator("social_group_1_id", "social_group_2_id", "relation", "stance")
-    @classmethod
-    def _required(cls, value: Any) -> Any:
-        return _not_cleared(value)
-
 
 class SocialGroupViewCreateForm(Form):
     character_id: Annotated[int, References("character")]
@@ -189,11 +163,6 @@ class SocialGroupViewUpdateForm(Form):
     text: str | None = None
     start: Timestamp | None = None
     end: Timestamp | None = None
-
-    @field_validator("character_id", "social_group_id", "relation")
-    @classmethod
-    def _required(cls, value: Any) -> Any:
-        return _not_cleared(value)
 
 
 class SocialGroupParentChange(Form):

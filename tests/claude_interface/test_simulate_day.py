@@ -2,6 +2,7 @@
 まとめること。詳細の場所にいない人物は動かさないこと、予定の時間は予定で埋めること、眠り・欲・行動量の決まりと日ごとの記録、取り消し。"""
 import json
 import re
+from typing import Any
 from types import SimpleNamespace
 from unittest import mock
 
@@ -1011,3 +1012,34 @@ def test_a_past_partner_is_known_by_name_and_recalled_with_the_past_relation(wor
             for people in recalled for person in people] == [[("幼なじみ", "1年前")]]
     present = [person["名前"] for ask in asks for person in ask["目の前にいる人物"]]
     assert present and set(present) == {second_name}
+
+
+@pytest.mark.parametrize("broken", ["save_actions", "day_brief", "finish_expansion"])
+def test_one_persons_failed_save_does_not_stop_the_others(world, monkeypatch, broken):
+    """一人の段だけが落ちても、もう一人の一日は終わりまで動き、落ちた人物だけが失敗として返る。"""
+    _home_id, market_id = _detail_places(world)
+    failing, other = world.character_ids
+    real = act.call
+    started: dict[int, int] = {}
+
+    def call(step, form: Any = None):
+        if step is act.expansion_steps.start_expansion:
+            result = real(step, form)
+            started[result.id] = form.actor_id
+            return result
+        if step.__name__ == broken:
+            owner = {"save_actions": lambda: form.actions[0].character_id, "day_brief": lambda: form.character_id,
+                     "finish_expansion": lambda: started[form.id]}[broken]()
+            # 一日の途中(昼)の保存で落とす
+            if owner == failing and (broken != "save_actions" or form.actions[0].time >= _stamp(f"{_DAY} 12:00:00")):
+                raise RuntimeError("保存に失敗した")
+        return real(step, form)
+
+    monkeypatch.setattr(act, "call", call)
+
+    run = act.simulate_day(world.character_ids, _DAY, seed=1, ai=ScriptedAI(market_id))
+
+    assert [(failed.character_id, failed.error) for failed in run.failed] == [(failing, "保存に失敗した")]
+    assert [acted.character_id for acted in run.acted] == [other]
+    assert len(_actions(other)) == 24
+    assert len(_actions(failing)) == {"save_actions": 12, "day_brief": 0, "finish_expansion": 24}[broken]

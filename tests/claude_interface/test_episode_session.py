@@ -767,8 +767,11 @@ def test_apply_writes_the_actors_outcomes(world, mock_ai):
 
     assert not mock_ai.calls
     assert applied["histories"] == 1
-    # 二度入れると、来歴・関係が重なる
-    with pytest.raises(ValueError, match="差分はもう入れた"):
+    # 二度入れると、来歴・関係が重なる。手元の置き場を作り直しても(別の端末・別のセッションでも)断る
+    episode_session.stage(session)
+    session.close(taro, {"histories": ["市で花子に声をかけた"]})
+    session.close(hanako, {})
+    with pytest.raises(ValueError, match="もう入っているらしい(.|\n)*市で花子に声をかけた"):
         episode_session.apply(session)
     with get_env_session() as s:
         assert s.scalars(select(CharacterHistory).where(

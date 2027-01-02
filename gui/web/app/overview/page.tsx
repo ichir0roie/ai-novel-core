@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -57,7 +57,8 @@ import {
 } from "@/lib/timelineAxis";
 import { useRefresh } from "@/lib/refresh";
 import { shareChapter, useDefaultChapter } from "@/lib/chapter";
-import { cardUnder, useReplaceQuery, useScrollBox, useWarnBeforeUnload } from "@/lib/timelinePage";
+import { cardUnder, useReplaceQuery, useScrollBox } from "@/lib/timelinePage";
+import { confirmLeave, useUnsaved } from "@/lib/unsaved";
 
 // 縮尺と詰め方・絞り込みを覚えておく localStorage のキー。話のタイムラインとは別に覚える
 const VIEW_STORAGE_KEY = "overview-view";
@@ -394,6 +395,7 @@ export default function OverviewPage() {
     );
     return () => window.clearTimeout(timer);
   }, [plotTipId]);
+  const router = useRouter();
   const openPage = useOpenPage();
   const scrolledFor = useRef<number | null>(null);
   // 軸を組み直す前に画面の左端にあった時刻。組み直しても、同じ時刻を左端に置き直す
@@ -697,7 +699,7 @@ export default function OverviewPage() {
   const plotDirty = !!plotEdit && plotFormDirty(plotEdit);
   const canSavePlot = plotDirty && !savingPlot && !!plotEdit?.form.name.trim();
 
-  useWarnBeforeUnload(plotDirty || pendingCount > 0);
+  useUnsaved([...(plotDirty ? [T.overview.plotEdits] : []), ...(pendingCount > 0 ? [T.overview.pending(pendingCount)] : [])]);
 
   /** 溜めた変更を捨てる。捨ててよいかを尋ね、捨てないなら false */
   const discardPending = () => {
@@ -768,15 +770,6 @@ export default function OverviewPage() {
       mentioned_character_ids: [],
     };
     setPlotEdit({ id: null, episodeId: null, saved: form, form, link: newLink, lane });
-  };
-
-  /** 別のページへ移る(Ctrl(⌘)を押しながらなら別タブで開き、書きかけは残る) */
-  const leaveTo = (url: string, e?: OpenModifiers) => {
-    if (!inNewTab(e)) {
-      if (plotDirty && !window.confirm(T.overview.confirmDiscardPlot)) return;
-      if (pendingCount > 0 && !window.confirm(T.timeline.confirmDiscard(pendingCount))) return;
-    }
-    openPage(url, e);
   };
 
   /** 右の枠からの書き込み。書いているあいだ枠を止め、しくじったら枠に出す */
@@ -881,12 +874,9 @@ export default function OverviewPage() {
    * (題・時刻はプロットのもの)。別タブで開いたときは読み直して、作った話を札と枠に映す
    */
   const goToEpisode = (plotId: number, e: OpenModifiers) => {
-    if (!inNewTab(e)) {
-      if (plotDirty && !window.confirm(T.overview.confirmDiscardPlot)) return;
-      if (pendingCount > 0 && !window.confirm(T.timeline.confirmDiscard(pendingCount))) return;
-    }
+    if (!inNewTab(e) && !confirmLeave()) return;
     void withPlotSaving(async () => {
-      const episode = await openPlotEpisode(plotId, e, (href) => openPage(href));
+      const episode = await openPlotEpisode(plotId, e, (href) => router.push(href));
       if (episode.created) invalidateOptions("episode");
       if (!inNewTab(e)) return;
       setData(await reread());
@@ -1525,7 +1515,7 @@ export default function OverviewPage() {
           <button type="button" onClick={() => setSelected(null)}>
             {T.close}
           </button>
-          <button type="button" onClick={(e) => leaveTo(`/tables/event/${event.id}`, e)}>
+          <button type="button" onClick={(e) => openPage(`/tables/event/${event.id}`, e)}>
             {T.openRecord}
           </button>
         </>
@@ -1583,7 +1573,7 @@ export default function OverviewPage() {
         onSave={() => void savePlot()}
         onDelete={() => edit.id !== null && void removePlot(edit.id)}
         onClose={closePlot}
-        onOpenPage={(e) => leaveTo(`/tables/plot/${edit.id}`, e)}
+        onOpenPage={(e) => openPage(`/tables/plot/${edit.id}`, e)}
         onEpisode={(e) => edit.id !== null && goToEpisode(edit.id, e)}
       />
     );

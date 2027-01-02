@@ -95,3 +95,16 @@ def test_western_text_read_in_the_calendar_is_told_apart_by_the_rows():
         # 範囲から遠い行でも、暦の表記を西暦として読んで範囲に入らなければ、取り違えとみない
         assert misread_western(Stamp(40, 1, 1), low, high) is None
     assert misread_western(Stamp.western(9000, 1, 1), Stamp.western(6000, 1, 1), Stamp.western(6100, 1, 1)) is None
+
+
+@pytest.mark.parametrize("text", ["1200/02/30", "1201/02/29", "1200/04/31"])
+def test_western_dates_that_do_not_exist_are_refused_only_when_given(text):
+    with pytest.raises(StampError):
+        Stamp.parse(text)
+    # 前に入った行は、読めなくしない
+    year, month, day = text.split("/")
+    assert str(Stamp.from_int(int(f"{year}{month}{day}000000"))).startswith(text)
+
+
+def test_leap_day_is_a_date():
+    assert str(Stamp.parse("1204/02/29")) == "1204/02/29 00:00:00"

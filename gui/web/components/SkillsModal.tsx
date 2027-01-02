@@ -13,9 +13,9 @@ import {
 } from "@/lib/api";
 import { childListHint, columnHint } from "@/lib/hint";
 import { tableMeta } from "@/lib/meta";
-import { inNewTab } from "@/lib/openPage";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
+import { useUnsaved } from "@/lib/unsaved";
 import ChildListEditor from "./ChildListEditor";
 import { AutoGrowTextarea } from "./FieldInput";
 import { Spec } from "./Hint";
@@ -119,6 +119,7 @@ export default function SkillsModal({ characterId, characterName, onClose }: Pro
   };
 
   useSaveShortcut(() => void save(), !busy && changed.length > 0);
+  useUnsaved(changed.length > 0 ? ["skills"] : []);
 
   const close = () => {
     if (changed.length > 0 && !window.confirm(T.skills.confirmDiscard(changed.length))) return;
@@ -170,9 +171,6 @@ export default function SkillsModal({ characterId, characterName, onClose }: Pro
                     href={`/tables/character_skill/${draft.saved.id}`}
                     className="hint"
                     title={T.skills.openRecord}
-                    onClick={(e) => {
-                      if (!inNewTab(e) && changed.length > 0 && !window.confirm(T.skills.confirmDiscard(changed.length))) e.preventDefault();
-                    }}
                   >
                     {T.idMark(draft.saved.id)} →
                   </Link>

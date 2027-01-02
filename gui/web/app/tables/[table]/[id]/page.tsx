@@ -33,6 +33,7 @@ import { CalendarProvider, useRowScope } from "@/lib/scope";
 import { stampOrder } from "@/lib/stamp";
 import PageHelp from "@/components/PageHelp";
 import { T } from "@/lib/text";
+import { confirmLeave, useUnsaved } from "@/lib/unsaved";
 
 /** start が空の行を最後に並べる子リスト。人物・関係・スキルの来歴の空の start は「年未定」(`db/schema.py` の CharacterHistory.start)。
  * ほかの子リストの空の start は「初めから」なので先頭に置く。 */
@@ -121,6 +122,7 @@ export default function RecordPage() {
 
   const changes = loaded ? diff(loaded.record, value) : {};
   const dirty = Object.keys(changes).length > 0;
+  useUnsaved(Object.keys(changes));
 
   /** 保存できたら true。only を渡すとその欄の変更だけを送り、ほかの欄の変更は画面に残す */
   const save = (thenBack: boolean, only?: string[]): Promise<boolean> =>
@@ -198,7 +200,7 @@ export default function RecordPage() {
    * (題・時刻はプロットのもの)。別タブで開いたときは、開いた話をこのページに映す(書きかけと食い違わないよう、読んである行と編集中の値の両方に入れる)
    */
   const goToEpisode = async (e: OpenModifiers) => {
-    if (dirty && !inNewTab(e) && !window.confirm(T.record.confirmLeave(Object.keys(changes)))) return;
+    if (!inNewTab(e) && !confirmLeave()) return;
     setBusy(true);
     setError(null);
     setSaved(null);
@@ -282,11 +284,7 @@ export default function RecordPage() {
                         className="ghost"
                         disabled={!row}
                         title={row ? `${T.nameId(name, row.id)}${row.start ? ` — ${row.start}` : ""}` : none}
-                        onClick={(e) => {
-                          // 別タブで開くなら書きかけはこのタブに残る
-                          if (!row || (!inNewTab(e) && dirty && !window.confirm(T.record.confirmLeave(Object.keys(changes))))) return;
-                          openPage(`/tables/${table}/${row.id}`, e);
-                        }}
+                        onClick={(e) => row && openPage(`/tables/${table}/${row.id}`, e)}
                       >
                         {label}
                       </button>

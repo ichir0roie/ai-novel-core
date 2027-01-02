@@ -1,14 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import PlotPanel, { changedPlotKeys, plotFormDirty, type PlotEdit, type PlotForm } from "@/components/PlotPanel";
 import { invalidateOptions } from "@/components/ReferenceSelect";
 import { deletePlot, getRecord, labelOf, updateRecord, type PlotNeighbors, type Rec, type RecordResponse } from "@/lib/api";
-import { inNewTab, type OpenModifiers } from "@/lib/openPage";
+import { inNewTab, useOpenPage, type OpenModifiers } from "@/lib/openPage";
 import { openPlotEpisode } from "@/lib/plotEpisode";
 import { useSaveShortcut } from "@/lib/saving";
 import { CalendarProvider, useRowScope } from "@/lib/scope";
 import { T } from "@/lib/text";
+import { useUnsaved } from "@/lib/unsaved";
 
 type Props = {
   plotId: number;
@@ -19,8 +21,6 @@ type Props = {
   /** 保存・話を作る・消すで行が変わった。一覧を読み直す */
   onChanged: () => void;
   onClose: () => void;
-  /** 別のページへ移る(書きかけを捨ててよいかは枠が尋ね終えている) */
-  onLeave: (url: string, e?: OpenModifiers) => void;
 };
 
 const formOf = (record: Rec): PlotForm => ({
@@ -37,7 +37,9 @@ const formOf = (record: Rec): PlotForm => ({
  * 一覧(PC の幅)で押したプロットを、見取り図と同じ右の枠(`PlotPanel`)で開く。
  * 行はプロットの画面と同じ口で読み書きし、時刻はプロットの作品の暦で出し入れする。前後はプロットの画面と同じ並び(同じ作品の時刻の順)
  */
-export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, onClose, onLeave }: Props) {
+export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, onClose }: Props) {
+  const router = useRouter();
+  const openPage = useOpenPage();
   const scope = useRowScope("plot", plotId);
   const [loaded, setLoaded] = useState<RecordResponse | null>(null);
   const [edit, setEdit] = useState<PlotEdit | null>(null);
@@ -67,6 +69,7 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
 
   const dirty = !!edit && plotFormDirty(edit);
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
+  useUnsaved(edit ? changedPlotKeys(edit) : []);
   const canSave = dirty && !saving && !!edit?.form.name.trim();
 
   const confirmLeave = (e?: OpenModifiers) =>
@@ -100,7 +103,7 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
   const goToEpisode = (e: OpenModifiers) => {
     if (!confirmLeave(e)) return;
     void write(async () => {
-      const episode = await openPlotEpisode(plotId, e, (href) => onLeave(href));
+      const episode = await openPlotEpisode(plotId, e, (href) => router.push(href));
       if (!episode.created) return;
       invalidateOptions("episode");
       onChanged();
@@ -151,7 +154,7 @@ export default function PlotRecordPanel({ plotId, onDirty, onStep, onChanged, on
         onSave={() => void save()}
         onDelete={remove}
         onClose={() => confirmLeave() && onClose()}
-        onOpenPage={(e) => confirmLeave(e) && onLeave(`/tables/plot/${plotId}`, e)}
+        onOpenPage={(e) => openPage(`/tables/plot/${plotId}`, e)}
         onEpisode={goToEpisode}
       />
     </CalendarProvider>

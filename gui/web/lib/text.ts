@@ -500,6 +500,7 @@ export const T = {
     confirmDeletePlot: (label: string) => `Delete ${label}? (It fails while it still has child plots.)`,
     deletedPlot: (label: string) => `Deleted ${label}`,
     confirmDiscardPlot: "Discard the unsaved plot changes?",
+    plotEdits: "plot",
     card: {
       period: "period",
       story: "story",

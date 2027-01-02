@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from db.stamp import Stamp
 from gui.api import app as api_app
 from gui.api.app import app
 from db.schema import (
@@ -389,3 +390,33 @@ def test_filter_by_chapter_every_table(client, world, table):
     response = client.get(f"/api/tables/{table}/records", params={"chapter": world.story_id})
 
     assert response.status_code == 200
+
+
+def test_broken_constraints_tell_what_is_wrong_without_sql(client, world):
+    pointed = client.post("/api/interface/location.delete_location.DeleteLocation", json={"args": {"location_id": world.location_id}})
+    missing = client.patch(f"/api/tables/plot/records/{_plot_id(world)}", json={"location_id": 2**31 - 1})
+    emptied = client.patch(f"/api/tables/idea/records/{world.idea_id}", json={"name": None})
+
+    assert (pointed.status_code, emptied.status_code) == (409, 400), (pointed.text, emptied.text)
+    assert "行がこの行を指している" in pointed.json()["detail"]
+    assert emptied.json()["detail"] == "idea.name は空にできない"
+    assert 400 <= missing.status_code < 500, missing.text
+    for response in (pointed, missing, emptied):
+        assert "SQL" not in response.text and "psycopg" not in response.text
+
+
+def test_period_ends_after_it_starts(client, world):
+    path = f"/api/tables/character/records/{world.character_ids[0]}"
+
+    refused = client.patch(path, json={"end": "1169/12/31"})
+
+    assert refused.status_code == 400 and "より前にできない" in refused.json()["detail"]
+    # 前から逆さまの行も、期間に触らなければ直せる
+    with get_env_session() as s, s.begin():
+        s.get_one(Character, world.character_ids[0]).end = Stamp(1169, 12, 31)
+    assert client.patch(path, json={"text": "直した"}).status_code == 200
+
+
+def _plot_id(world) -> int:
+    with get_env_session() as s:
+        return s.get_one(Episode, world.episode_id).plot_id

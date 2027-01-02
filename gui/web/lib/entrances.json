@@ -972,6 +972,12 @@
           "required": false,
           "default": null,
           "annotation": "list[MotivationChange] | None"
+        },
+        {
+          "name": "allow_existing",
+          "required": false,
+          "default": false,
+          "annotation": "bool"
         }
       ],
       "writes": true

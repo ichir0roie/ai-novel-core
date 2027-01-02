@@ -400,7 +400,12 @@ def _respond(responders: _Responders, walker: _Walker, choice: _Choice, here: Pl
         person = by_id.get(character_id)
         if person is None or person.simulated or person.doing is not None:
             continue
-        responder = responders.of(character_id)
+        try:
+            responder = responders.of(character_id)
+        except Exception:
+            # 動かしていない人物の材料が読めないだけで、働きかけた人物の一日まで止めない
+            logger.exception(f"{person.name}(id={character_id})は、材料が読めず応じられなかった")
+            continue
         with responder.lock:
             known = walker.id in responder.brief.known_ids
             recalled = None
@@ -423,12 +428,13 @@ def _people(walkers: list[_Walker], time: Stamp, positions: list[int]) -> dict[i
         time=time, positions={walker.id: location_id for walker, location_id in zip(walkers, positions)}))}
 
 
-def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Responders) -> None:
+def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Responders) -> list[tuple[_Walker, Exception]]:
     """一時間を二段で回す。動く段で、全員を、予定・眠りの規則か前の一時間に決めた場所へ先に移す。する段で、場所ごとの組の中は
     動く順に一人ずつ、そこにいる人物(動かしている人物・先に動かした人物・決まった居場所にいる動かしていない人物)を見て行いと
     次の一時間の場所を決め(後の人物は先の人物のしたことを見る)、組どうしは並べて回す。先の人物のうち、後の人物に働きかけられたか、
     一緒にいた後の人物が別の場所へ移るのを見た人物を応じさせる。働きかけられた動かしていない人物にも応じ方を聞き、
-    働きかけた人物には次の一時間に見せる。行動の表に足す。"""
+    働きかけた人物には次の一時間に見せる。行動の表に足す。
+    この一時間が組めなかった・残せなかった人物は、わけを添えて返し、ほかの人物からはその人物の手が無いものとして続ける。"""
     hour = plan.hours[index]
     hours_per_day = len(plan.hours)
     ruled = {walker.id: _ruled(walker, index, plan) for walker in walkers}
@@ -439,18 +445,33 @@ def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Respon
     for walker in sorted(walkers, key=lambda walker: acting.move_order(walker.plan)):
         groups.setdefault(positions[walker.id], []).append(walker)
 
-    def decide(group: list[_Walker]) -> list[tuple[_Walker, _Choice]]:
+    def decide(group: list[_Walker]) -> tuple[list[tuple[_Walker, _Choice]], list[tuple[_Walker, Exception]]]:
         decided: list[tuple[_Walker, _Choice]] = []
+        stopped: list[tuple[_Walker, Exception]] = []
         for walker in group:
             choice = ruled[walker.id]
             if choice is None:
                 location_id = positions[walker.id]
                 now = [_seen_deed(walker, other, other_choice) for other, other_choice in decided]
-                choice = _ask(walker, index, plan, location_id, present.get(location_id), now)
+                try:
+                    choice = _ask(walker, index, plan, location_id, present.get(location_id), now)
+                except Exception as error:
+                    stopped.append((walker, error))
+                    continue
             decided.append((walker, choice))
-        return decided
+        return decided, stopped
 
-    decided = {walker.id: choice for pairs in _parallel(decide, list(groups.values())) for walker, choice in pairs}
+    decided: dict[int, _Choice] = {}
+    failures: list[tuple[_Walker, Exception]] = []
+    for pairs, stopped in _parallel(decide, list(groups.values())):
+        decided.update({walker.id: choice for walker, choice in pairs})
+        failures += stopped
+
+    def going(among: list[_Walker], choices: dict[int, _Choice]) -> list[_Walker]:
+        return [walker for walker in among if walker.id in choices]
+
+    walkers = going(walkers, decided)
+    groups = {location_id: going(group, decided) for location_id, group in groups.items()}
 
     def react(walker: _Walker) -> _Choice:
         choice = decided[walker.id]
@@ -471,13 +492,22 @@ def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Respon
         walker.block = None if choice.continuing else reacted
         return reacted
 
-    def react_and_answer(walker: _Walker) -> tuple[_Choice, list[tuple[PresentPerson, str]]]:
+    def react_and_answer(walker: _Walker) -> tuple[_Choice, list[tuple[PresentPerson, str]]] | Exception:
         choice = decided[walker.id]
-        return react(walker), _respond(responders, walker, choice, present.get(choice.location_id), hour)
+        try:
+            return react(walker), _respond(responders, walker, choice, present.get(choice.location_id), hour)
+        except Exception as error:
+            return error
 
-    results = dict(zip([walker.id for walker in walkers], _parallel(react_and_answer, walkers)))
-    reacted = {walker_id: choice for walker_id, (choice, _) in results.items()}
-    for walker in walkers:
+    reacted: dict[int, _Choice] = {}
+    answered: dict[int, list[tuple[PresentPerson, str]]] = {}
+    for walker, result in zip(walkers, _parallel(react_and_answer, walkers)):
+        if isinstance(result, Exception):
+            failures.append((walker, result))
+        else:
+            reacted[walker.id], answered[walker.id] = result
+    groups = {location_id: going(group, reacted) for location_id, group in groups.items()}
+    for walker in going(walkers, reacted):
         choice = reacted[walker.id]
         here = present.get(choice.location_id)
         awake = choice.kind != _SLEEP
@@ -498,10 +528,10 @@ def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Respon
         walker.sleeping.append(not awake)
         walker.seen = [_seen_deed(walker, other, other_choice) for other, other_choice in others]
         walker.seen += [f"{_seen_name(walker, person.character_id, person.name)}: {person.doing}" for person in recorded]
-        answers = {person.character_id: action for person, action in results[walker.id][1]}
+        answers = {person.character_id: action for person, action in answered[walker.id]}
         walker.seen += [f"{_seen_name(walker, person.character_id, person.name)}: {action}"
-                        for person, action in results[walker.id][1]]
-        walker.answered.update({person.character_id: person.name or "" for person, _ in results[walker.id][1]})
+                        for person, action in answered[walker.id]]
+        walker.answered.update({person.character_id: person.name or "" for person, _ in answered[walker.id]})
         load = needs.hour_load(choice.deeds)
         walker.load += load
         walker.location_id = choice.location_id
@@ -526,9 +556,14 @@ def _hour(walkers: list[_Walker], index: int, plan: DayPlan, responders: _Respon
             desire=walker.needs.desire, load=load, fixed_event_id=choice.fixed_event_id,
             fixed_episode_id=choice.fixed_episode_id)
         assert walker.plan.expansion_id is not None
-        with expanding(walker.plan.expansion_id):
-            call(expansion_steps.save_actions, ActionsForm(expansion_id=walker.plan.expansion_id, actions=[action]))
+        try:
+            with expanding(walker.plan.expansion_id):
+                call(expansion_steps.save_actions, ActionsForm(expansion_id=walker.plan.expansion_id, actions=[action]))
+        except Exception as error:
+            failures.append((walker, error))
+            continue
         walker.actions += 1
+    return failures
 
 
 def _prompt_text(walker: _Walker) -> str:
@@ -622,19 +657,27 @@ def _record(ai: AIClient, rng: random.Random, walker: _Walker, plan: DayPlan, wa
                     motivations=saved.motivations, met_ids=list(walker.met_walkers), frame=material.frame)
 
 
-def _fail(run: DayRun, walker: _Walker, error: Exception) -> None:
-    logger.exception(f"{walker.name}(id={walker.id})の一日を動かせなかった")
+def _fail(run: DayRun, character: DayCharacter, error: Exception, prompt: str = "") -> None:
+    logger.error(f"{character.name}(id={character.character_id})の一日を動かせなかった", exc_info=error)
+    if character.expansion_id is not None:
+        try:
+            call(expansion_steps.note_prompt, expansion_steps.PromptForm(expansion_id=character.expansion_id, prompt=prompt))
+            call(expansion_steps.finish_expansion, ExpansionFinishForm(id=character.expansion_id, status="failed"))
+        except Exception:
+            # 保存の失敗で止めた人物は、ここも同じわけで落ちうる。ほかの人物の一日まで止めない
+            logger.exception(f"展開 id={character.expansion_id} に失敗を書けなかった")
+    run.failed.append(ActFailure(expansion_id=character.expansion_id, character_id=character.character_id,
+                                 name=character.name or "", error=str(error)))
+
+
+def _stop(run: DayRun, walker: _Walker, error: Exception) -> None:
     walker.failed = str(error)
-    if walker.plan.expansion_id is not None:
-        call(expansion_steps.note_prompt, expansion_steps.PromptForm(
-            expansion_id=walker.plan.expansion_id, prompt=_prompt_text(walker)))
-        call(expansion_steps.finish_expansion, ExpansionFinishForm(id=walker.plan.expansion_id, status="failed"))
-    run.failed.append(ActFailure(expansion_id=walker.plan.expansion_id, character_id=walker.id, name=walker.name,
-                                 error=str(error)))
+    _fail(run, walker.plan, error, _prompt_text(walker))
 
 
-def _walkers(ai: AIClient, rng: random.Random, plan: DayPlan, nudge: str | None) -> list[_Walker]:
-    """人物ごとに一日の展開を立て、さかのぼった不足から欲を満たしたいモチベーションをそろえてから、一日のあいだ変わらない材料を読む。"""
+def _walkers(ai: AIClient, rng: random.Random, plan: DayPlan, nudge: str | None, run: DayRun) -> list[_Walker]:
+    """人物ごとに一日の展開を立て、さかのぼった不足から欲を満たしたいモチベーションをそろえてから、一日のあいだ変わらない材料を読む。
+    そろえられなかった人物は失敗として `run` に足し、ほかの人物だけを返す。"""
     date = Stamp.parse(plan.date)
     assert date is not None
     refresh(ai, call(expansion_steps.motive_targets, MotivesForm(
@@ -642,14 +685,18 @@ def _walkers(ai: AIClient, rng: random.Random, plan: DayPlan, nudge: str | None)
     pool = call(seed_steps.seed_pool)
     walkers = []
     for character in plan.characters:
-        expansion = call(expansion_steps.start_expansion, ExpansionCreateForm(
-            mode=ExpansionMode.CHARACTER, actor_id=character.character_id, time=date, location_id=character.home_id))
-        character.expansion_id = expansion.id
-        with expanding(expansion.id):
-            call(expansion_steps.need_motivations, NeedMotivationForm(
-                character_id=character.character_id, time=date, strengths=character.need_strengths))
-        brief = call(expansion_steps.day_brief, DayBriefForm(
-            character_id=character.character_id, time=date, seeds=draw_from(rng, pool), nudge=nudge))
+        try:
+            expansion = call(expansion_steps.start_expansion, ExpansionCreateForm(
+                mode=ExpansionMode.CHARACTER, actor_id=character.character_id, time=date, location_id=character.home_id))
+            character.expansion_id = expansion.id
+            with expanding(expansion.id):
+                call(expansion_steps.need_motivations, NeedMotivationForm(
+                    character_id=character.character_id, time=date, strengths=character.need_strengths))
+            brief = call(expansion_steps.day_brief, DayBriefForm(
+                character_id=character.character_id, time=date, seeds=draw_from(rng, pool), nudge=nudge))
+        except Exception as error:
+            _fail(run, character, error)
+            continue
         walkers.append(_Walker(plan=character, brief=brief, session=actor.agent(ai),
                                places=plan.places[character.area_id], location_id=character.home_id,
                                needs=character.needs, rng=random.Random(rng.randrange(2**31))))
@@ -689,7 +736,7 @@ def simulate_day(
     with story_scope.scoped(scope):
         run.date = plan.date
         run.day_end = plan.day_end
-        walkers = _walkers(ai, rng, plan, nudge)
+        walkers = _walkers(ai, rng, plan, nudge, run)
         day = Stamp.parse(plan.date)
         assert day is not None
         responders = _Responders(ai, day)
@@ -698,28 +745,30 @@ def simulate_day(
             if not active:
                 break
             try:
-                _hour(active, index, plan, responders)
+                failures = _hour(active, index, plan, responders)
             except Exception as error:
-                for walker in active:
-                    _fail(run, walker, error)
+                # みなに要る読み取り(居合わせる人物)の失敗
+                failures = [(walker, error) for walker in active]
+            for walker, error in failures:
+                _stop(run, walker, error)
         survivors = [walker for walker in walkers if walker.failed is None]
         # 乱数は並べる前に人物ごとに分けておく(並べた先で一つの乱数を取り合わない)
         seeds = {walker.id: rng.randrange(2**31) for walker in survivors}
 
         def record(walker: _Walker) -> DayActed | Exception:
             try:
-                return _record(ai, random.Random(seeds[walker.id]), walker, plan, {other.id for other in walkers})
+                acted = _record(ai, random.Random(seeds[walker.id]), walker, plan, {other.id for other in walkers})
+                call(expansion_steps.note_prompt, expansion_steps.PromptForm(
+                    expansion_id=acted.expansion_id, prompt=_prompt_text(walker)))
+                call(expansion_steps.finish_expansion, ExpansionFinishForm(
+                    id=acted.expansion_id, summary=_summary(acted, walker, _satisfied(walker))))
+                return acted
             except Exception as error:
                 return error
 
         for walker, result in zip(survivors, _parallel(record, survivors)):
             if isinstance(result, Exception):
-                _fail(run, walker, result)
-                continue
-            assert walker.plan.expansion_id is not None
-            call(expansion_steps.note_prompt, expansion_steps.PromptForm(
-                expansion_id=walker.plan.expansion_id, prompt=_prompt_text(walker)))
-            call(expansion_steps.finish_expansion, ExpansionFinishForm(
-                id=walker.plan.expansion_id, summary=_summary(result, walker, _satisfied(walker))))
-            run.acted.append(result)
+                _stop(run, walker, result)
+            else:
+                run.acted.append(result)
     return run

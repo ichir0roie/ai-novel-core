@@ -14,8 +14,10 @@ import {
 } from "@/lib/api";
 import { buildCharacterTree, type TreeCharacter, type TreeNode } from "@/lib/characterTree";
 import { buildIdeaTree, type IdeaNode } from "@/lib/ideaTree";
+import { useLatest } from "@/lib/latest";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
+import { useUnsaved } from "@/lib/unsaved";
 import Modal from "./Modal";
 import NameId from "./NameId";
 import { useOptions } from "./ReferenceSelect";
@@ -301,16 +303,19 @@ export default function KnowledgeModal({ characterId, characterName, onClose, on
     };
   }, [loadTree]);
 
+  const startRows = useLatest();
   const loadRows = useCallback(async (source: Source) => {
+    const isLatest = startRows();
     setRows(null);
     try {
-      setRows(await readKnowableRows(
+      const result = await readKnowableRows(
         source.kind === "character" ? { character_id: source.id } : source.kind === "idea" ? { idea_id: source.id } : { location_id: source.id },
-      ));
+      );
+      if (isLatest()) setRows(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (isLatest()) setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [startRows]);
 
   const select = (source: Source) => {
     setSelected(source);
@@ -373,6 +378,7 @@ export default function KnowledgeModal({ characterId, characterName, onClose, on
   };
 
   useSaveShortcut(() => void save(), !busy && changes.size > 0);
+  useUnsaved(changes.size > 0 ? ["knowledge"] : []);
 
   const close = () => {
     if (changes.size === 0 || window.confirm(T.knowledge.confirmDiscard(changes.size))) onClose();

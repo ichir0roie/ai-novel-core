@@ -106,6 +106,8 @@ class Post:
     novel_data_id: int | None
     subtitle: str
     text: str
+    # 本文を読んだ時刻(db の時計)。投稿した時刻にはこれを書く。投稿のあいだに直した本文は、なろうに載っていないので
+    read_at: datetime
 
 
 def ensure_local() -> None:
@@ -153,6 +155,7 @@ def part_of(s: Session, episode_id: int) -> NarouPart | None:
 def read_post(episode_id: int, force: bool) -> Post:
     """`force` でなければ、投稿のあとに直していない話(なろうが最新)は書き換えずに止める。"""
     with get_env_session() as s:
+        read_at = s.scalars(select(func.now())).one()
         episode = s.get(Episode, episode_id)
         if episode is None:
             raise SystemExit(f"話 {episode_id} が無い")
@@ -166,7 +169,7 @@ def read_post(episode_id: int, force: bool) -> Post:
                              "なろうは最新なので書き換えない(書き換えるなら --force)")
         return Post(episode_id=episode.id, novel_id=novel_id_of(s, episode.story_id),
                     novel_data_id=part.novel_data_id if part else None, subtitle=episode.title,
-                    text=shortened_ruby(episode.main_text, RUBY_LIMIT))
+                    text=shortened_ruby(episode.main_text, RUBY_LIMIT), read_at=read_at)
 
 
 def novel_id_of(s: Session, story_id: int) -> int:
@@ -188,17 +191,49 @@ def novel_episodes(s: Session, novel_id: int) -> list[Episode]:
                           .order_by(Episode.start.asc().nulls_last(), Episode.id.asc())))
 
 
-def record_posted(s: Session, episode_id: int, novel_data_id: int) -> None:
-    """話を部分として投稿・書き換えたこと(部分の番号と今の時刻)を結びの表に書く。話の行(updated_at)には触れない。"""
-    s.execute(insert(NarouPart).values(episode_id=episode_id, novel_data_id=novel_data_id, posted_at=func.now())
+def record_posted(s: Session, episode_id: int, novel_data_id: int, posted_at: datetime | None = None) -> None:
+    """話を部分として投稿・書き換えたこと(部分の番号と、載せた本文を読んだ時刻。省けば今)を結びの表に書く。話の行(updated_at)には
+    触れない。"""
+    moment = func.now() if posted_at is None else posted_at
+    s.execute(insert(NarouPart).values(episode_id=episode_id, novel_data_id=novel_data_id, posted_at=moment)
               .on_conflict_do_update(index_elements=[NarouPart.episode_id],
-                                     set_={"novel_data_id": novel_data_id, "posted_at": func.now()}))
+                                     set_={"novel_data_id": novel_data_id, "posted_at": moment}))
 
 
-def save_posted(episode_id: int, novel_data_id: int) -> None:
+def save_posted(episode_id: int, novel_data_id: int, posted_at: datetime | None = None) -> None:
     with get_env_session() as s, s.begin():
         common_query.get_row(s, Episode, episode_id)
-        record_posted(s, episode_id, novel_data_id)
+        record_posted(s, episode_id, novel_data_id, posted_at)
+    _posting_path(episode_id).unlink(missing_ok=True)
+
+
+@dataclass
+class Posting:
+    """新しい部分の投稿を始めた印。結びを書くまで手元に残す。投稿のあとで止まった回をやり直すとき、もう一度投稿せずに、
+    足した部分に結べるようにする。"""
+    subtitle: str
+    read_at: datetime
+    # 投稿を始める前に、小説にあった部分の番号
+    part_ids: list[int]
+
+
+def _posting_path(episode_id: int) -> Path:
+    return STATE_DIR / f"episode-{episode_id}-posting.json"
+
+
+def read_posting(episode_id: int) -> Posting | None:
+    path = _posting_path(episode_id)
+    if not path.exists():
+        return None
+    value = json.loads(path.read_text(encoding="utf-8"))
+    return Posting(subtitle=value["subtitle"], read_at=datetime.fromisoformat(value["read_at"]), part_ids=value["part_ids"])
+
+
+def write_posting(episode_id: int, posting: Posting) -> None:
+    path = _posting_path(episode_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"subtitle": posting.subtitle, "read_at": posting.read_at.isoformat(),
+                                "part_ids": posting.part_ids}, ensure_ascii=False), encoding="utf-8")
 
 
 def unlink_part(episode_id: int) -> None:
@@ -329,11 +364,43 @@ def listed_links(site: Site, url: str, pattern: re.Pattern[str]) -> list[Listed]
         site.click(NEXT_PAGE_LINK)
 
 
-def posted_novel_data_id(site: Site, post: Post) -> int | None:
-    """小説の管理画面の部分の一覧から、足した部分の番号を読む。"""
-    parts = listed_links(site, NOVEL_URL.format(novel=post.novel_id), PART_LINK_PATTERN)
-    # 同じ題の部分があれば、一番新しく足したもの
-    return max((part.id for part in parts if part.title == post.subtitle), default=None)
+def novel_parts(site: Site, novel_id: int) -> list[Listed]:
+    """小説の管理画面の部分の一覧。"""
+    return listed_links(site, NOVEL_URL.format(novel=novel_id), PART_LINK_PATTERN)
+
+
+def added_parts(parts: list[Listed], posting: Posting) -> list[Listed]:
+    """投稿を始めたあとに増えた部分のうち、どの話にも結ばれていないもの。"""
+    with get_env_session() as s:
+        linked = set(s.scalars(select(NarouPart.novel_data_id)))
+    return [part for part in parts if part.id not in linked and part.id not in posting.part_ids]
+
+
+def posted_part(added: list[Listed], posting: Posting) -> Listed | None:
+    """増えた部分のうち、投稿した題のもの。一つに決まらなければ None。"""
+    same = [part for part in added if part.title.strip() == posting.subtitle.strip()]
+    return same[0] if len(same) == 1 else None
+
+
+def start_posting(site: Site, post: Post) -> Posting | None:
+    """新しい部分の投稿を始める印を残す。前の回が投稿のあとで止まっていたら、その部分に結んで None を返す(投稿しない)。"""
+    parts = novel_parts(site, post.novel_id)
+    before = read_posting(post.episode_id)
+    added = [] if before is None else added_parts(parts, before)
+    if before is not None and added:
+        part = posted_part(added, before)
+        if part is None:
+            raise SystemExit(f"話 {post.episode_id} は前の回の投稿が終わったか分からず、なろうにはそのあとに足された部分がある: "
+                             f"{'・'.join(f'{part.id}「{part.title}」' for part in added)}。この話の部分なら "
+                             f"`python -m tool.narou link --episode {post.episode_id} --part <番号>` で結ぶ。"
+                             f"どれも違えば {_posting_path(post.episode_id)} を消してからやり直す")
+        save_posted(post.episode_id, part.id, before.read_at)
+        logger.info("話 %d は前の回に投稿できていたので、部分 %d に結んだ。投稿はしていない(そのあとに直した本文は、もう一度 post で"
+                    "書き換える)", post.episode_id, part.id)
+        return None
+    posting = Posting(subtitle=post.subtitle, read_at=post.read_at, part_ids=[part.id for part in parts])
+    write_posting(post.episode_id, posting)
+    return posting
 
 
 def open_modal(site: Site, button: str, name: str) -> str:
@@ -358,35 +425,41 @@ def post_draft(site: Site) -> None:
         raise SystemExit(f"投稿の終わりの窓が思っていた形でない: {' '.join(end.split())}")
 
 
-def submit_form(site: Site, post: Post) -> None:
-    """投稿まで押す。編集なら保存し、新しいエピソードなら投稿して部分の番号を話に書き戻す。"""
-    if post.novel_data_id is not None:
-        site.click(EDIT_SUBMIT_BUTTON)
-        if "updateend" not in site.page.url:
-            raise SystemExit(f"書き換えの保存が終わらなかった: {site.page.url}")
-        save_posted(post.episode_id, post.novel_data_id)
-        logger.info("話 %d で、小説 %d の部分 %d を書き換えた", post.episode_id, post.novel_id, post.novel_data_id)
-        return
+def submit_edit(site: Site, post: Post, novel_data_id: int) -> None:
+    site.click(EDIT_SUBMIT_BUTTON)
+    if "updateend" not in site.page.url:
+        raise SystemExit(f"書き換えの保存が終わらなかった: {site.page.url}")
+    save_posted(post.episode_id, novel_data_id, post.read_at)
+    logger.info("話 %d で、小説 %d の部分 %d を書き換えた", post.episode_id, post.novel_id, novel_data_id)
+
+
+def submit_new(site: Site, post: Post, posting: Posting) -> None:
+    """新しいエピソードを投稿し、足した部分の番号を話に結ぶ。"""
     post_draft(site)
-    novel_data_id = posted_novel_data_id(site, post)
-    if novel_data_id is None:
+    part = posted_part(added_parts(novel_parts(site, post.novel_id), posting), posting)
+    if part is None:
         logger.warning("話 %d を小説 %d に投稿したが、部分の番号が読めなかった。部分の管理画面の URL の noveldataid を、"
                        "`python -m tool.narou link --episode %d --part <番号>` で結ぶ",
                        post.episode_id, post.novel_id, post.episode_id)
         return
-    save_posted(post.episode_id, novel_data_id)
-    logger.info("話 %d を小説 %d の部分 %d として投稿した", post.episode_id, post.novel_id, novel_data_id)
+    save_posted(post.episode_id, part.id, post.read_at)
+    logger.info("話 %d を小説 %d の部分 %d として投稿した", post.episode_id, post.novel_id, part.id)
 
 
 def post_episode(episode_id: int, submit: bool, force: bool, headed: bool) -> None:
     post = read_post(episode_id, force)
     screenshot = STATE_DIR / f"episode-{episode_id}-confirm.png"
     with open_site(headed) as site:
+        posting = start_posting(site, post) if submit and post.novel_data_id is None else None
+        if submit and post.novel_data_id is None and posting is None:
+            return
         fill_form(site, post)
         site.page.screenshot(path=screenshot, full_page=True)
         logger.info("確認画面のスクショ: %s", screenshot)
-        if submit:
-            submit_form(site, post)
+        if posting is not None:
+            submit_new(site, post, posting)
+        elif submit and post.novel_data_id is not None:
+            submit_edit(site, post, post.novel_data_id)
         else:
             logger.info("確認画面で止めた(投稿するなら --submit を付けて回し直す)")
 

@@ -19,7 +19,7 @@ from typing import Any
 
 from fastapi import Body, Depends, FastAPI, Query, Request
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy.exc import OperationalError, StatementError
+from sqlalchemy.exc import IntegrityError, OperationalError, StatementError
 from sqlalchemy.orm import Session
 
 from data_access_logic.entrypoint import UnknownRecordError
@@ -27,6 +27,7 @@ from data_access_logic.logs import configure_logging
 from data_access_logic.map.story_route import StoryRoute
 from data_access_logic.social_group.chapter_groups import ChapterGroups
 from data_access_logic.social_group.group_timeline import GroupTimeline
+from data_access_logic.step import is_busy
 from db import expansion_scope, story_scope
 from db.schema import engine, get_env_session
 from gui.api import interface
@@ -152,18 +153,37 @@ async def _bad_bound_value(_request: Request, error: StatementError):
     # 列の型(Stamp)が bind で弾いた値。SQLAlchemy が ValueError を包んで投げる
     if isinstance(error.orig, ValueError):
         return JSONResponse(status_code=400, content={"detail": str(error.orig)})
-    return JSONResponse(status_code=500, content={"detail": str(error)})
+    return _db_failed(error)
 
 
-# ロック待ちの打ち切り・デッドロック・直列化の失敗。少し待って再試行してもらう
-_DB_BUSY_SQLSTATES = {"55P03", "40P01", "40001"}
+@app.exception_handler(IntegrityError)
+async def _broken_constraint(request: Request, error: IntegrityError):
+    diag = getattr(error.orig, "diag", None)
+    table, column = getattr(diag, "table_name", None), getattr(diag, "column_name", None)
+    # 行を消す入口は、指している行の欄を空にしようとして落ちることもある
+    deleting = ".Delete" in request.url.path or (error.statement or "").startswith("DELETE")
+    match getattr(error.orig, "sqlstate", None):
+        # 外部キー(23001 は、消すことを断る RESTRICT の外部キー)・必須の列・一意
+        case "23503" | "23001" | "23502" if deleting:
+            return JSONResponse(status_code=409, content={"detail": f"まだ {table} の行がこの行を指している。先にそちらを外すか消す"})
+        case "23503":
+            return JSONResponse(status_code=409, content={"detail": f"{table} の指す先の行が無い"})
+        case "23502":
+            return JSONResponse(status_code=400, content={"detail": f"{table}.{column} は空にできない"})
+        case "23505":
+            return JSONResponse(status_code=409, content={"detail": f"{table} に、同じ値の行がもうある"})
+    return _db_failed(error)
 
 
 @app.exception_handler(OperationalError)
 async def _db_busy(_request: Request, error: OperationalError):
-    if getattr(error.orig, "sqlstate", None) in _DB_BUSY_SQLSTATES:
+    if is_busy(error):
         return JSONResponse(status_code=503, content={"detail": "db is busy; retry later"})
-    # 接続先などの db の内部を呼ぶ側へ出さない
+    return _db_failed(error)
+
+
+def _db_failed(error: StatementError) -> JSONResponse:
+    # SQL・接続先などの db の内部を呼ぶ側へ出さない
     logger.error("db の操作に失敗した", exc_info=error)
     return JSONResponse(status_code=500, content={"detail": "db operation failed"})
 

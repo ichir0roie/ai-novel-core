@@ -424,7 +424,7 @@ class CompletionTarget(Material):
     time: Stamp
     person: bool
     born_location_id: int | None = None
-    age: int | None = None
+    birth: Stamp | None = None
     parameters: CharacterParameterValues | None = None
     # 芯のほかに埋まっている列(ミーム・行動原理・筋書き)。核として渡す
     hint_text: str | None = None

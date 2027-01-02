@@ -13,6 +13,7 @@ from typing import TypeVar
 from pydantic import BaseModel
 from sqlalchemy import inspect as sa_inspect
 
+from db.row_values import write_values
 from db.schema import (
     TIMESTAMP_COLUMNS, Base, Character, CharacterHistory, CharacterSkillHistory, IdeaHistory, LocationHistory,
     SocialGroupHistory, SocialGroupMemberHistory,
@@ -34,11 +35,9 @@ def child_columns(model: type, name: str) -> list[str]:
             if column.key != "id" and column.key not in foreign_keys and column.key not in TIMESTAMP_COLUMNS]
 
 
-def _write[Row](target: Row, row: BaseModel, skip: str | None = None) -> Row:
+def _write[Row: Base](target: Row, row: BaseModel, skip: str | None = None) -> Row:
     # id は今ある行を指すのに使うだけで、行には書かない
-    for name, value in row:
-        if name not in (skip, "id"):
-            setattr(target, name, value)
+    write_values(target, [(name, value) for name, value in row if name not in (skip, "id")])
     return target
 
 
@@ -121,9 +120,7 @@ def changed_history(target: Base, change: BaseModel) -> None:
     """来歴の行を一つだけ直す。`change` で渡された欄だけを書き、ほかの欄と同じ親のほかの行には触れない。
     `knowers` を渡せば知る相手をまるごと置き換え、渡さなければそのままにする。"""
     columns = type(target).__table__.columns
-    for name in change.model_fields_set:
-        if name != "id" and name in columns:
-            setattr(target, name, getattr(change, name))
+    write_values(target, [(name, getattr(change, name)) for name in change.model_fields_set if name != "id" and name in columns])
     knowers = getattr(change, "knowers", None)
     if knowers is not None:
         setattr(target, "knowers", replaced_knowers(getattr(target, "knowers"), knowers, child_model(type(target), "knowers")))

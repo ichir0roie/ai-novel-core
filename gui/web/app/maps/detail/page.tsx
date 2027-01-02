@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Marker from "@/components/MapMarker";
 import NameId from "@/components/NameId";
 import SideHead from "@/components/SideHead";
@@ -13,6 +13,7 @@ import {
   altDiffText, altText, angular, bearing, bearingName, detailFrame, distanceKm, distanceText, locationLabels, MARGIN,
   outerRing, polygonCenter, scaleBar, type LonLat, type Polygon,
 } from "@/lib/map";
+import { useLatest } from "@/lib/latest";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
 import { useRefresh } from "@/lib/refresh";
@@ -44,28 +45,27 @@ export default function DetailMapPage() {
   const [zoom, setZoom] = useState(1);
   const { tip, show, hide } = useTooltip();
 
+  const startLoad = useLatest();
+  const load = useCallback(
+    (id: number) => {
+      const isLatest = startLoad();
+      return getDetailMap(id).then(
+        (result) => isLatest() && (setData(result), setError(null)),
+        (e) => isLatest() && setError(e instanceof Error ? e.message : String(e)),
+      );
+    },
+    [startLoad],
+  );
+
   useEffect(() => {
-    if (locationId == null) return;
-    getDetailMap(locationId)
-      .then((result) => {
-        setData(result);
-        setSelected(focus);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [locationId, focus]);
+    setData(null);
+    setError(null);
+    setSelected(focus);
+    if (locationId != null) void load(locationId);
+  }, [locationId, focus, load]);
 
   // 更新ボタンでは、選んだ場所はそのままにして中身だけ読み直す
-  useRefresh(
-    locationId == null
-      ? null
-      : () =>
-          getDetailMap(locationId)
-            .then((result) => {
-              setData(result);
-              setError(null);
-            })
-            .catch((e) => setError(e instanceof Error ? e.message : String(e))),
-  );
+  useRefresh(locationId == null ? null : () => load(locationId));
 
   const root = data?.location ?? null;
   const places = useMemo(() => data?.places ?? [], [data]);

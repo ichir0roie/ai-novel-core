@@ -340,7 +340,6 @@ export default function TablePage() {
           sideDirty.current = false;
           setSide(null);
         }}
-        onLeave={(url, e) => openPage(url, e)}
       />
     </div>
   );

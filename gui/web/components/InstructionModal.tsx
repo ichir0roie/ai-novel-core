@@ -5,6 +5,7 @@ import Modal from "./Modal";
 import OpenableText from "./OpenableText";
 import { useSaveShortcut } from "@/lib/saving";
 import { T } from "@/lib/text";
+import { useUnsaved } from "@/lib/unsaved";
 
 type Props = {
   /** 指示がどこへ足されるか(作品と話で違う) */
@@ -21,6 +22,7 @@ export default function InstructionModal({ note, value, error, onClose, onSave }
   const [draft, setDraft] = useState(value);
   const [busy, setBusy] = useState(false);
   const dirty = draft !== value;
+  useUnsaved(dirty ? ["instruction"] : []);
 
   const close = () => {
     if (!dirty || window.confirm(T.styleEditor.discard)) onClose();

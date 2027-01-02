@@ -23,9 +23,11 @@ from db.stamp import Stamp
 
 
 def age_at(character: Character, time: Stamp) -> int | None:
-    if character.start is None:
-        return None
-    born = character.start
+    return None if character.start is None else years_between(character.start, time)
+
+
+def years_between(born: Stamp, time: Stamp) -> int:
+    """満の歳。"""
     return time.year - born.year - ((time.month, time.day) < (born.month, born.day))
 
 

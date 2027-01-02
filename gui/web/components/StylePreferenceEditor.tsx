@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import OpenableText from "./OpenableText";
 import { getRecord, listRecords, updateRecord, type RecordList } from "@/lib/api";
+import { useLatest } from "@/lib/latest";
 import { useRefresh } from "@/lib/refresh";
 import { T } from "@/lib/text";
+import { useUnsaved } from "@/lib/unsaved";
 
 // 書き方の行は数十行なので、一覧は一度に全部引く
 const ALL = new URLSearchParams({ limit: "500", sort: "id", order: "asc" });
@@ -13,30 +15,40 @@ const ALL = new URLSearchParams({ limit: "500", sort: "id", order: "asc" });
 export default function StylePreferenceEditor() {
   const [data, setData] = useState<RecordList | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [saved, setSaved] = useState("");
+  // 選んだ行の、db の今の文。読み終えるまでは null で、欄を出さず保存もしない
+  const [saved, setSaved] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<{ kind: "info" | "error"; message: string } | null>(null);
 
   const loadList = useCallback(() => listRecords("style_preference", ALL).then(setData), []);
+  const startLoad = useLatest();
   const loadRow = useCallback(async (id: number) => {
-    const { record } = await getRecord("style_preference", id);
-    const value = String(record.text ?? "");
-    setSaved(value);
-    setText(value);
-  }, []);
+    const isLatest = startLoad();
+    setSaved(null);
+    try {
+      const { record } = await getRecord("style_preference", id);
+      if (!isLatest()) return;
+      const value = String(record.text ?? "");
+      setSaved(value);
+      setText(value);
+    } catch (e) {
+      if (isLatest()) setStatus({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+    }
+  }, [startLoad]);
 
   useEffect(() => {
     loadList().catch((e) => setStatus({ kind: "error", message: e.message }));
   }, [loadList]);
 
-  const dirty = text !== saved;
+  const dirty = saved !== null && text !== saved;
+  useUnsaved(dirty ? ["text"] : []);
 
   const select = (id: number) => {
     if (id === selectedId) return;
     if (dirty && !window.confirm(T.styleEditor.discard)) return;
     setSelectedId(id);
     setStatus(null);
-    loadRow(id).catch((e) => setStatus({ kind: "error", message: e.message }));
+    void loadRow(id);
   };
 
   const save = async () => {
@@ -104,9 +116,13 @@ export default function StylePreferenceEditor() {
             <div className="hint">
               {T.idMark(selectedId)} {String(current?.scope ?? "")}
             </div>
-            <OpenableText title={`${T.idMark(selectedId)} ${String(current?.scope ?? "")}`} value={text} onChange={setText} onSave={() => void save()}>
-              <textarea className="section" value={text} onChange={(e) => setText(e.target.value)} />
-            </OpenableText>
+            {saved !== null ? (
+              <OpenableText title={`${T.idMark(selectedId)} ${String(current?.scope ?? "")}`} value={text} onChange={setText} onSave={() => void save()}>
+                <textarea className="section" value={text} onChange={(e) => setText(e.target.value)} />
+              </OpenableText>
+            ) : (
+              status?.kind !== "error" && <div className="hint">{T.loading}</div>
+            )}
           </>
         )}
         {status && <div className={`status ${status.kind}`}>{status.message}</div>}

@@ -226,7 +226,8 @@ def test_read_outcomes_also_gives_rows_written_at_the_older_times(shown, world):
         s.add_all([CharacterHistory(character_id=taro, start=start, description=text) for start, text in (
             ("1200/04/01 12:00:00", "ちょうどの行"), ("1200/04/01 12:00:01", "直後の行"))])
         s.commit()
-    shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=[CharacterOutcome(character_id=taro, histories=["今の行"])]))
+    shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=[CharacterOutcome(character_id=taro, histories=["今の行"])],
+                        allow_existing=True))
 
     result = shown(ReadOutcomes(world.episode_id))
 
@@ -464,3 +465,18 @@ def test_clear_outcomes_refuses_when_another_episode_ends_at_the_same_time(shown
 
     with pytest.raises(ValueError, match="差分の時刻が同じ話"):
         ClearOutcomes(world.episode_id).run()
+
+
+def test_apply_outcomes_refuses_what_is_already_applied(shown, world):
+    taro, hanako = world.character_ids
+    outcomes = [CharacterOutcome(character_id=taro, ties=[RelationTie(character_id=hanako, history="寝坊をからかわれた")])]
+    shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=outcomes))
+
+    with pytest.raises(ValueError, match="関係の来歴 id=.*寝坊をからかわれた"):
+        ApplyOutcomes(episode_id=world.episode_id, outcomes=outcomes).run()
+    # まだ入れていない人物の差分と、別の行と分かって入れるときは通す
+    shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=[CharacterOutcome(character_id=hanako, histories=["太郎をからかった"])]))
+    shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=outcomes, allow_existing=True))
+    # 外せば、入れ直せる
+    shown(ClearOutcomes(world.episode_id, apply=True))
+    assert len(shown(ApplyOutcomes(episode_id=world.episode_id, outcomes=outcomes))["ties"]) == 1

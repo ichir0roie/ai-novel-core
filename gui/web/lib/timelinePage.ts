@@ -1,19 +1,9 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 /** 時間の軸を持つ画面(overview など)で共通に使うフック */
-
-/** dirty のあいだ、タブを閉じる・再読み込みする前に確かめる(ページの中の移動では出ないので、そちらは画面ごとに確かめる) */
-export function useWarnBeforeUnload(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-}
 
 /**
  * スクロールする欄(`.timeline-scroll`)の大きさ。height は軸(`.timeline-axis`)を除いた見える高さ。

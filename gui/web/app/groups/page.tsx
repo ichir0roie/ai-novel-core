@@ -11,6 +11,7 @@ import { getChapterGroups, type ChapterGroups } from "@/lib/api";
 import { buildForest, inChapter, membersByGroup } from "@/lib/groupTree";
 import { PageTitle } from "@/lib/meta";
 import { useOpenPage } from "@/lib/openPage";
+import { useLatest } from "@/lib/latest";
 import { useRefresh } from "@/lib/refresh";
 import { shareChapter, useDefaultChapter } from "@/lib/chapter";
 import { T } from "@/lib/text";
@@ -48,13 +49,16 @@ export default function GroupsPage() {
     { required: true },
   );
 
+  const startLoad = useLatest();
   const load = useCallback(
-    (id: number) =>
-      getChapterGroups(id).then(
-        (result) => (setData(result), setError(null)),
-        (e) => setError(e instanceof Error ? e.message : String(e)),
-      ),
-    [],
+    (id: number) => {
+      const isLatest = startLoad();
+      return getChapterGroups(id).then(
+        (result) => isLatest() && (setData(result), setError(null)),
+        (e) => isLatest() && setError(e instanceof Error ? e.message : String(e)),
+      );
+    },
+    [startLoad],
   );
 
   useEffect(() => {

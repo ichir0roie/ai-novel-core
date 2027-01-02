@@ -31,8 +31,6 @@ MOTIVATION_KEYS = {"id", "strength", "text"}
 class SessionState:
     # 登場人物の id と名前。`stage` で写す
     cast: dict[int, str] = field(default_factory=dict)
-    # 差分を db に入れ終えたか。`stage` を打ち直せば戻る
-    applied: bool = False
 
 
 class SessionStore:
@@ -51,7 +49,7 @@ class SessionStore:
         value = json.loads(self._session_path.read_text(encoding="utf-8")) if self._session_path.exists() else {}
         if value.get("version") != VERSION:
             raise ValueError(f"話 id={self.episode_id} の登場人物を写していない。先に stage --episode {self.episode_id} を打つ")
-        return SessionState(cast={int(key): name for key, name in value["cast"].items()}, applied=value["applied"])
+        return SessionState(cast={int(key): name for key, name in value["cast"].items()})
 
     def _save(self, session: SessionState) -> None:
         _write(self._session_path, {"version": VERSION, **asdict(session)})
@@ -140,11 +138,6 @@ class SessionStore:
                     for character_id in self.load().cast if (path := self._outcome_path(character_id)).exists()]
         return ([{key: value for key, value in outcome.items() if key != "motivations"} for outcome in outcomes],
                 [change for outcome in outcomes for change in outcome.get("motivations") or []])
-
-    def mark_applied(self) -> None:
-        session = self.load()
-        session.applied = True
-        self._save(session)
 
 
 def _check_keys(value: dict[str, Any], allowed: set[str], where: str) -> None:
